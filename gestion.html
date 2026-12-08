@@ -399,7 +399,8 @@ function toast(msg, err) {
   const t = $('#toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
   clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', err ? 5000 : 2500);
 }
-const render = html => { $('#app').innerHTML = html; window.scrollTo(0, 0); };
+const demoWarn = () => DEMO && MODE !== 'demo' ? `<div class="banner amber" style="font-size:15px;text-align:left">⚠️ Modo demo: no se ha leído la conexión a Supabase (config.js vacío, sin subir o en caché). Los datos NO se comparten entre móviles ni entre las dos apps.</div>` : '';
+const render = html => { $('#app').innerHTML = demoWarn() + html; window.scrollTo(0, 0); };
 async function run(fn) { try { await fn(); } catch (e) { console.warn(e); toast(e.message || String(e), true); } }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
