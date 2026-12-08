@@ -1,12 +1,13 @@
 {
+ "id": "./tecnicos.html",
  "name": "Consignaciones Técnicos",
  "short_name": "Consignaciones",
  "start_url": "./tecnicos.html",
- "scope": "./",
+ "scope": "./tecnicos.html",
  "display": "standalone",
  "orientation": "portrait",
  "background_color": "#f4f6f9",
- "theme_color": "#d7382d",
+ "theme_color": "#298FC2",
  "icons": [
   {
    "src": "icon-tecnico-192.png",
