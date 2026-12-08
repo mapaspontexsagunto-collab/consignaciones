@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Consignaciones</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--ink:#16202e;--mut:#6b7686;--line:#e6e9ee;--red:#d7382d;--amber:#e69500;--blue:#2563eb;--green:#16a34a;--gray:#98a2b3;--r:16px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:17px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:92px}
+a{color:var(--blue)}
+header{background:#fff;border-bottom:1px solid var(--line);padding:10px 14px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+header .brand{font-weight:800;font-size:18px}
+header .who{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--mut)}
+header .who a{text-decoration:none;color:var(--mut)}
+#bell{position:relative;text-decoration:none;font-size:22px;display:none}
+#bell b{position:absolute;top:-6px;right:-8px;background:var(--red);color:#fff;border-radius:999px;font-size:12px;min-width:20px;height:20px;line-height:20px;text-align:center;padding:0 5px}
+main{max-width:760px;margin:0 auto;padding:14px}
+h1{font-size:24px;margin:4px 0 14px} h2{font-size:15px;margin:22px 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em} h3{margin:0 0 10px}
+.card{background:var(--card);border-radius:var(--r);padding:14px 16px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
+.mut,small{color:var(--mut);font-size:14px}
+.mc{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:var(--r);padding:14px 16px;margin-bottom:10px;color:inherit;text-decoration:none;box-shadow:0 1px 3px #0001;border-left:6px solid var(--gray)}
+.mc.red{border-color:var(--red)}.mc.green{border-color:var(--green)}.mc.amber{border-color:var(--amber)}.mc.blue{border-color:var(--blue)}
+.mc .in{flex:1;min-width:0}.mc b{display:block;font-size:18px}
+.mc .ico{font-size:26px}
+.pill{display:inline-block;padding:4px 11px;border-radius:999px;font-size:12px;font-weight:700;color:#fff;white-space:nowrap}
+.pill.red{background:var(--red)}.pill.amber{background:var(--amber)}.pill.blue{background:var(--blue)}.pill.green{background:var(--green)}.pill.gray{background:var(--gray)}
+.chip{display:inline-block;background:#e8ecf1;border-radius:999px;padding:2px 10px;font-size:13px;margin:2px 4px 2px 0}
+.banner{border-radius:var(--r);padding:16px;margin-bottom:14px;font-weight:700;font-size:18px;color:#fff;text-align:center}
+.banner.red{background:var(--red)}.banner.green{background:var(--green)}.banner.amber{background:var(--amber)}.banner.blue{background:var(--blue)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;background:var(--blue);color:#fff;font:inherit;font-weight:700;padding:14px 18px;border-radius:14px;cursor:pointer;text-decoration:none;text-align:center;position:relative;overflow:hidden}
+.btn.big{width:100%;min-height:58px;font-size:18px;margin-bottom:8px}
+.btn.red{background:var(--red)}.btn.green{background:var(--green)}.btn.ghost{background:#e8ecf1;color:var(--ink)}.btn.sm{padding:8px 12px;font-size:14px;border-radius:10px}
+.btn[disabled]{opacity:.5}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.btns>.btn{flex:1 1 140px}
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.hero .btn{flex-direction:column;min-height:96px;font-size:17px}.hero .btn i{font-style:normal;font-size:34px}
+input,select,textarea{width:100%;font:inherit;padding:13px;border:1.5px solid #cfd5dd;border-radius:12px;background:#fff}
+input[type=checkbox],input[type=radio]{width:24px;height:24px;flex:none}
+.hidfile{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+label{font-size:14px;color:var(--mut);display:block;margin-bottom:4px}
+label.chk{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-size:17px;padding:9px 0}
+.fld{margin-bottom:12px}
+.seg{display:flex;gap:8px;margin-bottom:10px}
+.segb{flex:1;display:flex!important;gap:8px;align-items:center;background:#fff;border:1.5px solid #cfd5dd;border-radius:12px;padding:12px;color:var(--ink)!important;font-size:16px!important;margin:0!important}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tabs a{padding:9px 14px;border-radius:999px;background:#e8ecf1;color:var(--ink);text-decoration:none;font-size:15px;font-weight:600}
+.tabs a.on{background:var(--ink);color:#fff}
+.pt{border-top:1px solid var(--line);padding:11px 0;display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.pt:first-child{border-top:0}.pt .in{flex:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.lab{border:2px solid #000;border-radius:8px;padding:10px;text-align:center;background:#fff;break-inside:avoid}
+.lab .qr{display:flex;justify-content:center;margin:6px 0}
+.shots{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.ev{font-size:14px;padding:4px 0 4px 10px;border-left:3px solid var(--line);margin-left:4px}
+.th{width:56px;height:56px;object-fit:cover;border-radius:10px;flex:none;background:#e8ecf1}
+.hphoto{width:100%;max-height:240px;object-fit:cover;border-radius:var(--r);margin-bottom:12px;display:block}
+.pimg{width:100%;max-height:260px;object-fit:cover;border-radius:12px;margin:8px 0;display:block}
+.zoomable{cursor:zoom-in}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:6px}
+.stat{border-radius:var(--r);padding:12px 6px;color:#fff;text-align:center}
+.stat b{display:block;font-size:30px;line-height:1.1}.stat small{color:#fffd;font-size:12px}
+.stat.amber{background:var(--amber)}.stat.red{background:var(--red)}.stat.blue{background:var(--blue)}
+.stepper{display:flex;justify-content:space-between;margin:4px 0 16px}
+.stepper .st{flex:1;text-align:center;position:relative}
+.stepper .st span{display:inline-flex;width:32px;height:32px;border-radius:50%;background:#dde2e8;color:#fff;align-items:center;justify-content:center;font-weight:800;position:relative;z-index:1}
+.stepper .st small{display:block;font-size:11px;margin-top:3px}
+.stepper .st::before{content:'';position:absolute;top:15px;left:-50%;width:100%;height:3px;background:#dde2e8}
+.stepper .st:first-child::before{display:none}
+.stepper .st.done span{background:var(--green)}.stepper .st.done::before,.stepper .st.cur::before{background:var(--green)}
+.stepper .st.cur span{background:var(--blue);box-shadow:0 0 0 4px #2563eb33}
+.next{border-radius:var(--r);padding:14px 16px;margin-bottom:14px;font-weight:700;background:#e8f0fe;color:#1a3fa0}
+.next.me{background:#fff3d6;color:#7a4b00}
+.scanbox{background:#000;border-radius:var(--r);overflow:hidden;aspect-ratio:1;max-height:70vh;margin-bottom:12px;position:relative}
+.scanbox video{width:100%;height:100%;object-fit:cover}
+.scanbox::after{content:'';position:absolute;inset:18%;border:4px solid #fff9;border-radius:20px}
+#bnav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 6px calc(8px + env(safe-area-inset-bottom));z-index:6}
+#bnav a{flex:1;text-align:center;text-decoration:none;color:var(--mut);font-size:12px;font-weight:600}
+#bnav a i{display:block;font-style:normal;font-size:24px}
+#bnav a.on{color:var(--blue)}
+#bnav a.scan i{background:var(--blue);color:#fff;width:56px;height:56px;line-height:56px;border-radius:50%;margin:-26px auto 2px;box-shadow:0 4px 12px #2563eb66;font-size:26px}
+#modal .mback{position:fixed;inset:0;background:#0009;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:20px 10px;z-index:20}
+#modal .mbox{background:#fff;border-radius:var(--r);padding:18px;width:100%;max-width:520px}
+.multi{max-height:220px;overflow:auto;border:1.5px solid #cfd5dd;border-radius:12px;padding:6px 12px}
+.multi label{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:16px;padding:6px 0}
+#toast{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);background:#16202e;color:#fff;padding:12px 18px;border-radius:12px;z-index:30;display:none;max-width:90%;text-align:center}
+#toast.err{background:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{border:1px solid #bbb;padding:6px 8px;text-align:left;vertical-align:top}
+.guide{background:#fff;padding:18px;border-radius:var(--r)}
+.guide ol{padding-left:20px}.guide li{margin-bottom:8px}
+details.card summary{cursor:pointer;font-weight:700}
+@media print{
+  header,#bnav,.noprint,#toast{display:none!important}
+  body{background:#fff;padding:0} main{max-width:none;padding:0}
+  .guide{padding:0}
+}
+</style>
+</head>
+<body>
+<header id="top"></header>
+<main id="app"></main>
+<nav id="bnav"></nav>
+<div id="modal"></div>
+<div id="toast"></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+/* La configuración (Supabase y direcciones) está en config.js, común a las páginas. */
+const CFG = window.CONFIG || {};
+const MODE = 'tecnico';                       // 'gestor' | 'tecnico' | 'demo' (demo = las dos vistas en una página)
+const DEMO = MODE === 'demo' || !CFG.SUPABASE_URL;
+let VIEW = MODE === 'demo' ? (localStorage.getItem('consig_demo_view') || 'tecnico') : MODE;
+const G = () => VIEW === 'gestor';             // true = vista de responsables/admin
+
+const $ = (s, e = document) => e.querySelector(s);
+const $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id' + Date.now() + Math.random().toString(16).slice(2));
+const now = () => new Date().toISOString();
+const fmt = d => d ? new Date(d).toLocaleString('es-ES', {dateStyle:'short', timeStyle:'short'}) : '';
+const clone = o => JSON.parse(JSON.stringify(o));
+const byName = (a, b) => (a.name || '').localeCompare(b.name || '', 'es');
+const byFull = (a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'es');
+
+const ENERGY = {electrica:'⚡ Eléctrica', neumatica:'💨 Neumática', hidraulica:'🛢️ Hidráulica', termica:'🔥 Térmica / vapor', gravedad:'⬇️ Gravedad / mecánica', otra:'➕ Otra'};
+const ENERGY_ORDER = Object.keys(ENERGY);
+const VERIFY_SUG = {electrica:['Detector de tensión','Comprobar ausencia de tensión e intentar arranque'], neumatica:['Manómetro a 0 bar tras purga'], hidraulica:['Manómetro a 0 bar tras descargar acumuladores'], termica:['Esperar enfriamiento y comprobar temperatura'], gravedad:['Calzo o bloqueo mecánico comprobado'], otra:['']};
+const STATUS = {
+  solicitada:['Pendiente de autorizar','amber'], autorizada:['Autorizada · falta consignar','blue'],
+  consignada:['CONSIGNADA','red'], por_validar:['Desconsignado · falta validar','amber'],
+  cerrada:['Cerrada','green'], rechazada:['Rechazada','gray'], cancelada:['Cancelada','gray']};
+const ACTIVE = ['solicitada','autorizada','consignada','por_validar'];
+const LOCKED = ['consignada','por_validar'];
+const ROLE = {admin:'Administrador', responsable:'Responsable', tecnico:'Técnicos'};
+const LOCK_CHECKS = [['residual','Energías residuales disipadas (purga, descarga, calzado de cargas)'],['trial','Intento de arranque hecho: la máquina NO arranca']];
+const UNLOCK_CHECKS = [['done','Trabajo terminado'],['tools','Herramientas y materiales retirados'],['guards','Protecciones y resguardos repuestos'],['clear','Personas fuera de la zona de peligro y avisadas']];
+
+/* ---------- Reglas de estado (el servidor las impone igualmente) ---------- */
+const TRANS = {
+  solicitada:{autorizada:'R', rechazada:'R', cancelada:'O'},
+  autorizada:{consignada:'O', cancelada:'O'},
+  consignada:{por_validar:'O'},
+  por_validar:{cerrada:'R', consignada:'R'}
+};
+const isResp = u => u && ['responsable','admin'].includes(u.role);
+const canAdmin = () => G() && ME && ['admin'].includes(ME.role);
+const canAuth = () => G() && isResp(ME);
+function transitionError(p, to, me, photos, pts, parts) {
+  const t = (TRANS[p.status] || {})[to];
+  if (!t) return 'Cambio de estado no permitido';
+  if (t === 'R' && !isResp(me)) return 'Solo un responsable puede autorizar, validar o rechazar';
+  if (p.status === 'autorizada' && to === 'consignada') {
+    if (!parts.length || parts.some(x => !String(x.lock_ref || '').trim())) return 'Cada persona debe indicar su nº de candado';
+    const miss = pts.filter(pt => !photos.some(f => f.kind === 'consignacion' && f.point_id === pt.id));
+    if (miss.length) return `Falta la foto de consignación de ${miss.length} punto(s)`;
+  }
+  if (to === 'por_validar') {
+    if (parts.some(x => !x.left_at)) return 'Todas las personas deben retirar su candado';
+    if (!photos.some(f => f.kind === 'desconsignacion')) return 'Falta la foto de la desconsignación';
+  }
+  return null;
+}
+
+/* ===================== CAPA DE DATOS ===================== */
+let API;
+const svgPh = (text, color) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="${color}"/><text x="320" y="250" font-size="44" font-family="sans-serif" fill="#fff" text-anchor="middle">${text}</text></svg>`);
+
+/* ---------- MODO DEMO (localStorage) ---------- */
+function makeDemo() {
+  const KEY = 'consig_demo_v3';
+  const meKey = () => KEY + '_me_gestor';
+  let db = JSON.parse(localStorage.getItem(KEY) || 'null');
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { throw new Error('Demo: almacenamiento lleno (demasiadas fotos)'); } };
+  if (!db) {
+    const m1 = uid(), zC = uid(), zP = uid(), eE = uid(), eK = uid();
+    db = {seq:0,
+      profiles:[
+        {id:uid(), full_name:'Admin Demo', company:'Interno', role:'admin', active:true, email:'admin@demo'},
+        {id:uid(), full_name:'Leonardo (responsable)', company:'Interno', role:'responsable', active:true, email:'leo@demo'},
+        {id:uid(), full_name:'Joaquín (responsable)', company:'Interno', role:'responsable', active:true, email:'joa@demo'}],
+      people:[
+        {id:uid(), full_name:'Felipe', kind:'interno', company:'Interno', active:true},
+        {id:uid(), full_name:'Antonio', kind:'interno', company:'Interno', active:true},
+        {id:uid(), full_name:'Jorge', kind:'interno', company:'Interno', active:true},
+        {id:uid(), full_name:'Luis Pérez', kind:'externo', company:'Montajes Levante', active:true}],
+      machines:[{id:m1, name:'Línea 2', code:'L2', photo:svgPh('Línea 2', '#475569')}],
+      zones:[{id:zC, machine_id:m1, name:'Carda', photo:svgPh('Zona Carda', '#0f766e')}, {id:zP, machine_id:m1, name:'Peinadora', photo:svgPh('Zona Peinadora', '#7c3aed')}],
+      equipments:[
+        {id:eE, zone_id:zC, name:'Entradores', photo:svgPh('Entradores', '#b45309'), wait_min:5, verify:{electrica:'Detector de tensión', neumatica:'Manómetro a 0 bar tras purga'}},
+        {id:eK, zone_id:zP, name:'Cabezal', photo:svgPh('Cabezal', '#be123c'), wait_min:0, verify:{electrica:'Detector de tensión', hidraulica:'Manómetro a 0 bar'}}],
+      isolation_points:[
+        {id:uid(), equipment_id:eE, energy:'electrica', name:'Seccionador general Q1', photo:svgPh('Q1 general', '#1d4ed8'), position:1},
+        {id:uid(), equipment_id:eE, energy:'electrica', name:'Seccionador motor M1', photo:svgPh('Q2 motor M1', '#1d4ed8'), position:2},
+        {id:uid(), equipment_id:eE, energy:'electrica', name:'Seccionador motor M2', photo:svgPh('Q3 motor M2', '#1d4ed8'), position:3},
+        {id:uid(), equipment_id:eE, energy:'neumatica', name:'Válvula de corte de aire', photo:svgPh('Válvula aire', '#0e7490'), position:4},
+        {id:uid(), equipment_id:eK, energy:'electrica', name:'Seccionador Q5', photo:svgPh('Q5', '#1d4ed8'), position:1},
+        {id:uid(), equipment_id:eK, energy:'hidraulica', name:'Válvula hidráulica V1', photo:svgPh('V1 hidráulica', '#9a3412'), position:2},
+        {id:uid(), equipment_id:eK, energy:'hidraulica', name:'Acumulador ACU1', photo:svgPh('ACU1', '#9a3412'), position:3}],
+      permits:[], photos:[], events:[]};
+    save();
+  }
+  const SHARED = {id:'tecnicos-compartido', full_name:'Técnicos', role:'tecnico', active:true, company:''};
+  const cur = () => G() ? db.profiles.find(p => p.id === localStorage.getItem(meKey())) : SHARED;
+  const ev = (pid, from, to, note) => db.events.push({id:uid(), permit_id:pid, at:now(), by_id:cur().id, by_name:cur().full_name, from_status:from, to_status:to, note:note || ''});
+  const cascade = {
+    machines: id => { db.zones.filter(z => z.machine_id === id).forEach(z => cascade.zones(z.id)); },
+    zones: id => { db.equipments.filter(e => e.zone_id === id).forEach(e => cascade.equipments(e.id)); db.zones = db.zones.filter(z => z.id !== id); },
+    equipments: id => { db.isolation_points = db.isolation_points.filter(p => p.equipment_id !== id); db.equipments = db.equipments.filter(e => e.id !== id); }
+  };
+  const api = {
+    demoUsers: () => db.profiles,
+    async me() { return cur() || null; },
+    async login(id) { localStorage.setItem(meKey(), id); },
+    async logout() { localStorage.removeItem(meKey()); },
+    async list(t) { return clone(db[t]); },
+    async responsables() { return clone(db.profiles.filter(p => p.active && isResp(p)).map(p => ({id:p.id, full_name:p.full_name}))); },
+    async save(t, row) {
+      row = clone(row);
+      if (!row.id) { row.id = uid(); db[t].push(row); }
+      else { const i = db[t].findIndex(x => x.id === row.id); if (i < 0) db[t].push(row); else db[t][i] = {...db[t][i], ...row}; }
+      save(); return row;
+    },
+    async del(t, id) {
+      if (cascade[t]) { cascade[t](id); if (t === 'machines') db.machines = db.machines.filter(x => x.id !== id); }
+      else db[t] = db[t].filter(x => x.id !== id);
+      save();
+    },
+    async permits() { return clone(db.permits).sort((a, b) => b.seq - a.seq); },
+    async createPermit(r) {
+      const me = cur();
+      if (!r.points.length) throw new Error('No hay puntos de aislamiento definidos');
+      const au = db.profiles.find(u => u.id === r.authorizer_id && u.active && isResp(u));
+      if (!au) throw new Error('Elige un responsable válido');
+      if (!String(r.requested_name || '').trim()) throw new Error('Indica el nombre del técnico');
+      const p = {...r, id:uid(), seq:++db.seq, status:'solicitada', requested_by:me.id, requested_at:now(), authorizer_name:au.full_name, checks:{}, updated_at:now()};
+      db.permits.push(p); ev(p.id, null, 'solicitada', r.last_note); save(); return clone(p);
+    },
+    async patchPermit(id, patch) {
+      const me = cur(), p = db.permits.find(x => x.id === id);
+      if (!p) throw new Error('Permiso no encontrado');
+      if (['cerrada','rechazada','cancelada'].includes(p.status)) throw new Error('El permiso ya está cerrado');
+      if (patch.points && JSON.stringify(patch.points.map(x => x.id).sort()) !== JSON.stringify(p.points.map(x => x.id).sort())) throw new Error('No se pueden cambiar los puntos del permiso');
+      const to = patch.status, from = p.status, t = now();
+      const pts = patch.points || p.points, parts = patch.participants || p.participants;
+      if (to && to !== from) {
+        const photos = db.photos.filter(x => x.permit_id === id);
+        const err = transitionError(p, to, me, photos, pts, parts); if (err) throw new Error(err);
+        if (to === 'autorizada') Object.assign(p, {auth_by:me.id, auth_name:me.full_name, auth_at:t});
+        if (to === 'consignada' && from === 'autorizada') Object.assign(p, {locked_at:t, locked_name:parts.map(x => x.name).join(', ')});
+        if (to === 'consignada' && from === 'por_validar') p.unlock_req_at = null;
+        if (to === 'por_validar') p.unlock_req_at = t;
+        if (to === 'cerrada') Object.assign(p, {closed_at:t, closed_name:me.full_name});
+        p.status = to;
+        if (patch.reject_reason !== undefined) p.reject_reason = patch.reject_reason;
+      }
+      for (const k of ['points','participants','checks']) if (patch[k] !== undefined) p[k] = patch[k];
+      const noteChanged = patch.last_note !== undefined && patch.last_note !== p.last_note && patch.last_note;
+      if (patch.last_note !== undefined) p.last_note = patch.last_note;
+      p.updated_at = t;
+      if (to && to !== from) ev(id, from, to, patch.last_note); else if (noteChanged) ev(id, null, null, patch.last_note);
+      save(); return clone(p);
+    },
+    async addPhoto(pid, kind, pointId, blob) {
+      const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
+      db.photos.push({id:uid(), permit_id:pid, kind, point_id:pointId || null, url, taken_by:cur().id, taken_at:now()}); save();
+    },
+    async uploadCatalogPhoto(blob) { return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); }); },
+    async signUrls() { return {}; },
+    async photos(pid) { return clone(db.photos.filter(x => x.permit_id === pid)); },
+    async events(pid) { return clone(db.events.filter(x => x.permit_id === pid)); },
+    async resetDemo() { localStorage.removeItem(KEY); localStorage.removeItem(meKey()); location.reload(); }
+  };
+  // dos páginas abiertas a la vez comparten los datos: se recargan antes de cada llamada
+  for (const k of Object.keys(api)) { const f = api[k]; api[k] = (...a) => { db = JSON.parse(localStorage.getItem(KEY)); return f(...a); }; }
+  return api;
+}
+
+/* ---------- MODO REAL (Supabase) ---------- */
+function makeSupabase() {
+  // cada página guarda su propia sesión: responsables y técnicos no se pisan
+  const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {auth:{storageKey:'sb-consig-' + VIEW, persistSession:true}});
+  const ok = ({data, error}) => { if (error) throw new Error(error.message); return data; };
+  return {
+    async me() {
+      const {data:{session}} = await sb.auth.getSession();
+      if (!session) return null;
+      const {data} = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
+      return data || {id:session.user.id, full_name:session.user.email, role:'tecnico', active:false};
+    },
+    async login(email, pw) { ok(await sb.auth.signInWithPassword({email, password:pw})); },
+    async logout() { await sb.auth.signOut(); },
+    async list(t) { return ok(await sb.from(t).select('*')); },
+    async responsables() { return ok(await sb.from('responsables_pub').select('*')); },
+    async save(t, row) {
+      row = clone(row);
+      if (row.id) { const id = row.id; delete row.id; return ok(await sb.from(t).update(row).eq('id', id).select().single()); }
+      delete row.id; return ok(await sb.from(t).insert(row).select().single());
+    },
+    async del(t, id) { ok(await sb.from(t).delete().eq('id', id)); },
+    async permits() { return ok(await sb.from('permits').select('*').order('seq', {ascending:false}).limit(1000)); },
+    async createPermit(r) {
+      const row = {}; for (const k of ['machine_id','machine_name','scope','description','points','participants','authorizer_id','requested_name','requested_kind','requested_company','last_note']) row[k] = r[k];
+      return ok(await sb.from('permits').insert(row).select().single());
+    },
+    async patchPermit(id, patch) {
+      const row = {}; for (const k of ['status','points','participants','checks','reject_reason','last_note']) if (patch[k] !== undefined) row[k] = patch[k];
+      return ok(await sb.from('permits').update(row).eq('id', id).select().single());
+    },
+    async addPhoto(pid, kind, pointId, blob) {
+      const path = `${pid}/${kind}-${pointId || 'general'}-${Date.now()}.jpg`;
+      const up = await sb.storage.from('fotos').upload(path, blob, {contentType:'image/jpeg'});
+      if (up.error) throw new Error(up.error.message);
+      ok(await sb.from('permit_photos').insert({permit_id:pid, kind, point_id:pointId || null, path}));
+    },
+    async uploadCatalogPhoto(blob) {
+      const path = `catalog/${uid()}.jpg`;
+      const up = await sb.storage.from('fotos').upload(path, blob, {contentType:'image/jpeg'});
+      if (up.error) throw new Error(up.error.message);
+      return path;
+    },
+    async signUrls(paths) {
+      const {data} = await sb.storage.from('fotos').createSignedUrls(paths, 3600);
+      const out = {}; (data || []).forEach(d => { if (d.path && d.signedUrl) out[d.path] = d.signedUrl; });
+      return out;
+    },
+    async photos(pid) {
+      const rows = ok(await sb.from('permit_photos').select('*').eq('permit_id', pid).order('taken_at'));
+      if (!rows.length) return [];
+      const {data} = await sb.storage.from('fotos').createSignedUrls(rows.map(r => r.path), 3600);
+      return rows.map((r, i) => ({...r, url:data && data[i] ? data[i].signedUrl : ''}));
+    },
+    async events(pid) { return ok(await sb.from('permit_events').select('*').eq('permit_id', pid).order('at')); }
+  };
+}
+
+/* ===================== ESTADO Y UTILIDADES ===================== */
+let ME = null, S = {urls:{}}, pendingHash = null;
+const ACTIONS = {};
+
+const isUrl = s => /^(data:|blob:|https?:)/.test(s);
+const urlOf = ph => !ph ? '' : (isUrl(ph) ? ph : ((S.urls[ph] || {}).u || ''));
+async function ensureUrls(list) {
+  const need = [...new Set(list.filter(Boolean).filter(x => !isUrl(x)))].filter(x => !(S.urls[x] && Date.now() - S.urls[x].t < 50 * 60e3));
+  if (!need.length) return;
+  const m = await API.signUrls(need);
+  for (const k in m) S.urls[k] = {u:m[k], t:Date.now()};
+}
+const imgTag = (ph, cls) => ph ? `<img class="${cls} zoomable" src="${esc(urlOf(ph))}" data-act="zoom" data-src="${esc(urlOf(ph))}" alt="">` : '';
+const plainImg = (ph, cls) => ph ? `<img class="${cls}" src="${esc(urlOf(ph))}" alt="">` : '';
+ACTIONS.zoom = d => { $('#modal').innerHTML = `<div class="mback" style="align-items:center" onclick="this.parentNode.innerHTML=''"><img src="${esc(d.src)}" style="max-width:100%;max-height:92vh;border-radius:12px" alt=""></div>`; };
+
+async function loadCatalog() {
+  const names = ['machines','zones','equipments','isolation_points','people'];
+  const res = await Promise.all(names.map(t => API.list(t)));
+  names.forEach((n, i) => S[n] = res[i]);
+  S.resps = await API.responsables();
+  S.machines.sort(byName);
+  await ensureUrls([...S.machines, ...S.zones, ...S.equipments, ...S.isolation_points].map(x => x.photo));
+}
+const machine = id => S.machines.find(m => m.id === id);
+const zonesOf = mid => S.zones.filter(z => z.machine_id === mid).sort(byName);
+const equip = id => S.equipments.find(e => e.id === id);
+const equipsOf = zid => S.equipments.filter(e => e.zone_id === zid).sort(byName);
+const zoneOf = eq => S.zones.find(z => z.id === eq.zone_id);
+const machineOfEquip = eq => machine((zoneOf(eq) || {}).machine_id);
+const pointsOfEquip = eid => S.isolation_points.filter(p => p.equipment_id === eid).sort((a, b) => (a.position || 0) - (b.position || 0));
+const energiesOf = eq => ENERGY_ORDER.filter(en => en in (eq.verify || {}));
+const equipsOfMachine = mid => zonesOf(mid).flatMap(z => equipsOf(z.id));
+
+function buildPoints(eqIds, energySel) {
+  const out = [];
+  for (const eid of eqIds) {
+    const eq = equip(eid), z = zoneOf(eq);
+    for (const en of ENERGY_ORDER) {
+      if (!(energySel[eid] || []).includes(en)) continue;
+      for (const pt of pointsOfEquip(eid).filter(p => p.energy === en))
+        out.push({id:pt.id, equipment_id:eid, equipment:eq.name, zone:z ? z.name : '', energy:en, name:pt.name, photo:pt.photo || '', verify:(eq.verify || {})[en] || '', locked:false});
+    }
+  }
+  return out;
+}
+
+const techBase = () => CFG.URL_TECNICOS ? CFG.URL_TECNICOS.replace(/#.*$/, '') : (VIEW === 'gestor' && MODE === 'gestor' ? location.href.split('#')[0].replace(/[^\/]*$/, '') + 'tecnicos.html' : location.href.split('#')[0]);
+const pill = s => `<span class="pill ${STATUS[s][1]}">${STATUS[s][0]}</span>`;
+const code = p => 'C-' + String(p.seq).padStart(4, '0');
+function toast(msg, err) {
+  const t = $('#toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', err ? 5000 : 2500);
+}
+const render = html => { $('#app').innerHTML = html; window.scrollTo(0, 0); };
+async function run(fn) { try { await fn(); } catch (e) { console.warn(e); toast(e.message || String(e), true); } }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  e.preventDefault();
+  const f = ACTIONS[b.dataset.act]; if (f) run(() => f(b.dataset, b));
+});
+
+function formModal({title, fields, values = {}, ok = 'Guardar'}) {
+  return new Promise(res => {
+    const m = $('#modal'), staged = {};
+    const prev = v => v ? `<img class="hphoto" style="max-height:180px;margin-bottom:0" src="${esc(urlOf(v))}" alt="">` : '<small>Sin foto</small>';
+    const inp = f => {
+      const v = values[f.k] ?? '';
+      if (f.type === 'select') return `<select id="f-${f.k}">${f.options.map(o => `<option value="${esc(o.v)}" ${String(o.v) === String(v) ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}</select>`;
+      if (f.type === 'textarea') return `<textarea id="f-${f.k}" rows="3" placeholder="${esc(f.ph || '')}">${esc(v)}</textarea>`;
+      if (f.type === 'photo') return `<div id="pv-${f.k}">${prev(v)}</div><div class="btns" style="margin:8px 0 0"><label class="btn ghost sm">📷 Hacer foto<input type="file" accept="image/*" capture="environment" class="hidfile" data-pf="${f.k}"></label><label class="btn ghost sm">🖼️ Galería<input type="file" accept="image/*" class="hidfile" data-pf="${f.k}"></label><a href="#" class="btn ghost sm" data-pfx="${f.k}">Quitar</a></div>`;
+      return `<input id="f-${f.k}" type="${f.type || 'text'}" value="${esc(v)}" placeholder="${esc(f.ph || '')}">`;
+    };
+    m.innerHTML = `<div class="mback"><form class="mbox"><h3>${esc(title)}</h3>${fields.map(f => `<div class="fld"><label>${esc(f.label)}${f.req ? ' *' : ''}</label>${inp(f)}</div>`).join('')}<div class="btns"><button type="button" class="btn ghost" id="m-cancel">Cancelar</button><button class="btn" id="m-ok">${esc(ok)}</button></div></form></div>`;
+    const close = v => { m.innerHTML = ''; res(v); };
+    $('#m-cancel').onclick = () => close(null);
+    $$('input[data-pf]', m).forEach(i => i.onchange = async () => {
+      const f = i.files[0]; if (!f) return;
+      try { const b = await compress(f, DEMO ? 800 : 1280, DEMO ? 0.6 : 0.72); staged[i.dataset.pf] = b; $('#pv-' + i.dataset.pf).innerHTML = prev(URL.createObjectURL(b)); }
+      catch (e) { toast(e.message, true); }
+      i.value = '';
+    });
+    $$('[data-pfx]', m).forEach(a => a.onclick = e => { e.preventDefault(); staged[a.dataset.pfx] = null; $('#pv-' + a.dataset.pfx).innerHTML = prev(''); });
+    m.querySelector('form').onsubmit = async ev => {
+      ev.preventDefault(); const out = {};
+      for (const f of fields) {
+        if (f.type === 'photo') out[f.k] = values[f.k] || '';
+        else {
+          let v = $('#f-' + f.k).value;
+          if (f.type === 'number') v = v === '' ? null : Number(v); else v = v.trim();
+          out[f.k] = v;
+          if (f.req && (v === '' || v === null)) { toast('Falta: ' + f.label, true); return; }
+        }
+      }
+      const btn = $('#m-ok'); btn.disabled = true; btn.textContent = 'Guardando…';
+      try { for (const f of fields) if (f.type === 'photo' && f.k in staged) out[f.k] = staged[f.k] ? await API.uploadCatalogPhoto(staged[f.k]) : ''; }
+      catch (e) { toast(e.message, true); btn.disabled = false; btn.textContent = ok; return; }
+      close(out);
+    };
+  });
+}
+
+function compress(file, max = 1280, q = 0.7) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => b ? res(b) : rej(new Error('No se pudo procesar la foto')), 'image/jpeg', q);
+    };
+    img.onerror = () => rej(new Error('No se pudo leer la foto'));
+    img.src = url;
+  });
+}
+
+/* ---------- selector de persona: interno/externo + nombre de la lista u "otro" ---------- */
+const peopleList = kind => S.people.filter(p => p.active !== false && p.kind === kind).sort(byFull);
+function personFields(px, defKind = 'interno') {
+  return `<div class="seg"><label class="segb"><input type="radio" name="${px}-kind" value="interno" ${defKind === 'interno' ? 'checked' : ''}> Interno</label><label class="segb"><input type="radio" name="${px}-kind" value="externo" ${defKind === 'externo' ? 'checked' : ''}> Externo</label></div>
+    <select id="${px}-name"></select>
+    <div id="${px}-other" style="display:none;margin-top:8px"><input id="${px}-oname" placeholder="Nombre y apellidos"><input id="${px}-ocomp" placeholder="Empresa" style="margin-top:8px"></div>`;
+}
+function wirePerson(px) {
+  const kind = () => $(`input[name="${px}-kind"]:checked`).value;
+  const other = () => { $(`#${px}-other`).style.display = $(`#${px}-name`).value === '__otro' ? 'block' : 'none'; $(`#${px}-ocomp`).style.display = kind() === 'externo' ? '' : 'none'; };
+  const fill = () => {
+    $(`#${px}-name`).innerHTML = '<option value="">Elige el nombre…</option>' + peopleList(kind()).map(p => `<option value="${p.id}">${esc(p.full_name)}${p.company && kind() === 'externo' ? ' · ' + esc(p.company) : ''}</option>`).join('') + '<option value="__otro">➕ Otro (escribir)</option>';
+    other();
+  };
+  $$(`input[name="${px}-kind"]`).forEach(r => r.onchange = fill); $(`#${px}-name`).onchange = other; fill();
+}
+function readPerson(px) {
+  const kind = $(`input[name="${px}-kind"]:checked`).value, v = $(`#${px}-name`).value;
+  if (!v) throw new Error('Elige el nombre del técnico');
+  if (v === '__otro') {
+    const name = $(`#${px}-oname`).value.trim(); if (!name) throw new Error('Escribe el nombre');
+    const company = kind === 'externo' ? $(`#${px}-ocomp`).value.trim() : 'Interno';
+    if (kind === 'externo' && !company) throw new Error('Escribe la empresa');
+    return {name, kind, company};
+  }
+  const p = S.people.find(x => x.id === v);
+  return {name:p.full_name, kind, company:kind === 'externo' ? (p.company || '') : 'Interno'};
+}
+
+/* ===================== AVISOS EN LA APP ===================== */
+function todoFor(permits) {
+  if (G()) return permits.filter(p => canAuth() && ['solicitada','por_validar'].includes(p.status) && p.authorizer_id === ME.id);
+  return permits.filter(p => p.status === 'autorizada');
+}
+let lastTodo = -1; const sigs = {};
+function setBell(n) { const b = $('#bell'); if (!b) return; b.style.display = 'inline-block'; $('#bn').textContent = n; $('#bn').style.display = n ? 'block' : 'none'; }
+async function poll() {
+  if (!ME || !ME.active) return;
+  try {
+    const permits = await API.permits(), t = todoFor(permits); setBell(t.length);
+    let news = t.length > lastTodo && lastTodo >= 0;
+    if (G() && canAuth()) permits.filter(p => p.authorizer_id === ME.id && ['consignada'].includes(p.status)).forEach(p => {
+      const s = p.updated_at; if (sigs[p.id] && sigs[p.id] !== s && p.last_note) { toast('🔔 ' + code(p) + ': ' + p.last_note); if (navigator.vibrate) navigator.vibrate(150); }
+      sigs[p.id] = s; });
+    if (news) { toast(G() ? '🔔 Tienes algo pendiente de autorizar o validar' : '🔔 Hay una consignación autorizada'); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); if (location.hash === '' || location.hash === '#/') route(); }
+    lastTodo = t.length;
+  } catch (e) { /* sin conexion: se ignora */ }
+}
+setInterval(poll, 20000);
+
+/* ===================== NAVEGACION ===================== */
+function renderTop() {
+  const brand = G() ? '🛡️ Gestión' : '🔒 Consignaciones';
+  $('#top').innerHTML = `<span class="brand">${brand}${DEMO ? ' <small>(demo)</small>' : ''}</span>` + (ME || MODE === 'demo' ? `<span class="who">${ME ? '<a href="#/" id="bell">🔔<b id="bn" style="display:none"></b></a>' : ''}${MODE === 'demo' ? `<a href="#" data-act="switchView" style="background:#e8ecf1;border-radius:8px;padding:6px 8px;color:var(--ink)">🔁 ${G() ? 'Ver como técnico' : 'Ver como responsable'}</a>` : ''}${ME && G() ? `<span style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2"><b>${esc(ME.full_name)}</b><br><small>${ROLE[ME.role]}</small></span>` : ''}${ME && (G() || !DEMO) ? '<a href="#" data-act="logout">Salir</a>' : ''}</span>` : '');
+  const h = location.hash || '#/';
+  const on = k => (k === 'home' ? (h === '#/' || h === '' || /^#\/(m|z|e|nuevo)\//.test(h)) : k === 'scan' ? h === '#/scan' : k === 'perm' ? /^#\/(permisos|p\/)/.test(h) : /^#\/(admin|etiquetas)/.test(h)) ? 'on' : '';
+  let nav = '';
+  if (ME && ME.active && (!G() || isResp(ME))) {
+    nav = `<a href="#/" class="${on('home')}"><i>🏠</i>Inicio</a>`;
+    if (!G()) nav += `<a href="#/scan" class="scan ${on('scan')}"><i>📷</i>Escanear</a>`;
+    nav += `<a href="#/permisos" class="${on('perm')}"><i>📋</i>${G() ? 'Permisos' : 'Consignaciones'}</a>`;
+    if (canAdmin()) nav += `<a href="#/admin/maquinas" class="${on('admin')}"><i>⚙️</i>Admin</a>`;
+  }
+  $('#bnav').innerHTML = nav; $('#bnav').style.display = nav ? 'flex' : 'none';
+  document.title = G() ? 'Consignaciones · Gestión' : 'Consignaciones';
+}
+ACTIONS.logout = async () => { await API.logout(); ME = null; lastTodo = -1; location.hash = '#/'; route(); };
+ACTIONS.switchView = () => { VIEW = G() ? 'tecnico' : 'gestor'; localStorage.setItem('consig_demo_view', VIEW); lastTodo = -1; location.hash = '#/'; route(); };
+
+async function route() {
+  stopScan();
+  await run(async () => {
+    ME = await API.me(); renderTop();
+    if (!ME) { if (location.hash.length > 2) pendingHash = location.hash; return vLogin(); }
+    if (!ME.active) return render(`<h1>Cuenta pendiente</h1><div class="card">Tu cuenta aún no está activada. Pide a un administrador que la active y vuelve a entrar.</div>`);
+    if (G() && !isResp(ME)) return render(`<h1>Esta es la app de gestión</h1><div class="card">Esta cuenta es de técnicos. Usa la app de técnicos.<div class="btns"><a class="btn big" href="${esc(techBase())}">Ir a la app de técnicos</a></div></div>`);
+    if (pendingHash) { const h = pendingHash; pendingHash = null; if (location.hash !== h) { location.hash = h; return; } }
+    await loadCatalog();
+    const [path] = (location.hash.slice(1) || '/').split('?');
+    const p = path.split('/').filter(Boolean), a = p[0];
+    if (!a) await vHome();
+    else if (a === 'scan') await vScan();
+    else if (a === 'm') await vMachine(p[1]);
+    else if (a === 'z') { const z = S.zones.find(x => x.id === p[1]); if (!z) render('<h1>Zona no encontrada</h1>'); else await vMachine(z.machine_id, z.id); }
+    else if (a === 'e') await vEquipPage(p[1]);
+    else if (a === 'nuevo') await vNew(p[1], p[2]);
+    else if (a === 'p') await vPermit(p[1]);
+    else if (a === 'permisos') await vHistory();
+    else if (a === 'guia') vGuide(p[1], p[2]);
+    else if (a === 'etiquetas') vLabels();
+    else if (a === 'admin') await vAdmin(p[1] || 'maquinas', p[2]);
+    else render('<h1>No encontrado</h1>');
+    poll();
+  });
+}
+window.addEventListener('hashchange', route);
+
+/* ===================== LOGIN ===================== */
+function vLogin() {
+  if (DEMO) {   // solo la vista de responsables necesita elegir usuario
+    render(`<h1>Modo demo · responsables</h1><p class="mut">Datos de prueba guardados solo en este navegador. Elige con qué responsable entrar:</p>
+      ${API.demoUsers().map(u => `<a href="#" class="mc blue" data-act="demoLogin" data-id="${u.id}"><span class="ico">${u.role === 'admin' ? '🛠️' : '✅'}</span><div class="in"><b>${esc(u.full_name)}</b><small>${ROLE[u.role]}</small></div>›</a>`).join('')}
+      <div class="btns"><a href="#" class="btn ghost sm" data-act="demoReset">Reiniciar datos de la demo</a></div>`);
+    return;
+  }
+  if (!G()) {
+    render(`<h1>Técnicos</h1><form class="card" id="lf">${CFG.EMAIL_TECNICOS ? '' : '<div class="fld"><label>Correo de acceso</label><input id="em" type="email" required></div>'}
+      <div class="fld"><label>Código de acceso</label><input id="pw" type="password" required autocomplete="current-password"></div>
+      <button class="btn big">Entrar</button><small>Pídelo al responsable. Se queda guardado en este móvil.</small></form>`);
+    $('#lf').onsubmit = ev => { ev.preventDefault(); run(async () => { await API.login(CFG.EMAIL_TECNICOS || $('#em').value.trim(), $('#pw').value); route(); }); };
+    return;
+  }
+  render(`<h1>Acceso responsables</h1><form class="card" id="lf">
+    <div class="fld"><label>Correo</label><input id="em" type="email" required autocomplete="username"></div>
+    <div class="fld"><label>Contraseña</label><input id="pw" type="password" required autocomplete="current-password"></div>
+    <button class="btn big">Entrar</button></form>`);
+  $('#lf').onsubmit = ev => { ev.preventDefault(); run(async () => { await API.login($('#em').value.trim(), $('#pw').value); route(); }); };
+}
+ACTIONS.demoLogin = async d => { await API.login(d.id); route(); };
+ACTIONS.demoReset = async () => { if (confirm('¿Borrar todos los datos de la demo?')) API.resetDemo(); };
+
+/* ===================== INICIO ===================== */
+const mActive = (permits, mid) => permits.filter(p => p.machine_id === mid && ACTIVE.includes(p.status));
+const eActive = (permits, eid) => permits.filter(p => ACTIVE.includes(p.status) && (p.scope || []).some(s => s.equipment_id === eid));
+const nextText = p => ({
+  solicitada: `Falta autorizar: ${p.authorizer_name || 'un responsable'}`,
+  autorizada: 'Autorizada: ya se puede consignar',
+  consignada: `En trabajo · ${(p.participants || []).filter(x => !x.left_at).length} persona(s) con candado`,
+  por_validar: `Falta validar la desconsignación: ${p.authorizer_name || 'un responsable'}`}[p.status] || '');
+const permCard = (p, hl) => `<a class="mc ${hl ? 'amber' : STATUS[p.status][1]}" href="#/p/${p.id}"><span class="ico">${hl ? '👉' : '📋'}</span><div class="in"><b>${code(p)} · ${esc(p.machine_name)}</b><small>${esc((p.scope || []).map(s => s.equipment_name).join(', '))}<br>${esc(nextText(p))}</small></div></a>`;
+
+async function vHome() {
+  const permits = await API.permits();
+  const todo = todoFor(permits), todoIds = new Set(todo.map(p => p.id));
+  const act = permits.filter(p => ACTIVE.includes(p.status));
+  const lockedNow = act.filter(p => LOCKED.includes(p.status));
+  let h = '';
+  if (G()) {
+    const pend = act.filter(p => p.status === 'solicitada'), val = act.filter(p => p.status === 'por_validar');
+    h += `<div class="stats"><div class="stat amber"><b>${pend.length}</b><small>Por autorizar</small></div><div class="stat blue"><b>${val.length}</b><small>Por validar</small></div><div class="stat red"><b>${act.filter(p => p.status === 'consignada').length}</b><small>Consignadas</small></div></div>`;
+    if (todo.length) h += `<h2>👉 Te toca (${todo.length})</h2>${todo.map(p => permCard(p, true)).join('')}`;
+    const others = act.filter(p => ['solicitada','por_validar'].includes(p.status) && !todoIds.has(p.id));
+    if (others.length) h += `<h2>Pendientes de otros responsables</h2>${others.map(p => permCard(p)).join('')}`;
+    const cons = act.filter(p => p.status === 'consignada'); if (cons.length) h += `<h2>🔴 Consignadas ahora</h2>${cons.map(p => permCard(p)).join('')}`;
+  } else {
+    h += `<div class="hero"><a class="btn" href="#/scan"><i>📷</i>Escanear QR</a><a class="btn ghost" href="#" data-act="focusSearch"><i>🔎</i>Elegir máquina</a></div>`;
+    if (todo.length) h += `<h2>✅ Autorizadas: toca consignar (${todo.length})</h2>${todo.map(p => permCard(p, true)).join('')}`;
+    const rest = act.filter(p => !todoIds.has(p.id)); if (rest.length) h += `<h2>Consignaciones en curso</h2>${rest.map(p => permCard(p)).join('')}`;
+  }
+  h += `<h2>Máquinas</h2><div id="mlist">${S.machines.map(m => { const a = mActive(permits, m.id), lk = a.some(p => LOCKED.includes(p.status)); return `<a class="mc ${lk ? 'red' : a.length ? 'amber' : 'green'} mrow" href="#/m/${m.id}" data-s="${esc(m.name + ' ' + (m.code || ''))}">${m.photo ? plainImg(m.photo, 'th') : `<span class="ico">${lk ? '🔴' : '🟢'}</span>`}<div class="in"><b>${esc(m.name)}</b><small>${esc(m.code || '')} · ${zonesOf(m.id).length} zona(s)</small></div><span class="pill ${lk ? 'red' : a.length ? 'amber' : 'green'}">${lk ? 'Consignada' : a.length ? 'Permiso en curso' : 'Libre'}</span></a>`; }).join('') || '<div class="card">No hay máquinas todavía.' + (canAdmin() ? ' Créalas en <a href="#/admin/maquinas">Admin</a>.' : '') + '</div>'}</div>`;
+  render(h);
+}
+ACTIONS.focusSearch = () => { const l = $('#mlist'); if (l) l.scrollIntoView({block:'start'}); };
+
+/* ===================== ESCANER QR ===================== */
+const scan = {stream:null, raf:0, on:false};
+function stopScan() { scan.on = false; cancelAnimationFrame(scan.raf); if (scan.stream) { scan.stream.getTracks().forEach(t => t.stop()); scan.stream = null; } }
+function qrTarget(text) { const i = String(text).indexOf('#/'); if (i < 0) return null; const h = text.slice(i).trim(); return /^#\/(m|z|e)\/[0-9a-zA-Z-]+$/.test(h) ? h : null; }
+function decodeCanvas(c) { if (typeof jsQR === 'undefined') return null; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height); const r = jsQR(d.data, d.width, d.height, {inversionAttempts:'attemptBoth'}); return r ? r.data : null; }
+function gotQR(text) { const t = qrTarget(text); if (!t) { toast('Ese QR no es de una máquina, zona o equipo', true); return false; } stopScan(); toast('QR leído ✔'); location.hash = t; return true; }
+async function vScan() {
+  render(`<h1>Escanear QR</h1><div class="scanbox"><video id="vid" playsinline muted autoplay></video></div>
+    <p id="scanmsg" class="mut" style="text-align:center">Apunta al QR de la máquina, zona o equipo</p>
+    <div class="btns"><label class="btn big ghost">📷 Escanear con una foto<input type="file" accept="image/*" capture="environment" id="qrfile" class="hidfile"></label><a class="btn big ghost" href="#/">🔎 Elegir a mano</a></div>`);
+  $('#qrfile').onchange = e => run(async () => {
+    const f = e.target.files[0]; if (!f) return;
+    const img = new Image(); img.src = URL.createObjectURL(f); await img.decode();
+    const k = Math.min(1, 1100 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const t = decodeCanvas(c); if (!t) throw new Error('No he encontrado ningún QR en la foto'); gotQR(t);
+  });
+  try {
+    scan.stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}});
+    const v = $('#vid'); v.srcObject = scan.stream; await v.play(); scan.on = true;
+    const det = 'BarcodeDetector' in window ? new BarcodeDetector({formats:['qr_code']}) : null;
+    const c = document.createElement('canvas'); let last = 0;
+    const tick = async ts => {
+      if (!scan.on) return;
+      if (ts - last > 150 && v.videoWidth) {
+        last = ts;
+        try {
+          let txt = null;
+          if (det) { const r = await det.detect(v); if (r[0]) txt = r[0].rawValue; }
+          else { c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); txt = decodeCanvas(c); }
+          if (txt && gotQR(txt)) return;
+        } catch (e) { /* frame no valido */ }
+      }
+      scan.raf = requestAnimationFrame(tick);
+    };
+    scan.raf = requestAnimationFrame(tick);
+  } catch (e) {
+    $('.scanbox').style.display = 'none';
+    $('#scanmsg').innerHTML = '⚠️ No se pudo abrir la cámara (permiso denegado o la página no está en HTTPS).<br>Usa <b>“Escanear con una foto”</b> o la cámara del móvil.';
+  }
+}
+
+/* ===================== MAQUINA / ZONA / EQUIPO ===================== */
+const eChips = eq => energiesOf(eq).map(en => `<span class="chip">${ENERGY[en].split(' ')[0]} ${pointsOfEquip(eq.id).filter(p => p.energy === en).length}</span>`).join('');
+async function vMachine(id, onlyZone) {
+  const m = machine(id); if (!m) return render('<h1>Máquina no encontrada</h1>');
+  const permits = await API.permits(), act = mActive(permits, id), lk = act.some(p => LOCKED.includes(p.status));
+  const zones = zonesOf(id).filter(z => !onlyZone || z.id === onlyZone);
+  let h = `<h1>${esc(m.name)}</h1>${onlyZone ? `<p class="mut" style="margin-top:-8px"><a href="#/m/${id}">← Toda la máquina</a></p>` : ''}${imgTag(m.photo, 'hphoto')}`;
+  h += lk ? `<div class="banner red">🔴 HAY CONSIGNACIÓN ACTIVA — NO ENERGIZAR</div>` : act.length ? `<div class="banner amber">🟠 Hay un permiso en curso</div>` : `<div class="banner green">🟢 Sin consignaciones activas</div>`;
+  if (act.length) h += act.map(p => permCard(p)).join('');
+  h += G() ? `<div class="btns"><a class="btn ghost" href="#/guia/m/${id}">📄 Guía</a>${canAdmin() ? `<a class="btn ghost" href="#/admin/maquina/${id}">✏️ Editar máquina</a>` : ''}</div><h2>Zonas y equipos</h2>`
+           : `<h2>Marca lo que vas a consignar</h2>`;
+  for (const z of zones) {
+    h += `<div class="card"><div style="display:flex;gap:12px;align-items:center;margin-bottom:6px">${imgTag(z.photo, 'th')}<b style="font-size:19px">📍 ${esc(z.name)}</b></div>`;
+    h += equipsOf(z.id).map(eq => { const ea = eActive(permits, eq.id), l = ea.some(p => LOCKED.includes(p.status)); return G()
+      ? `<a class="mc ${l ? 'red' : 'green'}" href="#/e/${eq.id}" style="box-shadow:none;background:#f7f8fa">${imgTag(eq.photo, 'th')}<div class="in"><b>${esc(eq.name)}</b>${eChips(eq)}</div>${l ? '<span class="pill red">Consignado</span>' : ''}</a>`
+      : `<label class="mc ${l ? 'red' : ea.length ? 'amber' : 'green'}" style="box-shadow:none;background:#f7f8fa;cursor:pointer"><input type="checkbox" class="eqc" value="${eq.id}" ${l ? '' : ''}>${imgTag(eq.photo, 'th')}<div class="in"><b>${esc(eq.name)}</b>${eChips(eq)}</div>${l ? '<span class="pill red">Consignado</span>' : ea.length ? '<span class="pill amber">En curso</span>' : ''}</label>`; }).join('') || '<small>Sin equipos.</small>';
+    h += `</div>`;
+  }
+  if (!zones.length) h += '<div class="card">Esta máquina aún no tiene zonas ni equipos.</div>';
+  if (!G()) h += `<a class="btn big red" href="#" data-act="goNew" data-m="${id}">🔒 Consignar lo marcado</a><div class="btns"><a class="btn ghost" href="#/guia/m/${id}">📄 Guía de la máquina</a></div>`;
+  render(h);
+}
+ACTIONS.goNew = d => { const ids = $$('.eqc:checked').map(c => c.value); if (!ids.length) throw new Error('Marca al menos un equipo'); location.hash = `#/nuevo/${d.m}/${ids.join(',')}`; };
+
+async function vEquipPage(id) {
+  const eq = equip(id); if (!eq) return render('<h1>Equipo no encontrado</h1>');
+  const m = machineOfEquip(eq), z = zoneOf(eq);
+  if (!G()) { location.replace(`#/nuevo/${m.id}/${id}`); return; }
+  let h = `<p><a href="#/m/${m.id}">← ${esc(m.name)}</a></p><h1>${esc(eq.name)}</h1><p class="mut" style="margin-top:-8px">📍 ${esc(z.name)}</p>${imgTag(eq.photo, 'hphoto')}<div class="btns"><a class="btn ghost" href="#/guia/e/${id}">📄 Guía</a>${canAdmin() ? `<a class="btn ghost" href="#/admin/equipo/${id}">✏️ Editar energías y puntos</a>` : ''}</div>`;
+  for (const en of energiesOf(eq)) h += `<h2>${ENERGY[en]}</h2><div class="card"><small>Verificar con: <b>${esc(eq.verify[en] || '—')}</b></small>${pointsOfEquip(id).filter(p => p.energy === en).map(p => `<div class="pt">${imgTag(p.photo, 'th')}<div class="in"><b>${esc(p.name)}</b></div></div>`).join('') || '<br><small>Sin puntos.</small>'}</div>`;
+  render(h);
+}
+
+/* ===================== NUEVA SOLICITUD ===================== */
+async function vNew(mid, eqStr) {
+  const m = machine(mid); if (!m) return render('<h1>Máquina no encontrada</h1>');
+  if (G()) return render('<h1>Las consignaciones las solicitan los técnicos</h1>');
+  const sel = new Set((eqStr || '').split(',').filter(x => equip(x)));
+  const en = {};   // energías marcadas por equipo
+  const ensureEn = eid => { if (!en[eid]) en[eid] = energiesOf(equip(eid)).filter(e => pointsOfEquip(eid).some(p => p.energy === e)); };
+  const resps = S.resps.slice().sort(byFull);
+  const lastAuth = (() => { try { return localStorage.getItem('consig_last_auth'); } catch (e) { return null; } })();
+  render(`<h1>Solicitar consignación</h1>
+    <div class="card" style="display:flex;gap:12px;align-items:center">${imgTag(m.photo, 'th')}<div><b style="font-size:19px">${esc(m.name)}</b><br><small>${esc(m.code || '')}</small></div></div>
+    <h2>Zonas y equipos</h2><div id="eqpick"></div>
+    <div id="energies"></div>
+    <div class="card"><div class="fld"><label>Tipo de trabajo / descripción *</label><textarea id="desc" rows="2" placeholder="Ej.: cambio de motor del cabezal"></textarea></div></div>
+    <div class="card"><b>Técnico que consigna</b><div style="height:8px"></div>${personFields('rq')}</div>
+    <div class="card"><div class="fld" style="margin:0"><label>Responsable que autoriza *</label><select id="au"><option value="">Elige responsable…</option>${resps.map(u => `<option value="${u.id}" ${u.id === lastAuth ? 'selected' : ''}>${esc(u.full_name)}</option>`).join('')}</select>${resps.length ? '' : '<small style="color:var(--red)">No hay responsables activos. Un administrador debe asignar ese rol.</small>'}</div></div>
+    <button class="btn big red" id="go">Enviar solicitud</button><div class="btns"><a class="btn ghost" href="#/m/${mid}">Cancelar</a></div>`);
+  wirePerson('rq');
+  const drawPick = () => {
+    $('#eqpick').innerHTML = zonesOf(mid).map(z => `<div class="card"><div style="display:flex;gap:12px;align-items:center;margin-bottom:6px">${imgTag(z.photo, 'th')}<b style="font-size:18px">📍 ${esc(z.name)}</b></div>${equipsOf(z.id).map(eq => `<label class="mc ${sel.has(eq.id) ? 'blue' : ''}" style="box-shadow:none;background:#f7f8fa;cursor:pointer"><input type="checkbox" class="eqs" value="${eq.id}" ${sel.has(eq.id) ? 'checked' : ''}>${imgTag(eq.photo, 'th')}<div class="in"><b>${esc(eq.name)}</b>${eChips(eq)}</div></label>`).join('') || '<small>Sin equipos</small>'}</div>`).join('');
+    $$('.eqs').forEach(c => c.onchange = () => { c.checked ? sel.add(c.value) : sel.delete(c.value); drawPick(); drawEn(); });
+  };
+  const drawEn = () => {
+    $('#energies').innerHTML = [...sel].map(eid => {
+      ensureEn(eid); const eq = equip(eid), all = energiesOf(eq).filter(e => pointsOfEquip(eid).some(p => p.energy === e));
+      return `<h2>Energías a consignar · ${esc(eq.name)}</h2><div class="card">${all.length ? all.map(e => `<label class="chk"><input type="checkbox" class="enq" data-e="${eid}" data-en="${e}" ${en[eid].includes(e) ? 'checked' : ''}> ${ENERGY[e]} <small>(${pointsOfEquip(eid).filter(p => p.energy === e).length} puntos)</small></label>${en[eid].includes(e) ? `<div class="shots">${pointsOfEquip(eid).filter(p => p.energy === e).map(p => `<div style="text-align:center;width:74px">${imgTag(p.photo, 'th')}<small style="display:block;line-height:1.1">${esc(p.name)}</small></div>`).join('')}</div>` : ''}`).join('') : '<b style="color:var(--red)">Este equipo no tiene puntos de consignación definidos. Avisa al administrador.</b>'}</div>`;
+    }).join('');
+    $$('.enq').forEach(c => c.onchange = () => { const a = en[c.dataset.e]; if (c.checked) a.push(c.dataset.en); else a.splice(a.indexOf(c.dataset.en), 1); drawEn(); });
+  };
+  drawPick(); drawEn();
+  $('#go').onclick = () => run(async () => {
+    const eqIds = [...sel]; if (!eqIds.length) throw new Error('Marca al menos un equipo');
+    const points = buildPoints(eqIds, en); if (!points.length) throw new Error('Marca al menos una energía con puntos de consignación');
+    const desc = $('#desc').value.trim(); if (!desc) throw new Error('Describe el tipo de trabajo');
+    const person = readPerson('rq');
+    const au = $('#au').value; if (!au) throw new Error('Elige el responsable que autoriza');
+    const scope = eqIds.map(eid => { const eq = equip(eid); return {equipment_id:eid, equipment_name:eq.name, zone_name:(zoneOf(eq) || {}).name || ''}; });
+    const p = await API.createPermit({machine_id:mid, machine_name:m.name, scope, description:desc, points,
+      participants:[{id:uid(), name:person.name, kind:person.kind, company:person.company, lock_ref:'', joined_at:null, left_at:null}],
+      authorizer_id:au, requested_name:person.name, requested_kind:person.kind, requested_company:person.company, last_note:`Solicitud de ${person.name}`});
+    try { localStorage.setItem('consig_last_auth', au); } catch (e) { /* ignorar */ }
+    toast('Solicitud enviada'); location.hash = '#/p/' + p.id;
+  });
+}
+
+/* ===================== PERMISO ===================== */
+function stepper(st) {
+  if (['rechazada','cancelada'].includes(st)) return '';
+  const steps = ['Solicitud','Autorizada','Consignada','Validar','Cerrada'];
+  const idx = {solicitada:0, autorizada:1, consignada:2, por_validar:3, cerrada:5}[st];
+  return `<div class="stepper">${steps.map((s, i) => `<div class="st ${i < idx ? 'done' : i === idx ? 'cur' : ''}"><span>${i < idx ? '✓' : i + 1}</span><small>${s}</small></div>`).join('')}</div>`;
+}
+const shotBtns = (kind, pt) => `<div class="btns" style="margin:6px 0 0"><label class="btn sm">📷 Hacer foto<input type="file" accept="image/*" capture="environment" class="ph hidfile" data-kind="${kind}" data-pt="${pt || ''}"></label><label class="btn sm ghost">🖼️ Galería<input type="file" accept="image/*" class="ph hidfile" data-kind="${kind}" data-pt="${pt || ''}"></label></div>`;
+const shotsOf = (photos, kind, pt) => photos.filter(f => f.kind === kind && (f.point_id || '') === (pt || ''));
+const shotsHtml = (photos, kind, pt) => { const l = shotsOf(photos, kind, pt); return l.length ? `<div class="shots">${l.map(f => imgTag(f.url, 'th')).join('')}</div><small>✔ ${l.length} foto(s)</small>` : '<small style="color:var(--red)">Falta la foto</small>'; };
+
+async function vPermit(id) {
+  const permits = await API.permits(); const p = permits.find(x => x.id === id);
+  if (!p) return render('<h1>Permiso no encontrado</h1>');
+  await ensureUrls((p.points || []).map(x => x.photo));
+  const [photos, events] = await Promise.all([API.photos(id), API.events(id)]);
+  const st = p.status, tech = !G(), resp = canAuth(), parts = p.participants || [];
+  const editLock = st === 'autorizada' && tech;
+  let h = `<h1>${code(p)}</h1>${stepper(st)}`;
+  if (LOCKED.includes(st)) h += `<div class="banner red">🔴 CONSIGNADA — NO ENERGIZAR</div>`;
+  if (st === 'cerrada') h += `<div class="banner green">🟢 Permiso cerrado — validado por ${esc(p.closed_name || '')}</div>`;
+  if (st === 'rechazada') h += `<div class="banner amber">Rechazada: ${esc(p.reject_reason || '')}</div>`;
+  if (st === 'cancelada') h += `<div class="banner amber">Permiso cancelado</div>`;
+  if (st === 'consignada' && p.reject_reason) h += `<div class="banner amber" style="font-size:15px">El responsable no ha validado la desconsignación: ${esc(p.reject_reason)}</div>`;
+  const myTurn = (G() && canAuth() && ['solicitada','por_validar'].includes(st) && p.authorizer_id === ME.id) || (tech && st === 'autorizada');
+  if (ACTIVE.includes(st)) h += `<div class="next ${myTurn ? 'me' : ''}">${myTurn ? '👉 Te toca · ' : ''}${esc(nextText(p))}</div>`;
+  h += `<div class="card"><b style="font-size:19px">${esc(p.machine_name)}</b><br>${esc((p.scope || []).map(s => s.zone_name + ' › ' + s.equipment_name).join(' · '))}<br><br>${esc(p.description)}<hr style="border:0;border-top:1px solid var(--line)">
+    <small>👷 Solicita: <b>${esc(p.requested_name)}</b> (${p.requested_kind === 'externo' ? 'externo · ' + esc(p.requested_company || '') : 'interno'}) · ${fmt(p.requested_at)}<br>✅ Responsable: <b>${esc(p.authorizer_name || '—')}</b>
+    ${p.auth_at ? `<br>Autorizó: ${esc(p.auth_name)} · ${fmt(p.auth_at)}` : ''}${p.locked_at ? `<br>Consignación confirmada: ${esc(p.locked_name)} · ${fmt(p.locked_at)}` : ''}${p.unlock_req_at ? `<br>Desconsignación terminada: ${fmt(p.unlock_req_at)}` : ''}${p.closed_at ? `<br>Validado y cerrado: ${esc(p.closed_name)} · ${fmt(p.closed_at)}` : ''}</small></div>`;
+
+  // personas
+  if (!['rechazada','cancelada'].includes(st)) {
+    h += `<div class="card"><h3>👷 Personas en la consignación</h3>${parts.map(x => `<div class="pt"><div class="in"><b>${esc(x.name)}</b> <small>${x.kind === 'externo' ? 'Externo · ' + esc(x.company || '') : 'Interno'}</small><br>${editLock ? `<input class="pl" data-pid="${x.id}" placeholder="Nº de candado *" value="${esc(x.lock_ref || '')}" style="margin-top:6px">` : `<small>🔒 candado ${esc(x.lock_ref || '—')}${x.joined_at ? ' · entra ' + fmt(x.joined_at) : ''}${x.left_at ? ' · retira ' + fmt(x.left_at) : ''}</small>`}</div>${st === 'consignada' && tech && !x.left_at ? `<a class="btn sm" href="#" data-act="leave" data-id="${id}" data-pid="${x.id}">Retira su candado</a>` : ''}</div>`).join('')}
+      ${['autorizada','consignada'].includes(st) && tech ? `<details class="card" style="margin:10px 0 0;box-shadow:none;background:#f7f8fa"><summary>➕ Incorporar persona (relevo)</summary><div style="height:10px"></div>${personFields('jp')}<input id="jp-lock" placeholder="Nº de candado *" style="margin-top:8px"><div class="btns"><a class="btn" href="#" data-act="addPerson" data-id="${id}">Añadir a la consignación</a></div></details>` : ''}</div>`;
+  }
+
+  // puntos por energía
+  const checks = (list, vals = {}, ed) => list.map(([k, t]) => `<label class="chk"><input type="checkbox" id="ck-${k}" ${vals[k] ? 'checked' : ''} ${ed ? '' : 'disabled'}> ${esc(t)}</label>`).join('');
+  const pts = p.points || [];
+  for (const en of ENERGY_ORDER) {
+    const g = pts.map((pt, i) => ({pt, i})).filter(x => x.pt.energy === en); if (!g.length) continue;
+    h += `<h2>${ENERGY[en]}</h2>`;
+    h += g.map(({pt, i}) => `<div class="card" data-pt="${esc(pt.id)}"><b>${esc(pt.name)}</b> <small>${esc(pt.equipment)} · ${esc(pt.zone)}</small>
+      ${pt.photo ? imgTag(pt.photo, 'pimg') : ''}${pt.verify ? `<small>Verificar con: <b>${esc(pt.verify)}</b></small>` : ''}
+      ${editLock ? `<label class="chk"><input type="checkbox" class="pk" data-i="${i}"> Bloqueado (como en la foto)</label><div class="mut">📷 Tu foto de la consignación de este punto (obligatoria):</div><div id="pp-${esc(pt.id)}">${shotsHtml(photos, 'consignacion', pt.id)}</div>${shotBtns('consignacion', pt.id)}`
+        : `<div id="pp-${esc(pt.id)}" style="margin-top:6px">${['consignada','por_validar','cerrada'].includes(st) ? shotsHtml(photos, 'consignacion', pt.id) : ''}</div>`}</div>`).join('');
+  }
+
+  const a = [];
+  if (st === 'solicitada') {
+    if (resp) a.push(`<div class="btns"><a href="#" class="btn big green" data-act="authorize" data-id="${id}">✔ Autorizar consignación</a><a href="#" class="btn red" data-act="reject" data-id="${id}">Rechazar</a></div>`);
+    if (tech) a.push(`<div class="btns"><a href="#" class="btn ghost" data-act="cancelPermit" data-id="${id}">Cancelar solicitud</a></div>`);
+  }
+  if (st === 'autorizada' && tech) a.push(`<div class="card"><h3>Antes de confirmar</h3>${checks(LOCK_CHECKS, (p.checks || {}).lock, true)}</div><a href="#" class="btn big red" data-act="confirmLock" data-id="${id}">🔒 Confirmar consignación</a><div class="btns"><a href="#" class="btn ghost" data-act="cancelPermit" data-id="${id}">Cancelar permiso</a></div>`);
+  if (st === 'consignada' && tech) {
+    const allLeft = parts.length > 0 && parts.every(x => x.left_at);
+    a.push(allLeft ? `<div class="card"><h3>Terminar la desconsignación</h3>${checks(UNLOCK_CHECKS, (p.checks || {}).unlock, true)}<div class="mut" style="margin-top:8px">📷 Foto de la desconsignación (obligatoria):</div><div id="pp-desc">${shotsHtml(photos, 'desconsignacion', '')}</div>${shotBtns('desconsignacion', '')}</div><a href="#" class="btn big green" data-act="finish" data-id="${id}">✔ Terminar y enviar a validar</a>`
+      : `<div class="next">Cuando todas las personas hayan retirado su candado podréis terminar la desconsignación. Si el trabajo sigue en otro turno, incorpora a la siguiente persona.</div>`);
+  }
+  if (st === 'por_validar') {
+    a.push(`<div class="card"><h3>Desconsignación realizada</h3>${checks(UNLOCK_CHECKS, (p.checks || {}).unlock, false)}${shotsHtml(photos, 'desconsignacion', '')}</div>`);
+    if (resp) a.push(`<div class="btns"><a href="#" class="btn big green" data-act="validate" data-id="${id}">✔ Validar y cerrar</a><a href="#" class="btn red" data-act="rejectUnlock" data-id="${id}">No validar (vuelve a consignada)</a></div>`);
+  }
+  if (st === 'cerrada') a.push(`<div class="card"><h3>Foto de la desconsignación</h3>${shotsHtml(photos, 'desconsignacion', '')}</div>`);
+  h += a.join('');
+  h += `<h2>Historial</h2><div class="card">${events.map(e => `<div class="ev"><b>${e.to_status ? esc(STATUS[e.to_status][0]) : '•'}</b> ${e.note ? '· ' + esc(e.note) : ''}<br><small>${esc(e.by_name || '')} · ${fmt(e.at)}</small></div>`).join('')}</div>`;
+  render(h);
+  if ($('#jp-lock')) wirePerson('jp');
+}
+const getPermit = async id => (await API.permits()).find(p => p.id === id);
+const setStatus = async (id, patch) => { await API.patchPermit(id, patch); route(); };
+ACTIONS.authorize = async d => { await setStatus(d.id, {status:'autorizada', last_note:'Consignación autorizada'}); toast('Autorizado ✔'); };
+ACTIONS.reject = async d => { const r = await formModal({title:'Rechazar solicitud', fields:[{k:'reason', label:'Motivo', type:'textarea', req:true}], ok:'Rechazar'}); if (r) await setStatus(d.id, {status:'rechazada', reject_reason:r.reason, last_note:'Solicitud rechazada'}); };
+ACTIONS.cancelPermit = async d => { if (confirm('¿Cancelar este permiso?')) await setStatus(d.id, {status:'cancelada', last_note:'Permiso cancelado'}); };
+ACTIONS.validate = async d => { await setStatus(d.id, {status:'cerrada', last_note:'Desconsignación validada'}); toast('Validado y cerrado ✔'); };
+ACTIONS.rejectUnlock = async d => { const r = await formModal({title:'No validar la desconsignación', fields:[{k:'reason', label:'Motivo', type:'textarea', req:true}], ok:'Devolver'}); if (r) await setStatus(d.id, {status:'consignada', reject_reason:r.reason, last_note:'Desconsignación no validada: ' + r.reason}); };
+ACTIONS.confirmLock = async d => {
+  const p = await getPermit(d.id);
+  const pts = p.points.map((x, i) => ({...x, locked:$(`.pk[data-i="${i}"]`).checked}));
+  if (pts.some(x => !x.locked)) throw new Error('Marca todos los puntos como bloqueados');
+  const t = now();
+  const parts = (p.participants || []).map(x => ({...x, lock_ref:$(`.pl[data-pid="${x.id}"]`).value.trim(), joined_at:x.joined_at || t}));
+  if (parts.some(x => !x.lock_ref)) throw new Error('Cada persona debe indicar su nº de candado');
+  const lock = {}; LOCK_CHECKS.forEach(([k]) => lock[k] = $('#ck-' + k).checked);
+  if (Object.values(lock).some(v => !v)) throw new Error('Confirma todas las verificaciones');
+  const photos = await API.photos(d.id), miss = pts.filter(x => !photos.some(f => f.kind === 'consignacion' && f.point_id === x.id));
+  if (miss.length) throw new Error(`Falta la foto de consignación de: ${miss.map(x => x.name).join(', ')}`);
+  await setStatus(d.id, {status:'consignada', points:pts, participants:parts, checks:{...p.checks, lock}, last_note:`Consignación confirmada por ${parts.map(x => x.name).join(', ')}`}); toast('Consignación registrada 🔒');
+};
+ACTIONS.addPerson = async d => {
+  const p = await getPermit(d.id), per = readPerson('jp'), lock = $('#jp-lock').value.trim();
+  if (!lock) throw new Error('Indica el nº de candado');
+  const parts = [...(p.participants || []), {id:uid(), name:per.name, kind:per.kind, company:per.company, lock_ref:lock, joined_at:p.status === 'consignada' ? now() : null, left_at:null}];
+  await setStatus(d.id, {participants:parts, last_note:`${per.name} se incorpora (candado ${lock})`}); toast('Persona añadida');
+};
+ACTIONS.leave = async d => {
+  const p = await getPermit(d.id); const x = (p.participants || []).find(y => y.id === d.pid);
+  if (!confirm(`¿${x.name} retira su candado (${x.lock_ref})?`)) return;
+  await setStatus(d.id, {participants:p.participants.map(y => y.id === d.pid ? {...y, left_at:now()} : y), last_note:`${x.name} retira su candado ${x.lock_ref}`});
+};
+ACTIONS.finish = async d => {
+  const p = await getPermit(d.id);
+  const unlock = {}; UNLOCK_CHECKS.forEach(([k]) => unlock[k] = $('#ck-' + k).checked);
+  if (Object.values(unlock).some(v => !v)) throw new Error('Confirma todos los puntos antes de terminar');
+  if (!(await API.photos(d.id)).some(x => x.kind === 'desconsignacion')) throw new Error('Haz la foto de la desconsignación');
+  await setStatus(d.id, {status:'por_validar', checks:{...p.checks, unlock}, last_note:'Desconsignación terminada, pendiente de validar'});
+};
+document.addEventListener('change', e => {
+  const inp = e.target;
+  if (!inp.classList || !inp.classList.contains('ph') || !inp.files[0]) return;
+  const kind = inp.dataset.kind, pt = inp.dataset.pt, id = location.hash.split('/')[2], file = inp.files[0];
+  const box = $(pt ? '#pp-' + CSS.escape(pt) : '#pp-desc'); if (box) box.innerHTML = '<small>⏳ Subiendo foto…</small>';
+  run(async () => {
+    try { await API.addPhoto(id, kind, pt, await compress(file)); } finally { inp.value = ''; }
+    const photos = await API.photos(id), b = $(pt ? '#pp-' + CSS.escape(pt) : '#pp-desc');
+    if (b) b.innerHTML = shotsHtml(photos, kind, pt);
+    toast('Foto guardada ✔');
+  }).then(() => { const b = $(pt ? '#pp-' + CSS.escape(pt) : '#pp-desc'); if (b && b.textContent.startsWith('⏳')) b.innerHTML = '<small style="color:var(--red)">❌ No se pudo subir. Vuelve a intentarlo.</small>'; });
+});
+
+/* ===================== HISTORICO ===================== */
+async function vHistory() {
+  let permits = await API.permits();
+  const draw = () => {
+    const q = $('#hq').value.toLowerCase(), s = $('#hs').value, mm = $('#hm').value;
+    let list = permits.filter(p => (!s || p.status === s) && (!mm || p.machine_id === mm) && (!q || ((p.machine_name || '') + ' ' + p.description + ' ' + (p.requested_name || '') + ' ' + (p.requested_company || '') + ' ' + (p.participants || []).map(x => x.name).join(' ') + ' ' + code(p)).toLowerCase().includes(q)));
+    if (!G()) list = list.slice(0, 40);
+    $('#hl').innerHTML = list.map(p => `<a class="mc ${STATUS[p.status][1]}" href="#/p/${p.id}"><div class="in"><b>${code(p)} · ${esc(p.machine_name)}</b><small>${esc(p.description)}<br>${esc(p.requested_name)}${p.requested_kind === 'externo' ? ' (' + esc(p.requested_company || '') + ')' : ''} · ${fmt(p.requested_at)}${p.closed_at ? ' → ' + fmt(p.closed_at) : ''}</small></div>${pill(p.status)}</a>`).join('') || '<div class="card">Sin resultados.</div>';
+    draw.list = list;
+  };
+  render(`<h1>${G() ? 'Permisos' : 'Consignaciones'}</h1><div class="card"><div class="fld"><input id="hq" placeholder="Buscar (máquina, trabajo, persona, nº)…"></div>
+    <div class="fld"><select id="hs"><option value="">Todos los estados</option>${Object.keys(STATUS).map(k => `<option value="${k}">${STATUS[k][0]}</option>`).join('')}</select></div>
+    <div class="fld"><select id="hm"><option value="">Todas las máquinas</option>${S.machines.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select></div>
+    ${G() ? '<a href="#" class="btn ghost sm" data-act="csv">⬇ Exportar CSV (Excel)</a>' : ''}</div><div id="hl"></div>`);
+  ['hq','hs','hm'].forEach(i => $('#' + i).oninput = draw); draw();
+  ACTIONS.csv = () => {
+    const cols = ['Nº','Estado','Máquina','Equipos','Trabajo','Técnico que solicita','Tipo','Empresa','Responsable designado','Fecha solicitud','Autoriza','Fecha autorización','Consignan (personas y candados)','Fecha consignación','Retiran candado (persona y hora)','Desconsignación terminada','Valida y cierra','Fecha cierre','Motivo rechazo'];
+    const row = p => [code(p), STATUS[p.status][0], p.machine_name, (p.scope || []).map(s => s.equipment_name).join(' | '), p.description, p.requested_name, p.requested_kind, p.requested_company, p.authorizer_name, fmt(p.requested_at), p.auth_name, fmt(p.auth_at), (p.participants || []).map(x => `${x.name} (${x.lock_ref || '-'}) entra ${fmt(x.joined_at)}`).join(' | '), fmt(p.locked_at), (p.participants || []).map(x => `${x.name} ${fmt(x.left_at)}`).join(' | '), fmt(p.unlock_req_at), p.closed_name, fmt(p.closed_at), p.reject_reason];
+    const csv = '﻿' + [cols, ...draw.list.map(row)].map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(';')).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'})); a.download = 'historico-consignaciones.csv'; a.click();
+  };
+}
+
+/* ===================== GUIA IMPRIMIBLE ===================== */
+function vGuide(kind, id) {
+  let eqs, title, m;
+  if (kind === 'e') { const eq = equip(id); if (!eq) return render('<h1>Equipo no encontrado</h1>'); eqs = [eq]; m = machineOfEquip(eq); title = `${m.name} › ${zoneOf(eq).name} › ${eq.name}`; }
+  else { m = machine(id); if (!m) return render('<h1>Máquina no encontrada</h1>'); eqs = equipsOfMachine(id); title = m.name; }
+  const pts = eqs.flatMap(eq => ENERGY_ORDER.flatMap(en => pointsOfEquip(eq.id).filter(p => p.energy === en).map(p => ({...p, eq, z:zoneOf(eq)}))));
+  const energies = ENERGY_ORDER.filter(en => pts.some(p => p.energy === en));
+  const wait = Math.max(0, ...eqs.map(e => e.wait_min || 0));
+  const url = techBase() + (kind === 'e' ? '#/e/' + id : '#/m/' + id);
+  const gimg = ph => ph ? `<img src="${esc(urlOf(ph))}" style="max-height:130px;border-radius:8px;margin-top:4px" alt="">` : '';
+  const ptList = arr => arr.map(p => `<li><b>${ENERGY[p.energy]}</b> — ${esc(p.name)}<br><small>${esc(p.eq.name)} · ${esc(p.z.name)}</small>${p.photo ? '<br>' + gimg(p.photo) : ''}</li>`).join('') || '<li><b>⚠️ Sin puntos definidos</b></li>';
+  const verif = energies.map(en => { const v = [...new Set(eqs.filter(e => en in (e.verify || {})).map(e => e.verify[en]).filter(Boolean))]; return `<li><b>${ENERGY[en]}:</b> ${v.length ? esc(v.join(' / ')) : 'según procedimiento'}</li>`; }).join('');
+  const heads = [[m.name, m.photo], ...[...new Set(eqs.map(e => e.zone_id))].map(zid => { const z = S.zones.find(x => x.id === zid); return ['Zona: ' + z.name, z.photo]; }), ...eqs.map(e => [e.name, e.photo])].filter(x => x[1]);
+  render(`<div class="noprint btns"><button class="btn" onclick="window.print()">🖨️ Imprimir / guardar PDF</button><a class="btn ghost" href="javascript:history.back()">Volver</a></div>
+  <div class="guide">
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div><h1 style="margin-top:0">Guía de consignación</h1><h2 style="margin:0;text-transform:none;color:var(--ink);font-size:19px">${esc(title)}</h2>
+    <small>Generada el ${new Date().toLocaleDateString('es-ES')} a partir de la ficha en la aplicación</small></div><div id="gqr"></div></div>
+    ${heads.length ? `<div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0">${heads.map(([t, ph]) => `<figure style="margin:0;text-align:center"><img src="${esc(urlOf(ph))}" style="height:140px;border-radius:10px;object-fit:cover" alt=""><figcaption><small>${esc(t)}</small></figcaption></figure>`).join('')}</div>` : ''}
+    <h2>Energías presentes</h2><p>${energies.map(e => ENERGY[e]).join(' · ') || '—'}</p>
+    <table><tr><th>#</th><th>Equipo</th><th>Energía</th><th>Punto de consignación</th><th>Foto</th></tr>
+    ${pts.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.eq.name)}<br><small>${esc(p.z.name)}</small></td><td>${ENERGY[p.energy]}</td><td>${esc(p.name)}</td><td>${p.photo ? `<img src="${esc(urlOf(p.photo))}" style="width:90px;border-radius:6px" alt="">` : ''}</td></tr>`).join('') || '<tr><td colspan="5">Sin puntos definidos</td></tr>'}</table>
+    <h2>CONSIGNACIÓN</h2><ol>
+      <li><b>Preparación.</b> Solicitar el permiso en la app y esperar la autorización del responsable. Tener candado personal y tarjeta con nombre y empresa. Avisar a producción y a las personas del entorno.</li>
+      <li><b>Parada.</b> Parar la máquina por el procedimiento normal de parada.</li>
+      <li><b>Separar / aislar y bloquear</b> cada punto, comparando con la foto de referencia:<ul>${ptList(pts)}</ul></li>
+      <li><b>Señalizar.</b> Tarjeta de “No conectar” con nombre, empresa y fecha. Anotar el nº de candado en la app.</li>
+      <li><b>Disipar energías residuales.</b> Purgar circuitos neumáticos e hidráulicos, calzar o bajar cargas por gravedad, esperar enfriamiento${wait ? `, <b>esperar ${wait} min</b> a la descarga de condensadores/variadores` : ' y respetar el tiempo de descarga de condensadores/variadores indicado por el fabricante'}.</li>
+      <li><b>Verificar</b> según la energía:<ul>${verif || '<li>—</li>'}</ul>Intentar el arranque desde los mandos (la máquina no debe arrancar) y devolverlos a parada.</li>
+      <li><b>Registrar.</b> Hacer en la app una foto de cada punto consignado y confirmar. Solo entonces empezar el trabajo. Quien se incorpore después (relevo) se añade en la app con su candado.</li></ol>
+    <h2>DESCONSIGNACIÓN</h2><ol>
+      <li>Terminar el trabajo, retirar herramientas y materiales y reponer protecciones y resguardos.</li>
+      <li>Comprobar que no hay personas en la zona de peligro y avisarlas.</li>
+      <li>Cada persona retira su candado y su tarjeta (registrándolo en la app), en orden inverso:<ul>${ptList([...pts].reverse())}</ul></li>
+      <li>Hacer la foto de la desconsignación y enviarla a validar.</li>
+      <li>Cuando el responsable valide, restablecer las energías de forma progresiva, comprobar el funcionamiento y avisar a producción.</li></ol>
+    <p><small>Guía generada automáticamente. Debe ser revisada y validada por el responsable de mantenimiento/PRL antes de su uso y no sustituye la evaluación de riesgos ni la normativa aplicable.</small></p>
+  </div>`);
+  if (typeof QRCode !== 'undefined') new QRCode($('#gqr'), {text:url, width:96, height:96});
+}
+
+/* ===================== ETIQUETAS QR ===================== */
+function vLabels() {
+  if (!canAdmin()) return render('<h1>Solo administradores</h1>');
+  const items = [];
+  S.machines.forEach(m => { items.push({u:'#/m/' + m.id, t:m.name, s:'MÁQUINA'}); zonesOf(m.id).forEach(z => { items.push({u:'#/z/' + z.id, t:z.name, s:'ZONA · ' + m.name}); equipsOf(z.id).forEach(e => items.push({u:'#/e/' + e.id, t:e.name, s:'EQUIPO · ' + z.name + ' · ' + m.name})); }); });
+  const bad = !CFG.URL_TECNICOS && !/^https?:$/.test(location.protocol);
+  render(`<div class="noprint btns"><button class="btn" onclick="window.print()">🖨️ Imprimir etiquetas</button><a class="btn ghost" href="#/admin/maquinas">Volver</a></div>
+    ${bad ? `<div class="banner amber noprint" style="font-size:15px;text-align:left">⚠️ Estás abriendo la app como archivo local: los QR apuntarían a tu ordenador y no funcionarían en otros móviles. Aloja las páginas en una dirección web y escribe la de técnicos en config.js.</div>` : ''}
+    <p class="noprint mut">QR de <b>máquina</b>, <b>zona</b> y <b>equipo</b>. El de equipo abre directamente la solicitud de consignación de ese equipo.</p>
+    <div class="grid">${items.map((it, i) => `<div class="lab"><b>${esc(it.t)}</b><div class="qr" id="q${i}"></div><small>${esc(it.s)}</small><div style="font-size:11px;font-weight:700">ESCANEAR ANTES DE INTERVENIR</div></div>`).join('')}</div>`);
+  items.forEach((it, i) => { if (typeof QRCode !== 'undefined') new QRCode($('#q' + i), {text:techBase() + it.u, width:130, height:130}); else $('#q' + i).textContent = techBase() + it.u; });
+}
+
+/* ===================== ADMIN ===================== */
+async function vAdmin(tab, id) {
+  if (!canAdmin()) return render('<h1>Solo administradores</h1>');
+  if (tab === 'maquina') return vAdminMachine(id);
+  if (tab === 'equipo') return vAdminEquip(id);
+  const tabs = [['maquinas','Máquinas'],['personas','Personas'],['usuarios','Usuarios']];
+  let h = `<h1>Administración</h1><div class="tabs">${tabs.map(([k, t]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}">${t}</a>`).join('')}<a href="#/etiquetas">🏷️ Etiquetas QR</a></div>`;
+  if (tab === 'maquinas') h += `<a class="btn big" href="#" data-act="newMachine">+ Nueva máquina</a>` + S.machines.map(m => { const n = equipsOfMachine(m.id).length; return `<a class="mc ${n ? 'green' : 'amber'}" href="#/admin/maquina/${m.id}">${m.photo ? plainImg(m.photo, 'th') : ''}<div class="in"><b>${esc(m.name)}</b><small>${zonesOf(m.id).length} zona(s) · ${n} equipo(s)</small></div>›</a>`; }).join('');
+  if (tab === 'personas') h += `<p class="mut">Lista de técnicos para elegir al consignar. Quien no esté en la lista se puede escribir en el momento (“Otro”).</p><a class="btn big" href="#" data-act="editPerson">+ Añadir persona</a>` + S.people.slice().sort((a, b) => (a.kind || '').localeCompare(b.kind) || byFull(a, b)).map(p => `<div class="mc ${p.kind === 'externo' ? 'amber' : 'green'}"><div class="in"><b>${esc(p.full_name)}</b><small>${p.kind === 'externo' ? 'Externo · ' + esc(p.company || '') : 'Interno'}${p.active === false ? ' · (baja)' : ''}</small></div><div style="display:flex;gap:6px"><a class="btn sm ghost" href="#" data-act="editPerson" data-id="${p.id}">Editar</a><a class="btn sm red" href="#" data-act="delPerson" data-id="${p.id}">✕</a></div></div>`).join('');
+  if (tab === 'usuarios') { const users = await API.list('profiles'); h += `<p class="mut">Cuentas con acceso: administradores, responsables y la cuenta compartida de técnicos. Activa las cuentas nuevas y asigna el rol.</p>` + users.sort((a, b) => (a.active - b.active) || byFull(a, b)).map(u => `<div class="mc ${u.active ? 'green' : 'amber'}"><div class="in"><b>${esc(u.full_name)}</b><small>${esc(u.email || '')}</small></div><span class="pill ${u.active ? 'green' : 'amber'}">${u.active ? ROLE[u.role] : 'Pendiente'}</span><a class="btn sm ghost" href="#" data-act="editUser" data-id="${u.id}">Editar</a></div>`).join(''); }
+  render(h);
+}
+ACTIONS.newMachine = async () => {
+  const r = await formModal({title:'Nueva máquina', fields:[{k:'name', label:'Nombre (ej. Línea 2)', req:true}, {k:'code', label:'Código'}, {k:'photo', label:'Foto de la máquina', type:'photo'}]});
+  if (r) { const s = await API.save('machines', r); location.hash = '#/admin/maquina/' + s.id; }
+};
+async function vAdminMachine(id) {
+  const m = machine(id); if (!m) return render('<h1>Máquina no encontrada</h1>');
+  let h = `<p><a href="#/admin/maquinas">← Máquinas</a></p><h1>${esc(m.name)}</h1>${imgTag(m.photo, 'hphoto')}<div class="btns"><a class="btn ghost" href="#" data-act="editMachine" data-id="${id}">✏️ Nombre y foto</a><a class="btn ghost" href="#/guia/m/${id}">📄 Ver guía</a><a class="btn red" href="#" data-act="delMachine" data-id="${id}">Eliminar</a></div><h2>Zonas y equipos</h2>`;
+  for (const z of zonesOf(id)) {
+    h += `<div class="card"><div style="display:flex;gap:12px;align-items:center">${imgTag(z.photo, 'th')}<b style="flex:1;font-size:18px">📍 ${esc(z.name)}</b><a class="btn sm ghost" href="#" data-act="editZone" data-id="${z.id}">Editar</a><a class="btn sm red" href="#" data-act="delZone" data-id="${z.id}">✕</a></div>
+      ${equipsOf(z.id).map(eq => `<a class="mc" href="#/admin/equipo/${eq.id}" style="box-shadow:none;background:#f7f8fa;margin-top:8px">${imgTag(eq.photo, 'th')}<div class="in"><b>${esc(eq.name)}</b>${eChips(eq) || '<small style="color:var(--red)">Sin energías: pulsa para definirlas</small>'}</div>›</a>`).join('')}
+      <div class="btns"><a class="btn sm" href="#" data-act="addEquip" data-z="${z.id}">+ Añadir equipo</a></div></div>`;
+  }
+  h += `<a class="btn big" href="#" data-act="editZone" data-m="${id}">+ Añadir zona</a>`;
+  render(h);
+}
+ACTIONS.editMachine = async d => {
+  const cur = machine(d.id); const r = await formModal({title:'Editar máquina', fields:[{k:'name', label:'Nombre', req:true}, {k:'code', label:'Código'}, {k:'photo', label:'Foto de la máquina', type:'photo'}], values:cur});
+  if (r) { await API.save('machines', {id:cur.id, ...r}); route(); }
+};
+ACTIONS.delMachine = async d => { if (confirm('¿Eliminar la máquina con todas sus zonas, equipos y puntos?')) { await API.del('machines', d.id); location.hash = '#/admin/maquinas'; } };
+ACTIONS.editZone = async d => {
+  const cur = d.id ? S.zones.find(z => z.id === d.id) : {};
+  const r = await formModal({title:cur.id ? 'Editar zona' : 'Nueva zona', fields:[{k:'name', label:'Nombre de la zona (ej. Carda)', req:true}, {k:'photo', label:'Foto de la zona', type:'photo'}], values:cur});
+  if (r) { await API.save('zones', cur.id ? {id:cur.id, ...r} : {...r, machine_id:d.m}); route(); }
+};
+ACTIONS.delZone = async d => { if (confirm('¿Eliminar la zona con sus equipos y puntos?')) { await API.del('zones', d.id); route(); } };
+ACTIONS.addEquip = async d => {
+  const r = await formModal({title:'Nuevo equipo', fields:[{k:'name', label:'Nombre del equipo (ej. Entradores)', req:true}, {k:'photo', label:'Foto del equipo', type:'photo'}]});
+  if (r) { const s = await API.save('equipments', {...r, zone_id:d.z, verify:{}}); location.hash = '#/admin/equipo/' + s.id; }
+};
+async function vAdminEquip(id) {
+  const eq = equip(id); if (!eq) return render('<h1>Equipo no encontrado</h1>');
+  const z = zoneOf(eq), m = machineOfEquip(eq), marked = energiesOf(eq);
+  let h = `<p><a href="#/admin/maquina/${m.id}">← ${esc(m.name)}</a></p><h1>${esc(eq.name)}</h1><p class="mut" style="margin-top:-8px">📍 ${esc(z.name)}</p>${imgTag(eq.photo, 'hphoto')}
+    <div class="btns"><a class="btn ghost" href="#" data-act="editEquip" data-id="${id}">✏️ Nombre y foto</a><a class="btn red" href="#" data-act="delEquip" data-id="${id}">Eliminar</a></div>
+    <h2>Energías a consignar</h2><div class="card">${ENERGY_ORDER.map(en => `<label class="chk"><input type="checkbox" class="enc" data-en="${en}" ${marked.includes(en) ? 'checked' : ''}> ${ENERGY[en]}</label>`).join('')}</div>`;
+  for (const en of marked) {
+    const pts = pointsOfEquip(id).filter(p => p.energy === en);
+    h += `<h2>${ENERGY[en]}</h2><div class="card"><label>Forma de verificar</label><input class="vf" data-en="${en}" list="dl-${en}" value="${esc(eq.verify[en] || '')}" placeholder="${esc((VERIFY_SUG[en] || [''])[0])}"><datalist id="dl-${en}">${(VERIFY_SUG[en] || []).map(s => `<option value="${esc(s)}">`).join('')}</datalist>
+      <div style="height:6px"></div>${pts.map(p => `<div class="pt">${imgTag(p.photo, 'th')}<div class="in"><b>${esc(p.name)}</b>${p.photo ? '' : '<br><small style="color:var(--red)">Sin foto</small>'}</div><div style="display:flex;gap:6px"><a class="btn sm ghost" href="#" data-act="editPoint" data-id="${p.id}">Editar</a><a class="btn sm red" href="#" data-act="delPoint" data-id="${p.id}">✕</a></div></div>`).join('') || '<small>Sin puntos todavía.</small>'}
+      <div class="btns"><a class="btn sm" href="#" data-act="addPoint" data-e="${id}" data-en="${en}">+ Añadir punto de consignación</a></div></div>`;
+  }
+  if (!marked.length) h += '<div class="card">Marca arriba las energías que hay que consignar en este equipo.</div>';
+  render(h);
+  $$('.enc').forEach(c => c.onchange = () => run(async () => {
+    const en = c.dataset.en, v = {...(eq.verify || {})};
+    if (c.checked) v[en] = v[en] || '';
+    else {
+      const del = pointsOfEquip(id).filter(p => p.energy === en);
+      if (del.length && !confirm(`Se borrarán ${del.length} punto(s) de ${ENERGY[en]}. ¿Continuar?`)) { c.checked = true; return; }
+      for (const p of del) await API.del('isolation_points', p.id);
+      delete v[en];
+    }
+    await API.save('equipments', {id, verify:v}); route();
+  }));
+  $$('.vf').forEach(i => i.onchange = () => run(async () => { const v = {...(eq.verify || {})}; $$('.vf').forEach(x => v[x.dataset.en] = x.value.trim()); await API.save('equipments', {id, verify:v}); toast('Guardado'); }));
+}
+ACTIONS.editEquip = async d => {
+  const cur = equip(d.id); const r = await formModal({title:'Editar equipo', fields:[{k:'name', label:'Nombre', req:true}, {k:'photo', label:'Foto del equipo', type:'photo'}, {k:'wait_min', label:'Espera por energía residual (min)', type:'number'}], values:cur});
+  if (r) { await API.save('equipments', {id:cur.id, ...r}); route(); }
+};
+ACTIONS.delEquip = async d => { const eq = equip(d.id), m = machineOfEquip(eq); if (confirm('¿Eliminar el equipo con sus puntos?')) { await API.del('equipments', d.id); location.hash = '#/admin/maquina/' + m.id; } };
+const pointFields = [{k:'name', label:'Nombre del punto (ej. Seccionador motor M1)', req:true}, {k:'photo', label:'Foto del punto (cómo debe quedar bloqueado)', type:'photo'}];
+ACTIONS.addPoint = async d => {
+  const n = pointsOfEquip(d.e).length;
+  const r = await formModal({title:'Nuevo punto · ' + ENERGY[d.en], fields:pointFields}); if (!r) return;
+  await API.save('isolation_points', {...r, equipment_id:d.e, energy:d.en, position:n + 1}); route();
+};
+ACTIONS.editPoint = async d => { const cur = S.isolation_points.find(p => p.id === d.id); const r = await formModal({title:'Editar punto', fields:pointFields, values:cur}); if (r) { await API.save('isolation_points', {id:cur.id, ...r}); route(); } };
+ACTIONS.delPoint = async d => { if (confirm('¿Eliminar este punto?')) { await API.del('isolation_points', d.id); route(); } };
+ACTIONS.editPerson = async d => {
+  const cur = d.id ? S.people.find(p => p.id === d.id) : {kind:'interno', active:true};
+  const r = await formModal({title:cur.id ? 'Editar persona' : 'Nueva persona', fields:[{k:'full_name', label:'Nombre y apellidos', req:true}, {k:'kind', label:'Tipo', type:'select', options:[{v:'interno', l:'Interno'}, {v:'externo', l:'Externo'}]}, {k:'company', label:'Empresa (si es externo)'}], values:cur});
+  if (!r) return; if (r.kind === 'interno') r.company = 'Interno';
+  await API.save('people', cur.id ? {id:cur.id, ...r} : {...r, active:true}); route();
+};
+ACTIONS.delPerson = async d => { if (confirm('¿Quitar a esta persona de la lista? Los registros antiguos conservan su nombre.')) { await API.del('people', d.id); route(); } };
+ACTIONS.editUser = async d => {
+  const users = await API.list('profiles'), cur = users.find(p => p.id === d.id);
+  const r = await formModal({title:cur.full_name, fields:[{k:'role', label:'Rol', type:'select', options:Object.keys(ROLE).map(k => ({v:k, l:ROLE[k]}))}, {k:'active', label:'Cuenta activa', type:'select', options:[{v:'true', l:'Activa'}, {v:'false', l:'Desactivada'}]}], values:{...cur, active:String(!!cur.active)}});
+  if (!r) return; r.active = r.active === 'true';
+  if (cur.id === ME.id && (r.role !== 'admin' || !r.active)) throw new Error('No puedes quitarte a ti mismo el acceso de administrador');
+  await API.save('profiles', {id:cur.id, ...r}); route();
+};
+
+/* ===================== ARRANQUE ===================== */
+API = DEMO ? makeDemo() : makeSupabase();
+route();
+</script>
+</body>
+</html>
