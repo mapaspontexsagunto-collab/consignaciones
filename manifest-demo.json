@@ -1,12 +1,13 @@
 {
+ "id": "./index.html",
  "name": "Consignaciones DEMO",
  "short_name": "Consig. demo",
- "start_url": "./demo.html",
- "scope": "./",
+ "start_url": "./index.html",
+ "scope": "./index.html",
  "display": "standalone",
  "orientation": "portrait",
  "background_color": "#f4f6f9",
- "theme_color": "#475569",
+ "theme_color": "#298FC2",
  "icons": [
   {
    "src": "icon-tecnico-192.png",

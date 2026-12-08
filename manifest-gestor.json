@@ -1,12 +1,13 @@
 {
+ "id": "./gestion.html",
  "name": "Consignaciones Gestión",
  "short_name": "Gestión",
  "start_url": "./gestion.html",
- "scope": "./",
+ "scope": "./gestion.html",
  "display": "standalone",
  "orientation": "portrait",
  "background_color": "#f4f6f9",
- "theme_color": "#1d4ed8",
+ "theme_color": "#298FC2",
  "icons": [
   {
    "src": "icon-gestor-192.png",
