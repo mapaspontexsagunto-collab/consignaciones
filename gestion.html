@@ -5,24 +5,26 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Consignaciones · Gestión</title>
 <link rel="manifest" href="manifest-gestor.json">
-<meta name="theme-color" content="#1d4ed8">
+<meta name="theme-color" content="#298FC2">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Consignaciones">
 <link rel="apple-touch-icon" href="icon-gestor-192.png">
 <style>
-:root{--bg:#f4f6f9;--card:#fff;--ink:#16202e;--mut:#6b7686;--line:#e6e9ee;--red:#d7382d;--amber:#e69500;--blue:#2563eb;--green:#16a34a;--gray:#98a2b3;--r:16px}
+:root{--bg:#f3f3f2;--card:#fff;--ink:#696158;--mut:#696158;--line:#CCCCCB;--red:#E34154;--amber:#EEB927;--blue:#298FC2;--navy:#01405C;--lblue:#A3D4EC;--green:#16a34a;--gray:#696158;--r:12px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;font:17px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:92px}
+body{margin:0;font:17px/1.45 Arial,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:92px}
 a{color:var(--blue)}
-header{background:#fff;border-bottom:1px solid var(--line);padding:10px 14px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
-header .brand{font-weight:800;font-size:18px}
+header{background:#fff;border-bottom:4px solid transparent;border-image:linear-gradient(90deg,#298FC2,#01405C) 1;padding:8px 14px 6px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+header .brand{display:flex;align-items:center;gap:10px;font-weight:700}
+header .brand img{height:34px;width:auto;display:block}
+header .brand .bt{font-weight:700;text-transform:uppercase;font-size:12px;line-height:1.2;color:var(--blue);border-left:1px solid var(--line);padding-left:10px}
 header .who{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--mut)}
 header .who a{text-decoration:none;color:var(--mut)}
 #bell{position:relative;text-decoration:none;font-size:22px;display:none}
 #bell b{position:absolute;top:-6px;right:-8px;background:var(--red);color:#fff;border-radius:999px;font-size:12px;min-width:20px;height:20px;line-height:20px;text-align:center;padding:0 5px}
 main{max-width:760px;margin:0 auto;padding:14px}
-h1{font-size:24px;margin:4px 0 14px} h2{font-size:15px;margin:22px 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em} h3{margin:0 0 10px}
+h1{font-size:24px;margin:4px 0 14px;color:var(--blue);font-weight:700} h2{font-size:15px;margin:22px 0 8px;color:var(--blue);text-transform:uppercase;letter-spacing:.04em} h3{margin:0 0 10px}
 .card{background:var(--card);border-radius:var(--r);padding:14px 16px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
 .mut,small{color:var(--mut);font-size:14px}
 .mc{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:var(--r);padding:14px 16px;margin-bottom:10px;color:inherit;text-decoration:none;box-shadow:0 1px 3px #0001;border-left:6px solid var(--gray)}
@@ -52,7 +54,7 @@ label.chk{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-siz
 .segb{flex:1;display:flex!important;gap:8px;align-items:center;background:#fff;border:1.5px solid #cfd5dd;border-radius:12px;padding:12px;color:var(--ink)!important;font-size:16px!important;margin:0!important}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .tabs a{padding:9px 14px;border-radius:999px;background:#e8ecf1;color:var(--ink);text-decoration:none;font-size:15px;font-weight:600}
-.tabs a.on{background:var(--ink);color:#fff}
+.tabs a.on{background:var(--navy);color:#fff}
 .pt{border-top:1px solid var(--line);padding:11px 0;display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
 .pt:first-child{border-top:0}.pt .in{flex:1}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
@@ -75,9 +77,10 @@ label.chk{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-siz
 .stepper .st::before{content:'';position:absolute;top:15px;left:-50%;width:100%;height:3px;background:#dde2e8}
 .stepper .st:first-child::before{display:none}
 .stepper .st.done span{background:var(--green)}.stepper .st.done::before,.stepper .st.cur::before{background:var(--green)}
-.stepper .st.cur span{background:var(--blue);box-shadow:0 0 0 4px #2563eb33}
-.next{border-radius:var(--r);padding:14px 16px;margin-bottom:14px;font-weight:700;background:#e8f0fe;color:#1a3fa0}
-.next.me{background:#fff3d6;color:#7a4b00}
+.stepper .st.cur span{background:var(--blue);box-shadow:0 0 0 4px #298FC233}
+.next{border-radius:var(--r);padding:14px 16px;margin-bottom:14px;font-weight:700;background:var(--lblue);color:var(--navy)}
+.next.me{background:#fbeab0;color:var(--navy)}
+.pill.amber,.banner.amber,.stat.amber,.stat.amber small{color:var(--navy)}
 .scanbox{background:#000;border-radius:var(--r);overflow:hidden;aspect-ratio:1;max-height:70vh;margin-bottom:12px;position:relative}
 .scanbox video{width:100%;height:100%;object-fit:cover}
 .scanbox::after{content:'';position:absolute;inset:18%;border:4px solid #fff9;border-radius:20px}
@@ -85,18 +88,30 @@ label.chk{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-siz
 #bnav a{flex:1;text-align:center;text-decoration:none;color:var(--mut);font-size:12px;font-weight:600}
 #bnav a i{display:block;font-style:normal;font-size:24px}
 #bnav a.on{color:var(--blue)}
-#bnav a.scan i{background:var(--blue);color:#fff;width:56px;height:56px;line-height:56px;border-radius:50%;margin:-26px auto 2px;box-shadow:0 4px 12px #2563eb66;font-size:26px}
+#bnav a.scan i{background:var(--blue);color:#fff;width:56px;height:56px;line-height:56px;border-radius:50%;margin:-26px auto 2px;box-shadow:0 4px 12px #298FC266;font-size:26px}
 #modal .mback{position:fixed;inset:0;background:#0009;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:20px 10px;z-index:20}
 #modal .mbox{background:#fff;border-radius:var(--r);padding:18px;width:100%;max-width:520px}
 .multi{max-height:220px;overflow:auto;border:1.5px solid #cfd5dd;border-radius:12px;padding:6px 12px}
 .multi label{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:16px;padding:6px 0}
-#toast{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);background:#16202e;color:#fff;padding:12px 18px;border-radius:12px;z-index:30;display:none;max-width:90%;text-align:center}
+#toast{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;z-index:30;display:none;max-width:90%;text-align:center}
 #toast.err{background:var(--red)}
 table{width:100%;border-collapse:collapse;font-size:14px}
 td,th{border:1px solid #bbb;padding:6px 8px;text-align:left;vertical-align:top}
 .guide{background:#fff;padding:18px;border-radius:var(--r)}
 .guide ol{padding-left:20px}.guide li{margin-bottom:8px}
 details.card summary{cursor:pointer;font-weight:700}
+/* ---- informes (guía y parte) con estilo corporativo ---- */
+.rephead{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:4px solid var(--blue);padding-bottom:8px;margin-bottom:12px}
+.rephead img{height:46px;width:auto}
+.rephead .rt{text-align:right;font-size:12px;line-height:1.35}
+.rephead .rt b{display:block;color:var(--blue);text-transform:uppercase;font-size:13px}
+.guide{font-family:Arial,sans-serif;color:var(--ink)}
+.guide h1{color:var(--blue)} .guide h2{color:var(--blue);border-bottom:1px solid var(--line);padding-bottom:3px}
+.guide table th{background:var(--blue);color:#fff;border-color:var(--blue)}
+.guide table td{border-color:var(--line)} .guide table tr:nth-child(even) td{background:#f5f5f4}
+.guide .callout{background:var(--lblue);border:1px solid var(--navy);border-radius:6px;padding:8px 12px;margin:10px 0}
+.repfoot{margin-top:18px;padding-top:6px;border-top:1px solid var(--line);font-size:11px}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @media print{
   header,#bnav,.noprint,#toast{display:none!important}
   body{background:#fff;padding:0} main{max-width:none;padding:0}
@@ -224,7 +239,10 @@ function makeDemo() {
     async me() { return cur() || null; },
     async login(id) { localStorage.setItem(meKey(), id); },
     async logout() { localStorage.removeItem(meKey()); },
-    async list(t) { return clone(db[t]); },
+    async list(t) { return clone(db[t] || []); },
+    async invite(r) { await api.save('profiles', {full_name:r.full_name, role:r.role, active:true, company:'Interno', email:r.email.trim().toLowerCase()}); },
+    async delInvite() {},
+    async signup() { throw new Error('En la demo no se crean cuentas'); },
     async responsables() { return clone(db.profiles.filter(p => p.active && isResp(p)).map(p => ({id:p.id, full_name:p.full_name}))); },
     async save(t, row) {
       row = clone(row);
@@ -244,7 +262,8 @@ function makeDemo() {
       const au = db.profiles.find(u => u.id === r.authorizer_id && u.active && isResp(u));
       if (!au) throw new Error('Elige un responsable válido');
       if (!String(r.requested_name || '').trim()) throw new Error('Indica el nombre del técnico');
-      const p = {...r, id:uid(), seq:++db.seq, status:'solicitada', requested_by:me.id, requested_at:now(), authorizer_name:au.full_name, checks:{}, updated_at:now()};
+      const yy = new Date().getFullYear(); db.cnt = db.cnt || {}; db.cnt[yy] = (db.cnt[yy] || 0) + 1;
+      const p = {...r, id:uid(), seq:++db.seq, code:'C-' + String(db.cnt[yy]).padStart(5, '0') + '/' + String(yy % 100).padStart(2, '0'), status:'solicitada', requested_by:me.id, requested_at:now(), authorizer_name:au.full_name, checks:{}, updated_at:now()};
       db.permits.push(p); ev(p.id, null, 'solicitada', r.last_note); save(); return clone(p);
     },
     async patchPermit(id, patch) {
@@ -296,7 +315,8 @@ function makeSupabase() {
     async me() {
       const {data:{session}} = await sb.auth.getSession();
       if (!session) return null;
-      const {data} = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
+      const {data, error} = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
+      if (error) throw new Error('No se pudo leer tu perfil: ' + error.message);
       return data || {id:session.user.id, full_name:session.user.email, role:'tecnico', active:false};
     },
     async login(email, pw) { ok(await sb.auth.signInWithPassword({email, password:pw})); },
@@ -341,7 +361,14 @@ function makeSupabase() {
       const {data} = await sb.storage.from('fotos').createSignedUrls(rows.map(r => r.path), 3600);
       return rows.map((r, i) => ({...r, url:data && data[i] ? data[i].signedUrl : ''}));
     },
-    async events(pid) { return ok(await sb.from('permit_events').select('*').eq('permit_id', pid).order('at')); }
+    async events(pid) { return ok(await sb.from('permit_events').select('*').eq('permit_id', pid).order('at')); },
+    async invite(r) { ok(await sb.from('invitaciones').upsert({email:r.email.trim().toLowerCase(), full_name:r.full_name, role:r.role}, {onConflict:'email'})); },
+    async delInvite(email) { ok(await sb.from('invitaciones').delete().eq('email', email)); },
+    async signup(email, pw, name) {
+      const {data, error} = await sb.auth.signUp({email, password:pw, options:{data:{full_name:name}}});
+      if (error) throw new Error(error.message);
+      if (!data.session) throw new Error('Cuenta creada. Confirma el correo y vuelve a entrar.');
+    },
   };
 }
 
@@ -394,7 +421,7 @@ function buildPoints(eqIds, energySel) {
 
 const techBase = () => CFG.URL_TECNICOS ? CFG.URL_TECNICOS.replace(/#.*$/, '') : (VIEW === 'gestor' && MODE === 'gestor' ? location.href.split('#')[0].replace(/[^\/]*$/, '') + 'tecnicos.html' : location.href.split('#')[0]);
 const pill = s => `<span class="pill ${STATUS[s][1]}">${STATUS[s][0]}</span>`;
-const code = p => 'C-' + String(p.seq).padStart(4, '0');
+const code = p => p.code || ('C-' + String(p.seq).padStart(5, '0') + '/' + String(new Date(p.requested_at || Date.now()).getFullYear() % 100).padStart(2, '0'));
 function toast(msg, err) {
   const t = $('#toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
   clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', err ? 5000 : 2500);
@@ -515,7 +542,7 @@ setInterval(poll, 20000);
 
 /* ===================== NAVEGACION ===================== */
 function renderTop() {
-  const brand = G() ? '🛡️ Gestión' : '🔒 Consignaciones';
+  const brand = `<img src="logo-newell.png" alt="newell BRANDS"><span class="bt">Consignaciones<br>${G() ? 'Gestión' : 'Técnicos'}</span>`;
   $('#top').innerHTML = `<span class="brand">${brand}${DEMO ? ' <small>(demo)</small>' : ''}</span>` + (ME || MODE === 'demo' ? `<span class="who">${ME ? '<a href="#/" id="bell">🔔<b id="bn" style="display:none"></b></a>' : ''}${MODE === 'demo' ? `<a href="#" data-act="switchView" style="background:#e8ecf1;border-radius:8px;padding:6px 8px;color:var(--ink)">🔁 ${G() ? 'Ver como técnico' : 'Ver como responsable'}</a>` : ''}${ME && G() ? `<span style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2"><b>${esc(ME.full_name)}</b><br><small>${ROLE[ME.role]}</small></span>` : ''}${ME && (G() || !DEMO) ? '<a href="#" data-act="logout">Salir</a>' : ''}</span>` : '');
   const h = location.hash || '#/';
   const on = k => (k === 'home' ? (h === '#/' || h === '' || /^#\/(m|z|e|nuevo)\//.test(h)) : k === 'scan' ? h === '#/scan' : k === 'perm' ? /^#\/(permisos|p\/)/.test(h) : /^#\/(admin|etiquetas)/.test(h)) ? 'on' : '';
@@ -579,9 +606,14 @@ function vLogin() {
   render(`<h1>Acceso responsables</h1><form class="card" id="lf">
     <div class="fld"><label>Correo</label><input id="em" type="email" required autocomplete="username"></div>
     <div class="fld"><label>Contraseña</label><input id="pw" type="password" required autocomplete="current-password"></div>
-    <button class="btn big">Entrar</button></form>`);
+    <button class="btn big">Entrar</button></form>${DEMO ? '' : '<p style="text-align:center"><a href="#" data-act="signup">Crear cuenta (responsables dados de alta por el administrador)</a></p>'}`);
   $('#lf').onsubmit = ev => { ev.preventDefault(); run(async () => { await API.login($('#em').value.trim(), $('#pw').value); route(); }); };
 }
+ACTIONS.signup = async () => {
+  const r = await formModal({title:'Crear cuenta', ok:'Crear cuenta', fields:[{k:'full_name', label:'Nombre y apellidos', req:true}, {k:'email', label:'Correo (el que dio de alta el administrador)', type:'email', req:true}, {k:'pw', label:'Contraseña (mínimo 6 caracteres)', type:'password', req:true}]});
+  if (!r) return;
+  await API.signup(r.email.trim(), r.pw, r.full_name.trim()); route();
+};
 ACTIONS.demoLogin = async d => { await API.login(d.id); route(); };
 ACTIONS.demoReset = async () => { if (confirm('¿Borrar todos los datos de la demo?')) API.resetDemo(); };
 
@@ -903,6 +935,7 @@ function vGuide(kind, id) {
   const heads = [[m.name, m.photo], ...[...new Set(eqs.map(e => e.zone_id))].map(zid => { const z = S.zones.find(x => x.id === zid); return ['Zona: ' + z.name, z.photo]; }), ...eqs.map(e => [e.name, e.photo])].filter(x => x[1]);
   render(`<div class="noprint btns"><button class="btn" onclick="window.print()">🖨️ Imprimir / guardar PDF</button><a class="btn ghost" href="javascript:history.back()">Volver</a></div>
   <div class="guide">
+    <div class="rephead"><img src="logo-newell.png" alt="newell BRANDS"><div class="rt"><b>Consignaciones · LOTO</b>Mapa Spontex Sagunto</div></div>
     <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div><h1 style="margin-top:0">Guía de consignación</h1><h2 style="margin:0;text-transform:none;color:var(--ink);font-size:19px">${esc(title)}</h2>
     <small>Generada el ${new Date().toLocaleDateString('es-ES')} a partir de la ficha en la aplicación</small></div><div id="gqr"></div></div>
     ${heads.length ? `<div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0">${heads.map(([t, ph]) => `<figure style="margin:0;text-align:center"><img src="${esc(urlOf(ph))}" style="height:140px;border-radius:10px;object-fit:cover" alt=""><figcaption><small>${esc(t)}</small></figcaption></figure>`).join('')}</div>` : ''}
@@ -939,6 +972,7 @@ async function vParte(id) {
   const yes = (list, vals) => list.map(([k, t]) => `${vals && vals[k] ? '☑' : '☐'} ${esc(t)}`).join('<br>');
   render(`<div class="noprint btns"><button class="btn" onclick="window.print()">🖨️ Imprimir / guardar PDF</button><a class="btn ghost" href="javascript:history.back()">Volver</a></div>
   <div class="guide">
+    <div class="rephead"><img src="logo-newell.png" alt="newell BRANDS"><div class="rt"><b>Consignaciones · LOTO</b>Mapa Spontex Sagunto</div></div>
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h1 style="margin:0">Parte de consignación ${code(p)}</h1><b style="font-size:18px">${esc(p.machine_name)}</b><br><small>Estado: ${esc(STATUS[p.status][0])}</small></div><div style="text-align:right"><small>Impreso el ${new Date().toLocaleString('es-ES', {dateStyle:'short', timeStyle:'short'})}</small></div></div>
     <h2>Datos del trabajo</h2>
     <table><tr><th style="width:30%">Zona › equipo</th><td>${esc((p.scope || []).map(s => s.zone_name + ' › ' + s.equipment_name).join(' · '))}</td></tr>
@@ -956,6 +990,7 @@ async function vParte(id) {
     <h2>Comprobaciones</h2><table><tr><td>${yes(LOCK_CHECKS, ck.lock)}</td><td>${yes(UNLOCK_CHECKS, ck.unlock)}</td></tr></table>
     ${p.reject_reason ? `<p><b>Motivo (rechazo/no validación):</b> ${esc(p.reject_reason)}</p>` : ''}
     <h2>Historial</h2><table>${events.map(e => `<tr><td style="width:22%">${fmt(e.at)}</td><td>${esc(e.by_name || '')}</td><td>${e.to_status ? '<b>' + esc(STATUS[e.to_status][0]) + '</b> ' : ''}${esc(e.note || '')}</td></tr>`).join('')}</table>
+    <div class="repfoot">Newell Brands · Mapa Spontex Sagunto · Registro de consignación ${code(p)}. Documento generado desde la aplicación; el histórico es inalterable.</div>
   </div>`);
 }
 
@@ -981,7 +1016,12 @@ async function vAdmin(tab, id) {
   let h = `<h1>Administración</h1><div class="tabs">${tabs.map(([k, t]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}">${t}</a>`).join('')}<a href="#/etiquetas">🏷️ Etiquetas QR</a></div>`;
   if (tab === 'maquinas') h += `<a class="btn big" href="#" data-act="newMachine">+ Nueva máquina</a>` + S.machines.map(m => { const n = equipsOfMachine(m.id).length; return `<a class="mc ${n ? 'green' : 'amber'}" href="#/admin/maquina/${m.id}">${m.photo ? plainImg(m.photo, 'th') : ''}<div class="in"><b>${esc(m.name)}</b><small>${zonesOf(m.id).length} zona(s) · ${n} equipo(s)</small></div>›</a>`; }).join('');
   if (tab === 'personas') h += `<p class="mut">Lista de técnicos para elegir al consignar. Quien no esté en la lista se puede escribir en el momento (“Otro”).</p><a class="btn big" href="#" data-act="editPerson">+ Añadir persona</a>` + S.people.slice().sort((a, b) => (a.kind || '').localeCompare(b.kind) || byFull(a, b)).map(p => `<div class="mc ${p.kind === 'externo' ? 'amber' : 'green'}"><div class="in"><b>${esc(p.full_name)}</b><small>${p.kind === 'externo' ? 'Externo · ' + esc(p.company || '') : 'Interno'}${p.active === false ? ' · (baja)' : ''}</small></div><div style="display:flex;gap:6px"><a class="btn sm ghost" href="#" data-act="editPerson" data-id="${p.id}">Editar</a><a class="btn sm red" href="#" data-act="delPerson" data-id="${p.id}">✕</a></div></div>`).join('');
-  if (tab === 'usuarios') { const users = await API.list('profiles'); h += `<p class="mut">Administradores, responsables y la cuenta compartida de técnicos. Aquí puedes cambiar nombre, rol y activar o desactivar. ${DEMO ? '' : 'Para dar de alta a un responsable nuevo, créale el usuario en Supabase (Authentication → Add user); aparecerá aquí como pendiente.'}</p>${DEMO ? '<a class="btn big" href="#" data-act="addUser">+ Añadir responsable</a>' : ''}` + users.sort((a, b) => (a.active - b.active) || byFull(a, b)).map(u => `<div class="mc ${u.active ? 'green' : 'amber'}"><div class="in"><b>${esc(u.full_name)}</b><small>${esc(u.email || '')}</small></div><span class="pill ${u.active ? 'green' : 'amber'}">${u.active ? ROLE[u.role] : 'Pendiente'}</span><a class="btn sm ghost" href="#" data-act="editUser" data-id="${u.id}">Editar</a></div>`).join(''); }
+  if (tab === 'usuarios') {
+    const users = await API.list('profiles'), invs = (await API.list('invitaciones')).filter(i => !users.some(u => (u.email || '').toLowerCase() === i.email));
+    h += `<p class="mut">Administradores, responsables y la cuenta compartida de técnicos. Para dar de alta a un responsable pulsa «Añadir usuario» y escribe su correo: cuando cree su cuenta en la pantalla de acceso entrará ya activo con el rol elegido.</p><a class="btn big" href="#" data-act="addUser">+ Añadir usuario (por correo)</a>`
+      + invs.map(i => `<div class="mc blue"><div class="in"><b>${esc(i.full_name || i.email)}</b><small>${esc(i.email)} · pendiente de crear su cuenta</small></div><span class="pill blue">${ROLE[i.role]}</span><a class="btn sm red" href="#" data-act="delInvite" data-id="${esc(i.email)}">✕</a></div>`).join('')
+      + users.sort((a, b) => (a.active - b.active) || byFull(a, b)).map(u => `<div class="mc ${u.active ? 'green' : 'amber'}"><div class="in"><b>${esc(u.full_name)}</b><small>${esc(u.email || '')}</small></div><span class="pill ${u.active ? 'green' : 'amber'}">${u.active ? ROLE[u.role] : 'Pendiente'}</span><a class="btn sm ghost" href="#" data-act="editUser" data-id="${u.id}">Editar</a></div>`).join('');
+  }
   render(h);
 }
 ACTIONS.newMachine = async () => {
@@ -1062,9 +1102,10 @@ ACTIONS.editPerson = async d => {
 };
 ACTIONS.delPerson = async d => { if (confirm('¿Quitar a esta persona de la lista? Los registros antiguos conservan su nombre.')) { await API.del('people', d.id); route(); } };
 ACTIONS.addUser = async () => {
-  const r = await formModal({title:'Nuevo responsable', fields:[{k:'full_name', label:'Nombre', req:true}, {k:'role', label:'Rol', type:'select', options:[{v:'responsable', l:'Responsable'}, {v:'admin', l:'Administrador'}]}]});
-  if (r) { await API.save('profiles', {...r, active:true, company:'Interno', email:r.full_name.toLowerCase().replace(/\W+/g, '.') + '@demo'}); route(); }
+  const r = await formModal({title:'Añadir usuario', fields:[{k:'full_name', label:'Nombre', req:true}, {k:'email', label:'Correo', type:'email', req:true}, {k:'role', label:'Rol', type:'select', options:[{v:'responsable', l:'Responsable'}, {v:'admin', l:'Administrador'}]}]});
+  if (r) { await API.invite(r); toast('Alta guardada. Si ya tiene cuenta, está activo; si no, al crearla entrará con su rol.'); route(); }
 };
+ACTIONS.delInvite = async d => { if (confirm('¿Quitar esta alta pendiente?')) { await API.delInvite(d.id); route(); } };
 ACTIONS.editUser = async d => {
   const users = await API.list('profiles'), cur = users.find(p => p.id === d.id);
   const r = await formModal({title:'Editar usuario', fields:[{k:'full_name', label:'Nombre (así lo verán los técnicos)', req:true}, {k:'role', label:'Rol', type:'select', options:Object.keys(ROLE).map(k => ({v:k, l:ROLE[k]}))}, {k:'active', label:'Cuenta activa', type:'select', options:[{v:'true', l:'Activa'}, {v:'false', l:'Desactivada'}]}], values:{...cur, active:String(!!cur.active)}});
