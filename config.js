@@ -1,18 +1,14 @@
 // =====================================================================
 // CONFIGURACION COMUN a las dos páginas (gestion.html y tecnicos.html)
-// Se edita una sola vez. Déjalo vacío para usar el MODO DEMO.
 // =====================================================================
 window.CONFIG = {
-  // Supabase > Project Settings > API
-  SUPABASE_URL: '',
-  SUPABASE_ANON_KEY: '',
+  SUPABASE_URL: 'https://oblslokypnbltqkftcra.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_G5NMHO7F37c6WW3IU21GDg_ALC3jPVR',
 
-  // Dirección pública de la app de TÉCNICOS (la que llevan los QR), p. ej.
-  // 'https://tuusuario.github.io/consignaciones/tecnicos.html'
-  // Si aloja las dos páginas en la misma carpeta se deduce sola y puedes dejarlo vacío.
+  // Si las dos páginas están en la misma carpeta se deduce sola.
   URL_TECNICOS: '',
 
-  // Correo de la cuenta COMPARTIDA de técnicos (ver schema.sql). Con esto los técnicos
-  // solo escriben el código de acceso (la contraseña de esa cuenta).
-  EMAIL_TECNICOS: ''
+  // Cuenta COMPARTIDA de técnicos (debe existir en Supabase > Authentication > Users).
+  // Los técnicos solo escriben su contraseña (el "código de acceso").
+  EMAIL_TECNICOS: 'mantenimientosagunto@gmail.com'
 };
