@@ -24,6 +24,8 @@ header .who a{text-decoration:none;color:var(--mut)}
 #bell{position:relative;text-decoration:none;font-size:22px;display:none}
 #bell b{position:absolute;top:-6px;right:-8px;background:var(--red);color:#fff;border-radius:999px;font-size:12px;min-width:20px;height:20px;line-height:20px;text-align:center;padding:0 5px}
 main{max-width:760px;margin:0 auto;padding:14px}
+.mg{margin-bottom:10px}.mg>summary{cursor:pointer;list-style:none;background:#fff;border-radius:var(--r);padding:14px 16px;box-shadow:0 1px 3px #0001;border-left:6px solid var(--blue);font-size:17px}.mg>summary::-webkit-details-marker{display:none}.mg>summary::after{content:'▾';float:right;color:var(--mut)}.mg[open]>summary::after{content:'▴'}.mg>.mg,.mg>.mc{margin-left:10px;margin-top:8px}.mg .mg>summary{border-left-color:var(--gray);font-size:16px}
+
 body.wide main{max-width:none;padding:14px 18px}
 .ws{display:grid;grid-template-columns:330px minmax(0,1fr) 310px;gap:16px;align-items:start;zoom:var(--zs,1)}
 .ws .col{max-height:calc(100vh - 150px);overflow:auto;min-width:0}
@@ -732,10 +734,19 @@ async function vHome() {
     if (todo.length) h += `<h2>✅ Autorizadas: toca consignar (${todo.length})</h2>${todo.map(p => permCard(p, true)).join('')}`;
     const rest = act.filter(p => !todoIds.has(p.id)); if (rest.length) h += `<h2>Consignaciones en curso</h2>${rest.map(p => permCard(p)).join('')}`;
   }
-  h += `<h2>Máquinas</h2><div id="mlist">${S.machines.slice().sort(byOrd).map(m => { const a = mActive(permits, m.id), lk = a.some(p => LOCKED.includes(p.status)); return `<a class="mc ${lk ? 'red' : a.length ? 'amber' : 'green'} mrow" href="#/m/${m.id}" data-s="${esc(m.name + ' ' + (m.code || '') + ' ' + (m.area || ''))}">${m.photo ? plainImg(m.photo, 'th') : `<span class="ico">${lk ? '🔴' : '🟢'}</span>`}<div class="in"><b>${esc(m.name)}</b><small>${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''}${S.fichas[m.id] && S.fichas[m.id].status === 'completa' ? '' : ' · <span style="color:var(--red)">sin ficha</span>'}</small></div><span class="pill ${lk ? 'red' : a.length ? 'amber' : 'green'}">${lk ? 'Consignada' : a.length ? 'Permiso en curso' : 'Libre'}</span></a>`; }).join('') || '<div class="card">No hay máquinas todavía.' + (canAdmin() ? ' Créalas en <a href="#/admin/maquinas">Admin</a>.' : '') + '</div>'}</div>`;
+  const mrow = m => { const a = mActive(permits, m.id), lk = a.some(p => LOCKED.includes(p.status)), fc = S.fichas[m.id] && S.fichas[m.id].status === 'completa';
+    return `<a class="mc ${lk ? 'red' : a.length ? 'amber' : 'green'} mrow" href="#/m/${m.id}" data-s="${esc((m.name + ' ' + (m.code || '') + ' ' + (m.area || '')).toLowerCase())}">${m.photo ? plainImg(m.photo, 'th') : `<span class="ico">${lk ? '🔴' : '🟢'}</span>`}<div class="in"><b>${esc(m.name)}</b><small>${esc(m.code || '')}${fc ? '' : ' · <span style="color:var(--red)">sin ficha</span>'}</small></div><span class="pill ${lk ? 'red' : a.length ? 'amber' : 'green'}">${lk ? 'Consignada' : a.length ? 'En curso' : 'Libre'}</span></a>`; };
+  const T = {};
+  for (const m of S.machines.slice().sort(byOrd)) { const p = String(m.area || 'Otras').split('›').map(x => x.trim()), z = (T[p[0]] = T[p[0]] || {}); (z[p[1] || ''] = z[p[1] || ''] || []).push(m); }
+  const grp = (title, ms) => { const lk = ms.filter(m => mActive(permits, m.id).some(p => LOCKED.includes(p.status))).length; return `<details class="mg"><summary><b>${esc(title)}</b> <small>(${ms.length})</small>${lk ? ` <span class="pill red">🔴 ${lk}</span>` : ''}</summary>${ms.map(mrow).join('')}</details>`; };
+  h += `<h2>Máquinas</h2><input id="hsearch" type="search" placeholder="🔎 Buscar máquina, código o zona…" style="margin-bottom:10px"><div id="mlist">${Object.keys(T).sort().map(z => { const gs = Object.keys(T[z]).sort(), all = Object.values(T[z]).flat();
+    return gs.length === 1 && !gs[0] ? grp(z, all) : `<details class="mg"><summary><b>${esc(z)}</b> <small>(${all.length})</small></summary>${gs.map(g => g ? grp(g, T[z][g]) : T[z][g].map(mrow).join('')).join('')}</details>`; }).join('') || '<div class="card">No hay máquinas todavía.' + (canAdmin() ? ' Créalas en <a href="#/admin/maquinas">Admin</a>.' : '') + '</div>'}</div>`;
   render(h);
+  const hs = $('#hsearch'); if (hs) hs.oninput = () => { const q = hs.value.toLowerCase().trim();
+    $$('#mlist .mrow').forEach(r => r.style.display = !q || r.dataset.s.includes(q) ? '' : 'none');
+    $$('#mlist details').forEach(d => { if (q) { d.open = true; d.style.display = d.querySelector('.mrow:not([style*="none"])') ? '' : 'none'; } else { d.open = false; d.style.display = ''; } }); };
 }
-ACTIONS.focusSearch = () => { const l = $('#mlist'); if (l) l.scrollIntoView({block:'start'}); };
+ACTIONS.focusSearch = () => { const l = $('#hsearch'); if (l) { l.scrollIntoView({block:'center'}); l.focus(); } };
 
 /* ===================== ESCANER QR ===================== */
 const scan = {stream:null, raf:0, on:false};
