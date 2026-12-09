@@ -70,6 +70,8 @@ label.chk{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-siz
 .stat{border-radius:var(--r);padding:12px 6px;color:#fff;text-align:center}
 .stat b{display:block;font-size:30px;line-height:1.1}.stat small{color:#fffd;font-size:12px}
 .stat{text-decoration:none;display:block}.stat.amber{background:var(--amber)}.stat.red{background:var(--red)}.stat.blue{background:var(--blue)}
+.bar{height:7px;background:#e3e3e2;border-radius:5px;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--blue);border-radius:5px}
 .sigcv{width:100%;height:auto;aspect-ratio:600/220;border:2px dashed var(--blue);border-radius:12px;background:#fff;touch-action:none;display:block;margin-bottom:10px}
 .sigimg{height:46px;background:#fff;border:1px solid var(--line);border-radius:6px;vertical-align:middle}
 .stepper{display:flex;justify-content:space-between;margin:4px 0 16px}
@@ -151,7 +153,7 @@ const byName = (a, b) => (a.name || '').localeCompare(b.name || '', 'es');
 const byOrd = (a, b) => ((a.ord ?? 1e9) - (b.ord ?? 1e9)) || byName(a, b);
 const byFull = (a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'es');
 
-const ENERGY = {electrica:'⚡ Eléctrica', neumatica:'💨 Neumática', hidraulica:'🛢️ Hidráulica', termica:'🔥 Térmica / vapor', gravedad:'⬇️ Gravedad / mecánica', otra:'➕ Otra'};
+const ENERGY = {electrica:'⚡ Eléctrica', neumatica:'💨 Neumática', hidraulica:'🛢️ Hidráulica', termica:'🔥 Térmica / vapor', gravedad:'⬇️ Gravedad / mecánica', quimica:'🧪 Química', otra:'➕ Otra'};
 const ENERGY_ORDER = Object.keys(ENERGY);
 const VERIFY_SUG = {electrica:['Detector de tensión','Comprobar ausencia de tensión e intentar arranque'], neumatica:['Manómetro a 0 bar tras purga'], hidraulica:['Manómetro a 0 bar tras descargar acumuladores'], termica:['Esperar enfriamiento y comprobar temperatura'], gravedad:['Calzo o bloqueo mecánico comprobado'], otra:['']};
 const STATUS = {
@@ -163,7 +165,7 @@ const LOCKED = ['consignada','por_validar'];
 const ROLE = {admin:'Administrador', responsable:'Responsable', tecnico:'Técnicos'};
 const CARGO = {resp_electrico:'Responsable eléctrico', resp_mecanico:'Responsable mecánico', jefe_produccion:'Jefe de Producción', encargado_turno:'Encargado de turno'};
 const TYPES = {mecanica:'Mecánica', electrica:'Eléctrica', quimica:'Química'};
-const typeOfEnergy = e => e === 'electrica' ? 'electrica' : (e === 'otra' ? null : 'mecanica');
+const typeOfEnergy = e => e === 'electrica' ? 'electrica' : e === 'quimica' ? 'quimica' : (e === 'otra' ? null : 'mecanica');
 const sigImg = ph => ph ? `<img class="sigimg" src="${esc(urlOf(ph))}" alt="firma">` : '';
 const LOCK_CHECKS = [['residual','Energías residuales disipadas (purga, descarga, calzado de cargas)'],['trial','Intento de arranque hecho: la máquina NO arranca']];
 const UNLOCK_CHECKS = [['done','Los trabajos están terminados y el equipo se ha probado para su correcto funcionamiento'],['deliver','Entrego la instalación en condiciones normales de funcionamiento, limpieza y seguridad'],['tools','Herramientas y materiales retirados'],['guards','Protecciones y resguardos repuestos'],['clear','Personas fuera de la zona de peligro y avisadas']];
@@ -195,19 +197,58 @@ function transitionError(p, to, me, photos, pts, parts, signed) {
   return null;
 }
 
+/* ===================== MODELO DE FICHA (cuestionario FC-SE) ===================== */
+const FE_ORDER = ['electrica','neumatica','hidraulica','termica','gravedad','quimica','otra'];
+const DEF_AVISAR = ['El jefe de sección de mantenimiento', 'Encargado de producción', 'Operarios de máquina'];
+const DEF_EQUIPO = [{n:'Señalización de la zona de intervención', d:'Señales, 2 candados y elementos de consignación'}, {n:'EPI', d:'Protector de oídos, gafas y calzado de seguridad'}];
+const DEF_RIESGOS = {electrica:{n:'Eléctrico', d:'Contacto con partes vivas desnudas, cortocircuito, arco eléctrico, quemaduras, electrificación, electrocución, etc.'}, neumatica:{n:'Fuga de fluido (aire comprimido)', d:'Aire comprimido.'}, hidraulica:{n:'Fuga de fluido (hidráulico)', d:'Fluido hidráulico a presión.'}, termica:{n:'Quemaduras', d:'Superficies o fluidos calientes.'}, gravedad:{n:'Caída o movimiento por gravedad', d:'Piezas o cargas suspendidas.'}, quimica:{n:'Químico', d:'Contacto con productos químicos.'}};
+const DEF_MOV = {n:'Movimiento inesperado', d:'Por accionamiento normal (eléctrico, neumático, etc.).'};
+const FICHA_STEPS = [['energias','1 · Energías'], ['avisos','2 · Avisos y riesgos'], ['puntos','3 · Puntos'], ['eventos','4 · Eventos'], ['cabecera','5 · Cabecera'], ['revisar','6 · Revisar']];
+const PT_PHOTOS = ['foto','antes','despues','bloqFoto','disipFoto','verifFoto'];
+const emptyFicha = () => ({energias:{}, avisar:[...DEF_AVISAR], riesgos:[], equipo:DEF_EQUIPO.map(x => ({...x})), E:[], eventos:[], excepciones:['Sin excepciones'], redactor:'', verificador:'', aprobador:'', fecha:'', registro:'FC-SE-', edicion:1});
+const fichaPaths = d => !d ? [] : (d.E || []).flatMap(e => PT_PHOTOS.map(k => e[k]).filter(Boolean));
+const lines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
+const nd = t => { const i = t.indexOf(':'); return i < 0 ? {n:t.trim(), d:''} : {n:t.slice(0, i).trim(), d:t.slice(i + 1).trim()}; };
+const fichaBadge = f => !f ? '<span class="pill gray">Sin ficha</span>' : f.status === 'completa' ? '<span class="pill green">Completa</span>' : '<span class="pill amber">Borrador</span>';
+function fichaProgress(f) {
+  const d = f && f.data, miss = []; let total = 0, ok = 0;
+  const chk = (c, msg) => { total++; if (c) ok++; else miss.push(msg); };
+  const pres = d ? FE_ORDER.filter(k => d.energias && d.energias[k] && d.energias[k].presente) : [];
+  chk(pres.length > 0, 'Marca las energías presentes (paso 1)');
+  chk(!!d && (d.avisar || []).length > 0, 'Indica a quién avisar (paso 2)');
+  chk(!!d && ['redactor', 'verificador', 'aprobador'].every(k => String(d[k] || '').trim()), 'Faltan redactor, verificador o aprobador (paso 5)');
+  for (const k of pres) {
+    const els = (d.E || []).filter(e => e.k === k);
+    chk(els.length > 0, `${ENERGY[k]}: falta al menos un punto de consignación (paso 3)`);
+    for (const e of els) chk(e.elem && e.foto && e.metodo && e.bloq && e.verif, `${ENERGY[k]} · ${e.elem || 'punto sin nombre'}: faltan datos o la foto de referencia (paso 3)`);
+  }
+  return {pct: total ? Math.round(100 * ok / total) : 0, miss, pres};
+}
+const buildFichaPoints = (mid, energies) => (((S.fichas[mid] || {}).data || {}).E || []).filter(e => energies.includes(e.k))
+  .map(e => ({id:e.id, energy:e.k, name:e.elem, photo:e.foto || '', verify:e.verif || '', method:e.metodo || '', equipment:'', zone:'', locked:false}));
+const scopeText = p => { const sc = p.scope || []; return sc[0] && sc[0].kind === 'ficha' ? 'Ficha FC-SE Ed. ' + sc[0].ficha_ed + ' · ' + sc[0].energies.map(e => ENERGY[e] || e).join(', ') : sc.map(x => x.zone_name + ' › ' + x.equipment_name).join(' · '); };
+const ptWhere = pt => [pt.equipment, pt.zone].filter(Boolean).join(' · ');
+
 /* ===================== CAPA DE DATOS ===================== */
 let API;
 const svgPh = (text, color) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="${color}"/><text x="320" y="250" font-size="44" font-family="sans-serif" fill="#fff" text-anchor="middle">${text}</text></svg>`);
 
 /* ---------- MODO DEMO (localStorage) ---------- */
 function makeDemo() {
-  const KEY = 'consig_demo_v4';
+  const KEY = 'consig_demo_v5';
   const meKey = () => KEY + '_me_gestor';
   let db = JSON.parse(localStorage.getItem(KEY) || 'null');
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { throw new Error('Demo: almacenamiento lleno (demasiadas fotos)'); } };
   if (!db) {
     const m1 = uid(), zC = uid(), zP = uid(), eE = uid(), eK = uid();
     db = {seq:0,
+      fichas:[{machine_id:m1, status:'completa', edition:1, data:{
+        energias:{electrica:{presente:true, valor:'400 V'}, neumatica:{presente:true, valor:'6 bar'}}, avisar:[...DEF_AVISAR],
+        riesgos:[DEF_RIESGOS.electrica, DEF_RIESGOS.neumatica, DEF_MOV], equipo:DEF_EQUIPO.map(x => ({...x})),
+        E:[{id:uid(), k:'electrica', elem:'Seccionador general Q1', foto:svgPh('Q1 general', '#1d4ed8'), metodo:'Cortar la alimentación y posicionar el seccionador en OFF.', bloq:'Candado de consignación en el seccionador.', verif:'Detector de tensión: comprobar ausencia de tensión.'},
+           {id:uid(), k:'electrica', elem:'Seccionador motor M1', foto:svgPh('Q2 motor M1', '#1d4ed8'), metodo:'Posicionar el seccionador en OFF.', bloq:'Candado de consignación.', verif:'Detector de tensión.'},
+           {id:uid(), k:'neumatica', elem:'Válvula de corte de aire', foto:svgPh('Válvula aire', '#0e7490'), metodo:'Cerrar la válvula principal (giro de 90º).', bloq:'Candado en la válvula.', disipar:'Purgar el circuito.', espera:2, verif:'Manómetro a 0 bar.'}],
+        eventos:['Mantenimiento preventivo', 'Reparación de componentes'], excepciones:['Sin excepciones'], redactor:'Demo', verificador:'Demo', aprobador:'Demo', fecha:'', registro:'FC-SE-001', edicion:1}}],
       firmantes:[{id:uid(), full_name:'Pepe (encargado de turno)', cargo:'encargado_turno', active:true}, {id:uid(), full_name:'Marta (resp. eléctrico)', cargo:'resp_electrico', active:true}, {id:uid(), full_name:'Luis (jefe de Producción)', cargo:'jefe_produccion', active:true}],
       profiles:[
         {id:uid(), full_name:'Admin Demo', company:'Interno', role:'admin', active:true, email:'admin@demo'},
@@ -315,6 +356,7 @@ function makeDemo() {
     },
     async uploadCatalogPhoto(blob) { return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); }); },
     async uploadSig(blob) { return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); }); },
+    async saveFicha(mid, patch) { db.fichas = db.fichas || []; let f = db.fichas.find(x => x.machine_id === mid); if (!f) { f = {machine_id:mid, status:'borrador', edition:1, data:{}}; db.fichas.push(f); } Object.assign(f, clone(patch), {updated_at:now()}); save(); return clone(f); },
     async signUrls() { return {}; },
     async photos(pid) { return clone(db.photos.filter(x => x.permit_id === pid)); },
     async events(pid) { return clone(db.events.filter(x => x.permit_id === pid)); },
@@ -389,6 +431,7 @@ function makeSupabase() {
     async events(pid) { return ok(await sb.from('permit_events').select('*').eq('permit_id', pid).order('at')); },
     async invite(r) { ok(await sb.from('invitaciones').upsert({email:r.email.trim().toLowerCase(), full_name:r.full_name, role:r.role}, {onConflict:'email'})); },
     async delInvite(email) { ok(await sb.from('invitaciones').delete().eq('email', email)); },
+    async saveFicha(mid, patch) { return ok(await sb.from('fichas').upsert({machine_id:mid, ...patch}, {onConflict:'machine_id'}).select().single()); },
     async signup(email, pw, name) {
       const {data, error} = await sb.auth.signUp({email, password:pw, options:{data:{full_name:name}}});
       if (error) throw new Error(error.message);
@@ -418,8 +461,9 @@ async function loadCatalog() {
   const res = await Promise.all(names.map(t => API.list(t)));
   names.forEach((n, i) => S[n] = res[i]);
   S.resps = await API.responsables();
-  S.machines.sort(byName);
-  await ensureUrls([...S.machines, ...S.zones, ...S.equipments, ...S.isolation_points].map(x => x.photo));
+  S.machines.sort(byOrd);
+  try { S.fichas = Object.fromEntries((await API.list('fichas')).map(f => [f.machine_id, f])); S.fichasErr = ''; } catch (e) { S.fichas = {}; S.fichasErr = e.message; }
+  await ensureUrls([...[...S.machines, ...S.zones, ...S.equipments, ...S.isolation_points].map(x => x.photo), ...Object.values(S.fichas).flatMap(f => fichaPaths(f.data))]);
 }
 const machine = id => S.machines.find(m => m.id === id);
 const zonesOf = mid => S.zones.filter(z => z.machine_id === mid).sort(byName);
@@ -602,10 +646,11 @@ async function route() {
     else if (a === 'nuevo') await vNew(p[1], p[2]);
     else if (a === 'p') await vPermit(p[1]);
     else if (a === 'permisos') await vHistory();
-    else if (a === 'guia') vGuide(p[1], p[2]);
+    else if (a === 'guia') { if (p[1] === 'm') await vFichaView(p[2]); else location.replace('#/'); }
+    else if (a === 'ficha') await vFichaView(p[1]);
     else if (a === 'parte') await vParte(p[1]);
     else if (a === 'etiquetas') vLabels();
-    else if (a === 'admin') await vAdmin(p[1] || 'maquinas', p[2]);
+    else if (a === 'admin') await vAdmin(p[1] || 'fichas', p[2], p[3]);
     else render('<h1>No encontrado</h1>');
     poll();
   });
@@ -650,7 +695,7 @@ const nextText = p => ({
   consignada: `En trabajo · ${(p.participants || []).filter(x => !x.left_at).length} persona(s) con candado`,
   por_validar: `Falta validar la desconsignación: ${p.authorizer_name || 'un responsable'}`}[p.status] || '');
 const who = p => `👷 ${esc(p.requested_name)}${p.requested_kind === 'externo' ? ' (' + esc(p.requested_company || 'externo') + ')' : ''} · ${fmt(p.requested_at)}<br>✅ ${p.auth_name ? esc(p.auth_name) + ' · ' + fmt(p.auth_at) : 'Pendiente: ' + esc(p.authorizer_name || '—')}`;
-const permCard = (p, hl) => `<a class="mc ${hl ? 'amber' : STATUS[p.status][1]}" href="#/p/${p.id}"><span class="ico">${hl ? '👉' : '📋'}</span><div class="in"><b>${code(p)} · ${esc(p.machine_name)}</b><small>${esc((p.scope || []).map(s => s.equipment_name).join(', '))}<br>${who(p)}<br><b>${esc(nextText(p))}</b></small></div></a>`;
+const permCard = (p, hl) => `<a class="mc ${hl ? 'amber' : STATUS[p.status][1]}" href="#/p/${p.id}"><span class="ico">${hl ? '👉' : '📋'}</span><div class="in"><b>${code(p)} · ${esc(p.machine_name)}</b><small>${esc(scopeText(p))}<br>${who(p)}<br><b>${esc(nextText(p))}</b></small></div></a>`;
 
 async function vHome() {
   const permits = await API.permits();
@@ -670,7 +715,7 @@ async function vHome() {
     if (todo.length) h += `<h2>✅ Autorizadas: toca consignar (${todo.length})</h2>${todo.map(p => permCard(p, true)).join('')}`;
     const rest = act.filter(p => !todoIds.has(p.id)); if (rest.length) h += `<h2>Consignaciones en curso</h2>${rest.map(p => permCard(p)).join('')}`;
   }
-  h += `<h2>Máquinas</h2><div id="mlist">${S.machines.slice().sort(byOrd).map(m => { const a = mActive(permits, m.id), lk = a.some(p => LOCKED.includes(p.status)); return `<a class="mc ${lk ? 'red' : a.length ? 'amber' : 'green'} mrow" href="#/m/${m.id}" data-s="${esc(m.name + ' ' + (m.code || '') + ' ' + (m.area || ''))}">${m.photo ? plainImg(m.photo, 'th') : `<span class="ico">${lk ? '🔴' : '🟢'}</span>`}<div class="in"><b>${esc(m.name)}</b><small>${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''}${m.area ? '' : ' · ' + zonesOf(m.id).length + ' zona(s)'}</small></div><span class="pill ${lk ? 'red' : a.length ? 'amber' : 'green'}">${lk ? 'Consignada' : a.length ? 'Permiso en curso' : 'Libre'}</span></a>`; }).join('') || '<div class="card">No hay máquinas todavía.' + (canAdmin() ? ' Créalas en <a href="#/admin/maquinas">Admin</a>.' : '') + '</div>'}</div>`;
+  h += `<h2>Máquinas</h2><div id="mlist">${S.machines.slice().sort(byOrd).map(m => { const a = mActive(permits, m.id), lk = a.some(p => LOCKED.includes(p.status)); return `<a class="mc ${lk ? 'red' : a.length ? 'amber' : 'green'} mrow" href="#/m/${m.id}" data-s="${esc(m.name + ' ' + (m.code || '') + ' ' + (m.area || ''))}">${m.photo ? plainImg(m.photo, 'th') : `<span class="ico">${lk ? '🔴' : '🟢'}</span>`}<div class="in"><b>${esc(m.name)}</b><small>${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''}${S.fichas[m.id] && S.fichas[m.id].status === 'completa' ? '' : ' · <span style="color:var(--red)">sin ficha</span>'}</small></div><span class="pill ${lk ? 'red' : a.length ? 'amber' : 'green'}">${lk ? 'Consignada' : a.length ? 'Permiso en curso' : 'Libre'}</span></a>`; }).join('') || '<div class="card">No hay máquinas todavía.' + (canAdmin() ? ' Créalas en <a href="#/admin/maquinas">Admin</a>.' : '') + '</div>'}</div>`;
   render(h);
 }
 ACTIONS.focusSearch = () => { const l = $('#mlist'); if (l) l.scrollIntoView({block:'start'}); };
@@ -719,32 +764,24 @@ async function vScan() {
 
 /* ===================== MAQUINA / ZONA / EQUIPO ===================== */
 const eChips = eq => energiesOf(eq).map(en => `<span class="chip">${ENERGY[en].split(' ')[0]} ${pointsOfEquip(eq.id).filter(p => p.energy === en).length}</span>`).join('');
-async function vMachine(id, onlyZone) {
+async function vMachine(id) {
   const m = machine(id); if (!m) return render('<h1>Máquina no encontrada</h1>');
   const permits = await API.permits(), act = mActive(permits, id), lk = act.some(p => LOCKED.includes(p.status));
-  const zones = zonesOf(id).filter(z => !onlyZone || z.id === onlyZone);
-  let h = `<h1>${esc(m.name)}</h1>${onlyZone ? `<p class="mut" style="margin-top:-8px"><a href="#/m/${id}">← Toda la máquina</a></p>` : ''}${imgTag(m.photo, 'hphoto')}`;
+  const f = S.fichas[id], E = (f && f.data && f.data.E) || [], pres = FE_ORDER.filter(k => E.some(e => e.k === k));
+  let h = `<h1>${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''}</p>${imgTag(m.photo, 'hphoto')}`;
   h += lk ? `<div class="banner red">🔴 HAY CONSIGNACIÓN ACTIVA — NO ENERGIZAR</div>` : act.length ? `<div class="banner amber">🟠 Hay un permiso en curso</div>` : `<div class="banner green">🟢 Sin consignaciones activas</div>`;
   if (act.length) h += act.map(p => permCard(p)).join('');
-  h += G() ? `<div class="btns"><a class="btn ghost" href="#/guia/m/${id}">📄 Guía</a>${canAdmin() ? `<a class="btn ghost" href="#/admin/maquina/${id}">✏️ Editar máquina</a>` : ''}</div><h2>Zonas y equipos</h2>`
-           : `<h2>Marca lo que vas a consignar</h2>`;
-  for (const z of zones) {
-    h += `<div class="card"><div style="display:flex;gap:12px;align-items:center;margin-bottom:6px">${imgTag(z.photo, 'th')}<b style="font-size:19px">📍 ${esc(z.name)}</b></div>`;
-    h += equipsOf(z.id).map(eq => { const ea = eActive(permits, eq.id), l = ea.some(p => LOCKED.includes(p.status)); return G()
-      ? `<a class="mc ${l ? 'red' : 'green'}" href="#/e/${eq.id}" style="box-shadow:none;background:#f7f8fa">${imgTag(eq.photo, 'th')}<div class="in"><b>${esc(eq.name)}</b>${eChips(eq)}</div>${l ? '<span class="pill red">Consignado</span>' : ''}</a>`
-      : `<label class="mc ${l ? 'red' : ea.length ? 'amber' : 'green'}" style="box-shadow:none;background:#f7f8fa;cursor:pointer"><input type="checkbox" class="eqc" value="${eq.id}" ${l ? '' : ''}>${imgTag(eq.photo, 'th')}<div class="in"><b>${esc(eq.name)}</b>${eChips(eq)}</div>${l ? '<span class="pill red">Consignado</span>' : ea.length ? '<span class="pill amber">En curso</span>' : ''}</label>`; }).join('') || '<small>Sin equipos.</small>';
-    h += `</div>`;
-  }
-  if (!zones.length) h += '<div class="card">Esta máquina aún no tiene zonas ni equipos.</div>';
-  if (!G()) h += `<a class="btn big red" href="#" data-act="goNew" data-m="${id}">🔒 Consignar lo marcado</a><div class="btns"><a class="btn ghost" href="#/guia/m/${id}">📄 Guía de la máquina</a></div>`;
+  h += S.fichasErr ? `<div class="banner amber" style="font-size:15px;text-align:left">⚠️ Las fichas no están disponibles todavía (falta ejecutar migracion_v5.sql).</div>` : '';
+  h += `<div class="card"><h3>📋 Ficha de consignación ${fichaBadge(f)}</h3>${pres.length ? `<div>${pres.map(k => `<span class="chip">${ENERGY[k]} · ${E.filter(e => e.k === k).length}</span>`).join('')}</div><small>${E.length} punto(s) de consignación · edición ${f.edition || 1}</small>` : '<small>Esta máquina todavía no tiene puntos de consignación definidos.</small>'}</div>`;
+  if (!G()) h += pres.length ? `<a class="btn big red" href="#/nuevo/${id}">🔒 Solicitar consignación</a>` : `<div class="banner amber" style="font-size:15px">No se puede solicitar hasta que un administrador complete la ficha.</div>`;
+  h += `<div class="btns"><a class="btn ${G() ? '' : 'ghost'}" href="#/ficha/${id}">📄 Ver ficha</a>${canAdmin() ? `<a class="btn ghost" href="#/admin/ficha/${id}">✏️ ${f ? 'Editar' : 'Completar'} ficha</a><a class="btn ghost" href="#/admin/maquina/${id}">⚙️ Máquina</a>` : ''}</div>`;
   render(h);
 }
-ACTIONS.goNew = d => { const ids = $$('.eqc:checked').map(c => c.value); if (!ids.length) throw new Error('Marca al menos un equipo'); location.hash = `#/nuevo/${d.m}/${ids.join(',')}`; };
 
 async function vEquipPage(id) {
   const eq = equip(id); if (!eq) return render('<h1>Equipo no encontrado</h1>');
   const m = machineOfEquip(eq), z = zoneOf(eq);
-  if (!G()) { location.replace(`#/nuevo/${m.id}/${id}`); return; }
+  if (!G()) { location.replace(`#/m/${m.id}`); return; }
   let h = `<p><a href="#/m/${m.id}">← ${esc(m.name)}</a></p><h1>${esc(eq.name)}</h1><p class="mut" style="margin-top:-8px">📍 ${esc(z.name)}</p>${imgTag(eq.photo, 'hphoto')}<div class="btns"><a class="btn ghost" href="#/guia/e/${id}">📄 Guía</a>${canAdmin() ? `<a class="btn ghost" href="#/admin/equipo/${id}">✏️ Editar energías y puntos</a>` : ''}</div>`;
   for (const en of energiesOf(eq)) h += `<h2>${ENERGY[en]}</h2><div class="card"><small>Verificar con: <b>${esc(eq.verify[en] || '—')}</b></small>${pointsOfEquip(id).filter(p => p.energy === en).map(p => `<div class="pt">${imgTag(p.photo, 'th')}<div class="in"><b>${esc(p.name)}</b></div></div>`).join('') || '<br><small>Sin puntos.</small>'}</div>`;
   render(h);
@@ -754,15 +791,15 @@ async function vEquipPage(id) {
 async function vNew(mid, eqStr) {
   const m = machine(mid); if (!m) return render('<h1>Máquina no encontrada</h1>');
   if (G()) return render('<h1>Las consignaciones las solicitan los técnicos</h1>');
-  const sel = new Set((eqStr || '').split(',').filter(x => equip(x)));
-  const en = {};   // energías marcadas por equipo
-  const ensureEn = eid => { if (!en[eid]) en[eid] = energiesOf(equip(eid)).filter(e => pointsOfEquip(eid).some(p => p.energy === e)); };
+  const f = S.fichas[mid], fd = (f && f.data) || {}, E = fd.E || [];
+  const pres = FE_ORDER.filter(k => E.some(e => e.k === k));
+  if (!pres.length) return render(`<h1>${esc(m.name)}</h1><div class="banner amber">Esta máquina aún no tiene ficha con puntos de consignación. Avisa a un administrador para que la complete.</div><div class="btns"><a class="btn ghost" href="#/m/${mid}">Volver</a></div>`);
+  const en = new Set(pres);   // energías marcadas
   const resps = S.resps.slice().sort(byFull);
   const lastAuth = (() => { try { return localStorage.getItem('consig_last_auth'); } catch (e) { return null; } })();
   render(`<h1>Solicitar consignación</h1>
     <div class="card" style="display:flex;gap:12px;align-items:center">${imgTag(m.photo, 'th')}<div><b style="font-size:19px">${esc(m.name)}</b><br><small>${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''}</small></div></div>
-    <h2>Zonas y equipos</h2><div id="eqpick"></div>
-    <div id="energies"></div>
+    <h2>Energías a consignar</h2><div id="energies"></div>
     <div class="card"><div class="fld"><label>Tipo de trabajo / descripción *</label><textarea id="desc" rows="2" placeholder="Ej.: cambio de motor del cabezal"></textarea></div></div>
     <div class="card"><b>Tipo de consignación *</b><div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:4px">${Object.entries(TYPES).map(([k, l]) => `<label class="chk" style="padding:4px 0"><input type="checkbox" class="ctype" value="${k}"> ${l}</label>`).join('')}</div>
       <label class="chk"><input type="checkbox" id="longterm"> <span>⏳ Consignación de larga duración<br><small>Solo podrán consignar los encargados de sección</small></span></label></div>
@@ -770,28 +807,20 @@ async function vNew(mid, eqStr) {
     <div class="card"><div class="fld" style="margin:0"><label>Responsable que autoriza *</label><select id="au"><option value="">Sin asignar · firmará un encargado en planta</option>${resps.map(u => `<option value="${u.id}" ${u.id === lastAuth ? 'selected' : ''}>${esc(u.full_name)}</option>`).join('')}</select>${resps.length ? '' : '<small style="color:var(--red)">No hay responsables activos. Un administrador debe asignar ese rol.</small>'}</div></div>
     <button class="btn big red" id="go">Enviar solicitud</button><div class="btns"><a class="btn ghost" href="#/m/${mid}">Cancelar</a></div>`);
   wirePerson('rq');
-  const drawPick = () => {
-    $('#eqpick').innerHTML = zonesOf(mid).map(z => `<div class="card"><div style="display:flex;gap:12px;align-items:center;margin-bottom:6px">${imgTag(z.photo, 'th')}<b style="font-size:18px">📍 ${esc(z.name)}</b></div>${equipsOf(z.id).map(eq => `<label class="mc ${sel.has(eq.id) ? 'blue' : ''}" style="box-shadow:none;background:#f7f8fa;cursor:pointer"><input type="checkbox" class="eqs" value="${eq.id}" ${sel.has(eq.id) ? 'checked' : ''}>${imgTag(eq.photo, 'th')}<div class="in"><b>${esc(eq.name)}</b>${eChips(eq)}</div></label>`).join('') || '<small>Sin equipos</small>'}</div>`).join('');
-    $$('.eqs').forEach(c => c.onchange = () => { c.checked ? sel.add(c.value) : sel.delete(c.value); drawPick(); drawEn(); });
-  };
   const drawEn = () => {
-    $('#energies').innerHTML = [...sel].map(eid => {
-      ensureEn(eid); const eq = equip(eid), all = energiesOf(eq).filter(e => pointsOfEquip(eid).some(p => p.energy === e));
-      return `<h2>Energías a consignar · ${esc(eq.name)}</h2><div class="card">${all.length ? all.map(e => `<label class="chk"><input type="checkbox" class="enq" data-e="${eid}" data-en="${e}" ${en[eid].includes(e) ? 'checked' : ''}> ${ENERGY[e]} <small>(${pointsOfEquip(eid).filter(p => p.energy === e).length} puntos)</small></label>${en[eid].includes(e) ? `<div class="shots">${pointsOfEquip(eid).filter(p => p.energy === e).map(p => `<div style="text-align:center;width:74px">${imgTag(p.photo, 'th')}<small style="display:block;line-height:1.1">${esc(p.name)}</small></div>`).join('')}</div>` : ''}`).join('') : '<b style="color:var(--red)">Este equipo no tiene puntos de consignación definidos. Avisa al administrador.</b>'}</div>`;
-    }).join('');
-    $$('.enq').forEach(c => c.onchange = () => { const a = en[c.dataset.e]; if (c.checked) a.push(c.dataset.en); else a.splice(a.indexOf(c.dataset.en), 1); drawEn(); });
-    const ts = new Set(); Object.values(en).forEach(a => a.forEach(e => { const t = typeOfEnergy(e); if (t) ts.add(t); }));
+    $('#energies').innerHTML = `<div class="card">${pres.map(k => { const els = E.filter(e => e.k === k), val = (fd.energias || {})[k] && fd.energias[k].valor; return `<label class="chk"><input type="checkbox" class="enq" data-en="${k}" ${en.has(k) ? 'checked' : ''}> ${ENERGY[k]} <small>(${els.length} punto${els.length === 1 ? '' : 's'}${val ? ' · ' + esc(val) : ''})</small></label>${en.has(k) ? `<div class="shots">${els.map(p => `<div style="text-align:center;width:74px">${imgTag(p.foto, 'th')}<small style="display:block;line-height:1.1">${esc(p.elem)}</small></div>`).join('')}</div>` : ''}`; }).join('')}<small>Ficha FC-SE · edición ${f.edition || 1}${f.status === 'completa' ? '' : ' · ⚠️ en borrador'}</small></div>`;
+    $$('.enq').forEach(c => c.onchange = () => { c.checked ? en.add(c.dataset.en) : en.delete(c.dataset.en); drawEn(); });
+    const ts = new Set(); en.forEach(e => { const t = typeOfEnergy(e); if (t) ts.add(t); });
     $$('.ctype').forEach(c => { if (ts.has(c.value)) c.checked = true; });
   };
-  drawPick(); drawEn();
+  drawEn();
   $('#go').onclick = () => run(async () => {
-    const eqIds = [...sel]; if (!eqIds.length) throw new Error('Marca al menos un equipo');
-    const points = buildPoints(eqIds, en); if (!points.length) throw new Error('Marca al menos una energía con puntos de consignación');
+    const points = buildFichaPoints(mid, [...en]); if (!points.length) throw new Error('Marca al menos una energía con puntos de consignación');
     const desc = $('#desc').value.trim(); if (!desc) throw new Error('Describe el tipo de trabajo');
     const person = readPerson('rq');
     const au = $('#au').value;
     const types = $$('.ctype').filter(c => c.checked).map(c => c.value); if (!types.length) throw new Error('Marca el tipo de consignación (mecánica, eléctrica o química)');
-    const scope = eqIds.map(eid => { const eq = equip(eid); return {equipment_id:eid, equipment_name:eq.name, zone_name:(zoneOf(eq) || {}).name || ''}; });
+    const scope = [{kind:'ficha', ficha_ed:f.edition || 1, energies:[...en]}];
     const p = await API.createPermit({machine_id:mid, machine_name:m.name, scope, description:desc, points,
       participants:[{id:uid(), name:person.name, kind:person.kind, company:person.company, lock_ref:'', joined_at:null, left_at:null}],
       authorizer_id:au || null, types, long_term:$('#longterm').checked, requested_name:person.name, requested_kind:person.kind, requested_company:person.company, last_note:`Solicitud de ${person.name}`});
@@ -865,7 +894,7 @@ async function vPermit(id) {
   if (st === 'consignada' && p.reject_reason) h += `<div class="banner amber" style="font-size:15px">El responsable no ha validado la desconsignación: ${esc(p.reject_reason)}</div>`;
   const myTurn = (G() && canAuth() && ['solicitada','por_validar'].includes(st) && p.authorizer_id === ME.id) || (tech && st === 'autorizada');
   if (ACTIVE.includes(st)) h += `<div class="next ${myTurn ? 'me' : ''}">${myTurn ? '👉 Te toca · ' : ''}${esc(nextText(p))}</div>`;
-  h += `<div class="card"><b style="font-size:19px">${esc(p.machine_name)}</b><br>${esc((p.scope || []).map(s => s.zone_name + ' › ' + s.equipment_name).join(' · '))}<br><br>${esc(p.description)}<hr style="border:0;border-top:1px solid var(--line)">
+  h += `<div class="card"><b style="font-size:19px">${esc(p.machine_name)}</b><br>${esc(scopeText(p))}<br><br>${esc(p.description)}<hr style="border:0;border-top:1px solid var(--line)">
     <small>👷 Solicita: <b>${esc(p.requested_name)}</b> (${p.requested_kind === 'externo' ? 'externo · ' + esc(p.requested_company || '') : 'interno'}) · ${fmt(p.requested_at)}<br>✅ Responsable: <b>${esc(p.authorizer_name || '—')}</b>
     ${p.auth_at ? `<br>Autorizó: ${esc(p.auth_name)}${p.auth_cargo ? ' (' + esc(CARGO[p.auth_cargo]) + ')' : ''} · ${fmt(p.auth_at)} ${sigImg(p.auth_sig)}` : ''}${p.locked_at ? `<br>Consignación confirmada: ${esc(p.locked_name)} · ${fmt(p.locked_at)}` : ''}${p.unlock_req_at ? `<br>Desconsignación terminada: ${fmt(p.unlock_req_at)}` : ''}${p.closed_at ? `<br>Validado y cerrado: ${esc(p.closed_name)}${p.close_cargo ? ' (' + esc(CARGO[p.close_cargo]) + ')' : ''} · ${fmt(p.closed_at)} ${sigImg(p.close_sig)}` : ''}<br>Tipo: <b>${(p.types || []).map(t => TYPES[t]).join(' · ') || '—'}</b>${p.long_term ? ' · <b>⏳ LARGA DURACIÓN</b> (solo encargados de sección)' : ''}</small></div>`;
 
@@ -881,7 +910,7 @@ async function vPermit(id) {
   for (const en of ENERGY_ORDER) {
     const g = pts.map((pt, i) => ({pt, i})).filter(x => x.pt.energy === en); if (!g.length) continue;
     h += `<h2>${ENERGY[en]}</h2>`;
-    h += g.map(({pt, i}) => `<div class="card" data-pt="${esc(pt.id)}"><b>${esc(pt.name)}</b> <small>${esc(pt.equipment)} · ${esc(pt.zone)}</small>
+    h += g.map(({pt, i}) => `<div class="card" data-pt="${esc(pt.id)}"><b>${esc(pt.name)}</b> <small>${esc(ptWhere(pt))}</small>
       ${pt.photo ? imgTag(pt.photo, 'pimg') : ''}${pt.verify ? `<small>Verificar con: <b>${esc(pt.verify)}</b></small>` : ''}
       ${editLock ? `<label class="chk"><input type="checkbox" class="pk" data-i="${i}"> Bloqueado (como en la foto)</label><div class="mut">📷 Tu foto de la consignación de este punto (obligatoria):</div><div id="pp-${esc(pt.id)}">${shotsHtml(photos, 'consignacion', pt.id)}</div>${shotBtns('consignacion', pt.id)}`
         : `<div id="pp-${esc(pt.id)}" style="margin-top:6px">${['consignada','por_validar','cerrada'].includes(st) ? '<small>Consignación:</small>' + shotsHtml(photos, 'consignacion', pt.id) : ''}</div>`}
@@ -1007,52 +1036,115 @@ async function vHistory() {
   ['hq','hs','hm'].forEach(i => $('#' + i).oninput = draw); draw();
   ACTIONS.csv = () => {
     const cols = ['Nº','Estado','Máquina','Equipos','Trabajo','Técnico que solicita','Tipo','Empresa','Responsable designado','Fecha solicitud','Autoriza','Fecha autorización','Consignan (personas y candados)','Fecha consignación','Retiran candado (persona y hora)','Desconsignación terminada','Valida y cierra','Fecha cierre','Motivo rechazo'];
-    const row = p => [code(p), STATUS[p.status][0], p.machine_name, (p.scope || []).map(s => s.equipment_name).join(' | '), p.description, p.requested_name, p.requested_kind, p.requested_company, p.authorizer_name, fmt(p.requested_at), p.auth_name, fmt(p.auth_at), (p.participants || []).map(x => `${x.name} (${x.lock_ref || '-'}) entra ${fmt(x.joined_at)}`).join(' | '), fmt(p.locked_at), (p.participants || []).map(x => `${x.name} ${fmt(x.left_at)}`).join(' | '), fmt(p.unlock_req_at), p.closed_name, fmt(p.closed_at), p.reject_reason];
+    const row = p => [code(p), STATUS[p.status][0], p.machine_name, scopeText(p), p.description, p.requested_name, p.requested_kind, p.requested_company, p.authorizer_name, fmt(p.requested_at), p.auth_name, fmt(p.auth_at), (p.participants || []).map(x => `${x.name} (${x.lock_ref || '-'}) entra ${fmt(x.joined_at)}`).join(' | '), fmt(p.locked_at), (p.participants || []).map(x => `${x.name} ${fmt(x.left_at)}`).join(' | '), fmt(p.unlock_req_at), p.closed_name, fmt(p.closed_at), p.reject_reason];
     const csv = '﻿' + [cols, ...draw.list.map(row)].map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(';')).join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'})); a.download = 'historico-consignaciones.csv'; a.click();
   };
 }
 
-/* ===================== GUIA IMPRIMIBLE ===================== */
-function vGuide(kind, id) {
-  let eqs, title, m;
-  if (kind === 'e') { const eq = equip(id); if (!eq) return render('<h1>Equipo no encontrado</h1>'); eqs = [eq]; m = machineOfEquip(eq); title = `${m.name} › ${zoneOf(eq).name} › ${eq.name}`; }
-  else { m = machine(id); if (!m) return render('<h1>Máquina no encontrada</h1>'); eqs = equipsOfMachine(id); title = m.name; }
-  const pts = eqs.flatMap(eq => ENERGY_ORDER.flatMap(en => pointsOfEquip(eq.id).filter(p => p.energy === en).map(p => ({...p, eq, z:zoneOf(eq)}))));
-  const energies = ENERGY_ORDER.filter(en => pts.some(p => p.energy === en));
-  const wait = Math.max(0, ...eqs.map(e => e.wait_min || 0));
-  const url = techBase() + (kind === 'e' ? '#/e/' + id : '#/m/' + id);
-  const gimg = ph => ph ? `<img src="${esc(urlOf(ph))}" style="max-height:130px;border-radius:8px;margin-top:4px" alt="">` : '';
-  const ptList = arr => arr.map(p => `<li><b>${ENERGY[p.energy]}</b> — ${esc(p.name)}<br><small>${esc(p.eq.name)} · ${esc(p.z.name)}</small>${p.photo ? '<br>' + gimg(p.photo) : ''}</li>`).join('') || '<li><b>⚠️ Sin puntos definidos</b></li>';
-  const verif = energies.map(en => { const v = [...new Set(eqs.filter(e => en in (e.verify || {})).map(e => e.verify[en]).filter(Boolean))]; return `<li><b>${ENERGY[en]}:</b> ${v.length ? esc(v.join(' / ')) : 'según procedimiento'}</li>`; }).join('');
-  const heads = [[m.name, m.photo], ...[...new Set(eqs.map(e => e.zone_id))].map(zid => { const z = S.zones.find(x => x.id === zid); return ['Zona: ' + z.name, z.photo]; }), ...eqs.map(e => [e.name, e.photo])].filter(x => x[1]);
-  render(`<div class="noprint btns"><button class="btn" onclick="window.print()">🖨️ Imprimir / guardar PDF</button><a class="btn ghost" href="javascript:history.back()">Volver</a></div>
-  <div class="guide">
-    <div class="rephead"><img src="logo-newell.png" alt="newell BRANDS"><div class="rt"><b>Consignaciones · LOTO</b>Mapa Spontex Sagunto</div></div>
-    <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div><h1 style="margin-top:0">Guía de consignación</h1><h2 style="margin:0;text-transform:none;color:var(--ink);font-size:19px">${esc(title)}</h2>
-    <small>Generada el ${new Date().toLocaleDateString('es-ES')} a partir de la ficha en la aplicación</small></div><div id="gqr"></div></div>
-    ${heads.length ? `<div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0">${heads.map(([t, ph]) => `<figure style="margin:0;text-align:center"><img src="${esc(urlOf(ph))}" style="height:140px;border-radius:10px;object-fit:cover" alt=""><figcaption><small>${esc(t)}</small></figcaption></figure>`).join('')}</div>` : ''}
-    <h2>Energías presentes</h2><p>${energies.map(e => ENERGY[e]).join(' · ') || '—'}</p>
-    <table><tr><th>#</th><th>Equipo</th><th>Energía</th><th>Punto de consignación</th><th>Foto</th></tr>
-    ${pts.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.eq.name)}<br><small>${esc(p.z.name)}</small></td><td>${ENERGY[p.energy]}</td><td>${esc(p.name)}</td><td>${p.photo ? `<img src="${esc(urlOf(p.photo))}" style="width:90px;border-radius:6px" alt="">` : ''}</td></tr>`).join('') || '<tr><td colspan="5">Sin puntos definidos</td></tr>'}</table>
-    <h2>CONSIGNACIÓN</h2><ol>
-      <li><b>Preparación.</b> Solicitar el permiso en la app y esperar la autorización del responsable. Tener candado personal y tarjeta con nombre y empresa. Avisar a producción y a las personas del entorno.</li>
-      <li><b>Parada.</b> Parar la máquina por el procedimiento normal de parada.</li>
-      <li><b>Separar / aislar y bloquear</b> cada punto, comparando con la foto de referencia:<ul>${ptList(pts)}</ul></li>
-      <li><b>Señalizar.</b> Tarjeta de “No conectar” con nombre, empresa y fecha. Anotar el nº de candado en la app.</li>
-      <li><b>Disipar energías residuales.</b> Purgar circuitos neumáticos e hidráulicos, calzar o bajar cargas por gravedad, esperar enfriamiento${wait ? `, <b>esperar ${wait} min</b> a la descarga de condensadores/variadores` : ' y respetar el tiempo de descarga de condensadores/variadores indicado por el fabricante'}.</li>
-      <li><b>Verificar</b> según la energía:<ul>${verif || '<li>—</li>'}</ul>Intentar el arranque desde los mandos (la máquina no debe arrancar) y devolverlos a parada.</li>
-      <li><b>Registrar.</b> Hacer en la app una foto de cada punto consignado y confirmar. Solo entonces empezar el trabajo. Quien se incorpore después (relevo) se añade en la app con su candado.</li></ol>
-    <h2>DESCONSIGNACIÓN</h2><ol>
-      <li>Terminar el trabajo, retirar herramientas y materiales y reponer protecciones y resguardos.</li>
-      <li>Comprobar que no hay personas en la zona de peligro y avisarlas.</li>
-      <li>Cada persona retira su candado y su tarjeta (registrándolo en la app), en orden inverso:<ul>${ptList([...pts].reverse())}</ul></li>
-      <li>Hacer la foto de la desconsignación y enviarla a validar.</li>
-      <li>Cuando el responsable valide, restablecer las energías de forma progresiva, comprobar el funcionamiento y avisar a producción.</li></ol>
-    <p><small>Guía generada automáticamente. Debe ser revisada y validada por el responsable de mantenimiento/PRL antes de su uso y no sustituye la evaluación de riesgos ni la normativa aplicable.</small></p>
-  </div>`);
-  if (typeof QRCode !== 'undefined') new QRCode($('#gqr'), {text:url, width:96, height:96});
+/* ===================== FICHA: VISOR (técnicos y responsables) ===================== */
+function vFichaView(mid) {
+  const m = machine(mid); if (!m) return render('<h1>Máquina no encontrada</h1>');
+  const f = S.fichas[mid]; if (!f) return render(`<h1>${esc(m.name)}</h1><div class="banner amber">Esta máquina todavía no tiene ficha.</div><div class="btns"><a class="btn ghost" href="#/m/${mid}">Volver</a>${canAdmin() ? `<a class="btn" href="#/admin/ficha/${mid}">Completar ficha</a>` : ''}</div>`);
+  const d = f.data || emptyFicha(), E = d.E || [], pres = FE_ORDER.filter(k => (d.energias || {})[k] && d.energias[k].presente);
+  const ph = (p, w) => p ? `<img class="zoomable" data-act="zoom" data-src="${esc(urlOf(p))}" src="${esc(urlOf(p))}" style="height:${w || 96}px;border-radius:8px;margin:4px 6px 0 0" alt="">` : '';
+  const sec = (t, body) => `<h2>${t}</h2>${body}`;
+  const ul = a => a.length ? '<ul>' + a.map(x => `<li>${typeof x === 'string' ? esc(x) : `<b>${esc(x.n)}</b>${x.d ? ' — ' + esc(x.d) : ''}`}</li>`).join('') + '</ul>' : '<p class="mut">—</p>';
+  let h = `<div class="noprint btns"><button class="btn" onclick="window.print()">🖨️ Imprimir / guardar PDF</button><a class="btn ghost" href="javascript:history.back()">Volver</a></div>
+  <div class="guide"><div class="rephead"><img src="logo-newell.png" alt="newell BRANDS"><div class="rt"><b>Ficha de consignación</b>${esc(d.registro || 'FC-SE')} · Ed. ${esc(d.edicion || f.edition || 1)}<br>Planta de Sagunto</div></div>
+    <h1 style="margin-top:0">${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${f.status === 'completa' ? 'Ficha completa' : '⚠️ Borrador'}${d.fecha ? ' · ' + esc(d.fecha) : ''}</p>
+    <div class="callout"><b>Si no se puede realizar o verificar el bloqueo de las fuentes de energía, NO CONTINÚE.</b> Notifique inmediatamente a su supervisor.</div>`;
+  h += sec('Fase 1 · Antes de consignar', `<h3>Etapa 1 · Identificar energías</h3><table><tr><th>Energía</th><th>Valor</th></tr>${pres.map(k => `<tr><td>${ENERGY[k]}</td><td>${esc(d.energias[k].valor || '')}</td></tr>`).join('') || '<tr><td colspan="2">—</td></tr>'}</table>
+    <h3>Etapa 2 · Avisar a las personas interesadas</h3>${ul(d.avisar || [])}<h3>Etapa 3 · Identificar riesgos</h3>${ul(d.riesgos || [])}<h3>Etapa 4 · Material y equipamiento</h3>${ul(d.equipo || [])}`);
+  h += sec('Fase 2 · Consignación (etapas 5 a 8)', pres.map(k => `<h3>${ENERGY[k]}</h3>${E.filter(e => e.k === k).map(e => `<div class="card" style="break-inside:avoid"><b>${esc(e.elem)}</b><div>${ph(e.foto)}</div>
+      <p><b>5 · Separar:</b> ${esc(e.metodo || '—')}<br>${ph(e.antes, 80)}${ph(e.despues, 80)}</p>
+      <p><b>6 · Bloquear:</b> ${esc(e.bloq || '—')}<br>${ph(e.bloqFoto, 80)}</p>
+      <p><b>7 · Disipar:</b> ${esc(e.disipar || 'No aplica')}${e.espera ? ` · espera ${esc(e.espera)} min` : ''}<br>${ph(e.disipFoto, 80)}</p>
+      <p><b>8 · Verificar ausencia de energía:</b> ${esc(e.verif || '—')}<br>${ph(e.verifFoto, 80)}</p></div>`).join('') || '<p class="mut">Sin puntos definidos</p>'}`).join(''));
+  h += sec('Fase 3 · Desconsignación (etapa 9)', ul([{n:'Devolver el equipo a su condición inicial', d:'Retirar herramientas y elementos de mantenimiento; eliminar el material de consignación; retirar los carteles; asegurar que no hay nadie cerca en la puesta en marcha. Antes de dar corriente, informar de la finalización de los trabajos a las partes involucradas.'}, {n:'Probar el buen funcionamiento', d:'Asegurar que todos los dispositivos de seguridad funcionan y evaluar el estado de la máquina. Si no, empezar de nuevo con el procedimiento de consignación.'}]));
+  h += sec('Eventos que requieren consignación (LOTO)', ul(d.eventos || [])) + sec('Excepciones para tareas de servicio menor', ul(d.excepciones || []));
+  h += `<div class="repfoot">Redacta: ${esc(d.redactor || '—')} · Verifica: ${esc(d.verificador || '—')} · Aprueba: ${esc(d.aprobador || '—')}. Newell Brands · Mapa Spontex Sagunto.</div></div>`;
+  render(h);
 }
+
+/* ===================== FICHA: CUESTIONARIO (admin) ===================== */
+const getF = mid => S.fichas[mid] && S.fichas[mid].data ? S.fichas[mid] : {machine_id:mid, status:'vacia', edition:1, data:emptyFicha()};
+async function saveF(mid, mut, status) {
+  const f = getF(mid), data = clone(f.data); mut(data);
+  S.fichas[mid] = await API.saveFicha(mid, {data, status:status || 'borrador', edition:Number(data.edicion) || 1});
+}
+async function vFichaEdit(mid, step) {
+  const m = machine(mid); if (!m) return render('<h1>Máquina no encontrada</h1>');
+  step = step || 'energias';
+  const f = getF(mid), d = f.data, pr = fichaProgress(S.fichas[mid]);
+  const next = (FICHA_STEPS[FICHA_STEPS.findIndex(x => x[0] === step) + 1] || [])[0];
+  let h = `<p><a href="#/admin/fichas">← Fichas</a></p><h1>${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${fichaBadge(S.fichas[mid])} · ${pr.pct}%</p><div class="bar"><i style="width:${pr.pct}%"></i></div>
+    <div class="tabs" style="margin-top:12px">${FICHA_STEPS.map(([k, t]) => `<a href="#/admin/ficha/${mid}/${k}" class="${k === step ? 'on' : ''}">${t}</a>`).join('')}</div>`;
+  h += S.fichasErr ? `<div class="banner amber" style="font-size:15px;text-align:left">⚠️ Falta ejecutar <b>migracion_v5.sql</b> en Supabase (${esc(S.fichasErr)})</div>` : '';
+  const save = (label = 'Guardar y seguir →') => `<div class="btns"><a href="#" class="btn big green" data-act="fSave" data-m="${mid}" data-step="${step}" data-next="${next || ''}">${label}</a></div>`;
+  if (step === 'energias') {
+    h += `<p class="mut">Marca qué energías peligrosas tiene la máquina (etapa 1) y su valor.</p>` + FE_ORDER.map(k => { const e = (d.energias || {})[k] || {}; return `<div class="card"><label class="chk"><input type="checkbox" class="fe" data-k="${k}" ${e.presente ? 'checked' : ''}> ${ENERGY[k]}</label><input class="fv" data-k="${k}" placeholder="Valor (ej. 400 V, 6 bar)" value="${esc(e.valor || '')}"></div>`; }).join('') + save();
+  } else if (step === 'avisos') {
+    h += `<div class="card"><div class="fld"><label>Etapa 2 · A quién avisar (una persona o cargo por línea)</label><textarea id="fa" rows="4">${esc((d.avisar || []).join('\n'))}</textarea></div>
+      <div class="fld"><label>Etapa 3 · Riesgos (una línea por riesgo: «Nombre: descripción»)</label><textarea id="fr" rows="6">${esc((d.riesgos || []).map(r => r.n + (r.d ? ': ' + r.d : '')).join('\n'))}</textarea></div>
+      <div class="fld"><label>Etapa 4 · Material y equipamiento («Nombre: descripción»)</label><textarea id="fq" rows="4">${esc((d.equipo || []).map(r => r.n + (r.d ? ': ' + r.d : '')).join('\n'))}</textarea></div></div>` + save();
+  } else if (step === 'puntos') {
+    const pres = FE_ORDER.filter(k => (d.energias || {})[k] && d.energias[k].presente);
+    h += pres.length ? `<p class="mut">Por cada energía, añade los elementos que se separan y bloquean (etapas 5 a 8), cada uno con su foto de referencia. Pueden ser varios.</p>` : '<div class="banner amber" style="font-size:15px">Primero marca las energías en el paso 1.</div>';
+    for (const k of pres) {
+      const els = (d.E || []).filter(e => e.k === k);
+      h += `<h2>${ENERGY[k]}${d.energias[k].valor ? ' · ' + esc(d.energias[k].valor) : ''}</h2>` + els.map(e => { const ok = e.elem && e.foto && e.metodo && e.bloq && e.verif; return `<div class="mc ${ok ? 'green' : 'amber'}" style="box-shadow:none">${e.foto ? plainImg(e.foto, 'th') : '<span class="ico">📷</span>'}<div class="in"><b>${esc(e.elem || 'Sin nombre')}</b><small>${ok ? 'Completo' : 'Faltan datos o foto'}</small></div><a href="#" class="btn sm ghost" data-act="fPoint" data-m="${mid}" data-id="${e.id}" data-k="${k}">Editar</a><a href="#" class="btn sm red" data-act="fDelPoint" data-m="${mid}" data-id="${e.id}">✕</a></div>`; }).join('')
+        + `<a href="#" class="btn big" data-act="fPoint" data-m="${mid}" data-k="${k}">+ Añadir punto de ${ENERGY[k].replace(/^\S+\s/, '').toLowerCase()}</a>`;
+    }
+    h += `<div class="btns"><a class="btn big green" href="#/admin/ficha/${mid}/${next}">Seguir →</a></div>`;
+  } else if (step === 'eventos') {
+    h += `<div class="card"><div class="fld"><label>Eventos que requieren consignación (LOTO) — uno por línea</label><textarea id="fev" rows="5" placeholder="Reparación de componentes eléctricos&#10;Mantenimiento preventivo">${esc((d.eventos || []).join('\n'))}</textarea></div>
+      <div class="fld"><label>Excepciones para tareas de servicio menor — una por línea</label><textarea id="fex" rows="3">${esc((d.excepciones || []).join('\n'))}</textarea></div></div>` + save();
+  } else if (step === 'cabecera') {
+    const fld = (k, l, ty) => `<div class="fld"><label>${l}</label><input id="fc-${k}" type="${ty || 'text'}" value="${esc(d[k] ?? '')}"></div>`;
+    h += `<div class="card">${fld('registro', 'Registro (ej. FC-SE-012)')}${fld('edicion', 'Edición', 'number')}${fld('fecha', 'Fecha de la edición')}${fld('redactor', 'Redacta')}${fld('verificador', 'Verifica')}${fld('aprobador', 'Aprueba')}</div>` + save();
+  } else {
+    h += `<div class="card"><h3>Estado de la ficha</h3>${pr.miss.length ? `<p>Para poder marcarla como completa falta:</p><ul>${pr.miss.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p>✅ Todo lo necesario está relleno.</p>'}</div>
+      <div class="btns">${S.fichas[mid] && S.fichas[mid].status === 'completa' ? `<a href="#" class="btn ghost" data-act="fDraft" data-m="${mid}">Volver a borrador</a>` : `<a href="#" class="btn big green" data-act="fComplete" data-m="${mid}" ${pr.miss.length ? 'style="opacity:.5"' : ''}>✔ Marcar ficha como completa</a>`}<a class="btn ghost" href="#/ficha/${mid}">📄 Ver la ficha</a></div>
+      <p class="mut">Si editas una ficha completa, vuelve a borrador hasta que la marques de nuevo. Los permisos ya hechos conservan la edición con la que se hicieron.</p>`;
+  }
+  render(h);
+}
+ACTIONS.fSave = async d => {
+  const mid = d.m, step = d.step;
+  await saveF(mid, x => {
+    if (step === 'energias') {
+      x.energias = x.energias || {};
+      for (const k of FE_ORDER) {
+        const present = $(`.fe[data-k="${k}"]`).checked; x.energias[k] = {presente:present, valor:$(`.fv[data-k="${k}"]`).value.trim()};
+        if (present && DEF_RIESGOS[k] && !(x.riesgos || []).some(r => r.n === DEF_RIESGOS[k].n)) (x.riesgos = x.riesgos || []).push({...DEF_RIESGOS[k]});
+      }
+      if (FE_ORDER.some(k => x.energias[k].presente) && !(x.riesgos || []).some(r => r.n === DEF_MOV.n)) (x.riesgos = x.riesgos || []).push({...DEF_MOV});
+    } else if (step === 'avisos') { x.avisar = lines($('#fa').value); x.riesgos = lines($('#fr').value).map(nd); x.equipo = lines($('#fq').value).map(nd); }
+    else if (step === 'eventos') { x.eventos = lines($('#fev').value); x.excepciones = lines($('#fex').value); }
+    else if (step === 'cabecera') for (const k of ['registro', 'edicion', 'fecha', 'redactor', 'verificador', 'aprobador']) x[k] = $('#fc-' + k).value.trim();
+  });
+  toast('Guardado ✔');
+  if (d.next) location.hash = `#/admin/ficha/${mid}/${d.next}`; else route();
+};
+ACTIONS.fPoint = async d => {
+  const f = getF(d.m), cur = d.id ? (f.data.E || []).find(e => e.id === d.id) : {k:d.k, verif:(VERIFY_SUG[d.k] || [''])[0] || ''};
+  const r = await formModal({title:(d.id ? 'Editar punto · ' : 'Nuevo punto · ') + ENERGY[d.k], values:cur, fields:[
+    {k:'elem', label:'Elemento que se separa (ej. Seccionador principal)', req:true}, {k:'foto', label:'Foto de referencia del elemento', type:'photo'},
+    {k:'metodo', label:'Etapa 5 · Cómo se separa la energía', type:'textarea'}, {k:'antes', label:'Foto ANTES de separar', type:'photo'}, {k:'despues', label:'Foto DESPUÉS de separar', type:'photo'},
+    {k:'bloq', label:'Etapa 6 · Cómo se bloquea (candado)', type:'textarea'}, {k:'bloqFoto', label:'Foto del bloqueo', type:'photo'},
+    {k:'disipar', label:'Etapa 7 · Cómo disipar la energía residual (vacío si no aplica)', type:'textarea'}, {k:'espera', label:'Tiempo de espera (minutos)', type:'number'}, {k:'disipFoto', label:'Foto de la disipación', type:'photo'},
+    {k:'verif', label:'Etapa 8 · Cómo verificar la ausencia de energía', type:'textarea'}, {k:'verifFoto', label:'Foto de la verificación', type:'photo'}]});
+  if (!r) return;
+  await saveF(d.m, x => { x.E = x.E || []; if (cur.id) x.E = x.E.map(e => e.id === cur.id ? {...e, ...r} : e); else x.E.push({id:uid(), k:d.k, ...r}); });
+  route();
+};
+ACTIONS.fDelPoint = async d => { if (confirm('¿Quitar este punto de la ficha?')) { await saveF(d.m, x => { x.E = (x.E || []).filter(e => e.id !== d.id); }); route(); } };
+ACTIONS.fComplete = async d => {
+  const pr = fichaProgress(S.fichas[d.m]); if (pr.miss.length) throw new Error('Aún falta: ' + pr.miss[0]);
+  S.fichas[d.m] = await API.saveFicha(d.m, {status:'completa'}); toast('Ficha completa ✔'); route();
+};
+ACTIONS.fDraft = async d => { S.fichas[d.m] = await API.saveFicha(d.m, {status:'borrador'}); route(); };
 
 /* ===================== PARTE IMPRIMIBLE ===================== */
 async function vParte(id) {
@@ -1068,7 +1160,7 @@ async function vParte(id) {
     <div class="rephead"><img src="logo-newell.png" alt="newell BRANDS"><div class="rt"><b>Consignación de energías peligrosas</b>Registro FPSEG-CTR 39/1 · Ed. 1<br>Planta de Sagunto</div></div>
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h1 style="margin:0">Parte de consignación ${code(p)}</h1><b style="font-size:18px">${esc(p.machine_name)}</b><br><small>Estado: ${esc(STATUS[p.status][0])}</small></div><div style="text-align:right"><small>Impreso el ${new Date().toLocaleString('es-ES', {dateStyle:'short', timeStyle:'short'})}</small></div></div>
     <h2>Datos del trabajo</h2>
-    <table><tr><th style="width:30%">Zona › equipo</th><td>${esc((p.scope || []).map(s => s.zone_name + ' › ' + s.equipment_name).join(' · '))}</td></tr>
+    <table><tr><th style="width:30%">Alcance</th><td>${esc(scopeText(p))}</td></tr>
     <tr><th>Trabajo</th><td>${esc(p.description)}</td></tr>
     <tr><th>Tipo de consignación</th><td>${Object.entries(TYPES).map(([k, l]) => (p.types || []).includes(k) ? '☑ ' + l : '☐ ' + l).join(' &nbsp; ')}</td></tr>
     <tr><th>Consignación de larga duración</th><td>${p.long_term ? '☑ Sí · solo podrán consignar los encargados de sección' : '☐ No'}</td></tr>
@@ -1081,7 +1173,7 @@ async function vParte(id) {
     <h2>Personas y candados</h2>
     <table><tr><th>Nombre</th><th>Tipo / empresa</th><th>Candado</th><th>Coloca</th><th>Retira</th></tr>${parts.map(x => `<tr><td>${esc(x.name)}</td><td>${x.kind === 'externo' ? 'Externo · ' + esc(x.company || '') : 'Interno'}</td><td>${esc(x.lock_ref || '')}</td><td>${fmt(x.joined_at)}</td><td>${fmt(x.left_at)}</td></tr>`).join('')}</table>
     <h2>Puntos de consignación</h2>
-    <table><tr><th>Energía / punto</th><th>Referencia</th><th>Consignado</th><th>Desconsignado</th></tr>${(p.points || []).map(pt => `<tr style="break-inside:avoid"><td>${ENERGY[pt.energy]}<br><b>${esc(pt.name)}</b><br><small>${esc(pt.equipment)} · ${esc(pt.zone)}${pt.verify ? '<br>Verificado con: ' + esc(pt.verify) : ''}</small></td><td>${pt.photo ? `<img src="${esc(urlOf(pt.photo))}" style="width:130px;height:98px;object-fit:cover;border-radius:6px" alt="">` : '—'}</td><td>${img(first('consignacion', pt.id), 130)}</td><td>${img(first('desconsignacion', pt.id), 130)}</td></tr>`).join('')}</table>
+    <table><tr><th>Energía / punto</th><th>Referencia</th><th>Consignado</th><th>Desconsignado</th></tr>${(p.points || []).map(pt => `<tr style="break-inside:avoid"><td>${ENERGY[pt.energy]}<br><b>${esc(pt.name)}</b><br><small>${esc(ptWhere(pt))}${pt.verify ? '<br>Verificado con: ' + esc(pt.verify) : ''}</small></td><td>${pt.photo ? `<img src="${esc(urlOf(pt.photo))}" style="width:130px;height:98px;object-fit:cover;border-radius:6px" alt="">` : '—'}</td><td>${img(first('consignacion', pt.id), 130)}</td><td>${img(first('desconsignacion', pt.id), 130)}</td></tr>`).join('')}</table>
     ${(p.shifts || []).length ? `<h2>Cambio de turno durante la consignación</h2><table><tr><th>Opción</th><th>Retira candado</th><th>Coloca candado</th><th>Motivo</th><th>V.B. encargado</th></tr>${p.shifts.map(x => `<tr><td>${x.option === 2 ? '2 · técnico de turno → jefe de sección' : '1 · técnico de turno → técnico de turno'}</td><td>${esc(x.out_name)}</td><td>${esc(x.in_name)} (${esc(x.in_lock || '')})</td><td>${esc(x.reason || '')}</td><td>${esc(x.vb_name || '')}<br><small>${esc(CARGO[x.vb_cargo] || '')} · ${fmt(x.at)}</small><br>${sigImg(x.vb_sig)}</td></tr>`).join('')}</table>` : ''}
     <h2>Comprobaciones</h2><table><tr><td>${yes(LOCK_CHECKS, ck.lock)}</td><td>${yes(UNLOCK_CHECKS, ck.unlock)}</td></tr></table>
     <h2>Desconsignación</h2><table><tr><td>${uw.same === false ? '☐' : '☑'} Desconsigna el mismo técnico que consignó<br>${uw.same === false ? '☑' : '☐'} Desconsigna un técnico distinto${uw.same === false ? ' · Motivo: ' + esc(uw.reason || '') : ''}</td></tr></table>
@@ -1105,14 +1197,23 @@ function vLabels() {
 }
 
 /* ===================== ADMIN ===================== */
-async function vAdmin(tab, id) {
+async function vAdmin(tab, id, step) {
   if (!canAdmin()) return render('<h1>Solo administradores</h1>');
+  if (tab === 'ficha') return vFichaEdit(id, step);
   if (tab === 'maquina') return vAdminMachine(id);
   if (tab === 'equipo') return vAdminEquip(id);
-  const tabs = [['maquinas','Máquinas'],['personas','Personas'],['usuarios','Usuarios'],['firmantes','Firmantes']];
+  const tabs = [['fichas','Fichas'],['maquinas','Máquinas'],['personas','Personas'],['usuarios','Usuarios'],['firmantes','Firmantes']];
   let h = `<h1>Administración</h1><div class="tabs">${tabs.map(([k, t]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}">${t}</a>`).join('')}<a href="#/etiquetas">🏷️ Etiquetas QR</a></div>`;
+  if (tab === 'fichas') {
+    const rows = S.machines.slice().sort(byOrd).map(m => { const f = S.fichas[m.id]; return {m, f, pr:fichaProgress(f), st:!f ? 'vacia' : f.status === 'completa' ? 'completa' : 'borrador'}; });
+    const c = k => rows.filter(r => r.st === k).length;
+    h += S.fichasErr ? `<div class="banner amber" style="font-size:15px;text-align:left">⚠️ Las fichas no están disponibles: ejecuta <b>migracion_v5.sql</b> en Supabase. (${esc(S.fichasErr)})</div>` : '';
+    h += `<div class="stats"><div class="stat" style="background:var(--green)"><b>${c('completa')}</b><small>Completas</small></div><div class="stat amber"><b>${c('borrador')}</b><small>Borrador</small></div><div class="stat" style="background:var(--gray)"><b>${c('vacia')}</b><small>Sin ficha</small></div></div>
+      <div class="fld" style="margin-top:12px"><input id="fsearch" type="search" placeholder="🔎 Buscar máquina, código o zona…"></div>
+      <div class="fld"><select id="fstat"><option value="">Todas</option><option value="vacia">Sin ficha</option><option value="borrador">En borrador</option><option value="completa">Completas</option></select></div>
+      <div id="fl">${rows.map(r => `<a class="mc ${r.st === 'completa' ? 'green' : r.st === 'borrador' ? 'amber' : ''} mrow" data-st="${r.st}" data-s="${esc((r.m.name + ' ' + (r.m.code || '') + ' ' + (r.m.area || '')).toLowerCase())}" href="#/admin/ficha/${r.m.id}"><div class="in"><b>${esc(r.m.name)}</b><small>${esc(r.m.code || '')}${r.m.area ? ' · ' + esc(r.m.area) : ''}</small>${r.f ? `<div class="bar"><i style="width:${r.pr.pct}%"></i></div>` : ''}</div>${r.f ? `<small>${r.pr.pct}%</small>` : ''}${fichaBadge(r.f)}</a>`).join('')}</div>`;
+  }
   if (tab === 'maquinas') h += `<a class="btn big" href="#" data-act="newMachine">+ Nueva máquina</a>` + `<input id="msearch" type="search" placeholder="🔎 Buscar máquina, código o zona…" style="margin-bottom:10px">` + `<div id="madm">${S.machines.slice().sort(byOrd).map(m => { const n = equipsOfMachine(m.id).length; return `<a class="mc ${n ? 'green' : 'amber'} mrow" data-s="${esc((m.name + ' ' + (m.code || '') + ' ' + (m.area || '')).toLowerCase())}" href="#/admin/maquina/${m.id}">${m.photo ? plainImg(m.photo, 'th') : ''}<div class="in"><b>${esc(m.name)}</b><small>${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${zonesOf(m.id).length} zona(s) · ${n} equipo(s)</small></div>›</a>`; }).join('')}</div>`;
-  if (tab === 'maquinas' && $('#msearch')) { /* se conecta tras render */ }
   if (tab === 'personas') h += `<p class="mut">Lista de técnicos para elegir al consignar. Quien no esté en la lista se puede escribir en el momento (“Otro”).</p><a class="btn big" href="#" data-act="editPerson">+ Añadir persona</a>` + S.people.slice().sort((a, b) => (a.kind || '').localeCompare(b.kind) || byFull(a, b)).map(p => `<div class="mc ${p.kind === 'externo' ? 'amber' : 'green'}"><div class="in"><b>${esc(p.full_name)}</b><small>${p.kind === 'externo' ? 'Externo · ' + esc(p.company || '') : 'Interno'}${p.active === false ? ' · (baja)' : ''}</small></div><div style="display:flex;gap:6px"><a class="btn sm ghost" href="#" data-act="editPerson" data-id="${p.id}">Editar</a><a class="btn sm red" href="#" data-act="delPerson" data-id="${p.id}">✕</a></div></div>`).join('');
   if (tab === 'firmantes') {
     const fs = await API.list('firmantes');
@@ -1126,6 +1227,8 @@ async function vAdmin(tab, id) {
       + users.sort((a, b) => (a.active - b.active) || byFull(a, b)).map(u => `<div class="mc ${u.active ? 'green' : 'amber'}"><div class="in"><b>${esc(u.full_name)}</b><small>${esc(u.email || '')}</small></div><span class="pill ${u.active ? 'green' : 'amber'}">${u.active ? ROLE[u.role] : 'Pendiente'}</span><a class="btn sm ghost" href="#" data-act="editUser" data-id="${u.id}">Editar</a></div>`).join('');
   }
   render(h);
+  if ($('#fsearch')) { const ff = () => { const q = $('#fsearch').value.toLowerCase().trim(), st = $('#fstat').value; $$('#fl .mrow').forEach(r => r.style.display = (!q || r.dataset.s.includes(q)) && (!st || r.dataset.st === st) ? '' : 'none'); }; $('#fsearch').oninput = ff; $('#fstat').onchange = ff; }
+  if ($('#msearch')) $('#msearch').oninput = e => { const q = e.target.value.toLowerCase().trim(); $$('#madm .mrow').forEach(r => r.style.display = !q || r.dataset.s.includes(q) ? '' : 'none'); };
 }
 ACTIONS.newMachine = async () => {
   const r = await formModal({title:'Nueva máquina', fields:[{k:'name', label:'Nombre (ej. Línea 2)', req:true}, {k:'code', label:'Código'}, {k:'photo', label:'Foto de la máquina', type:'photo'}]});
@@ -1133,20 +1236,14 @@ ACTIONS.newMachine = async () => {
 };
 async function vAdminMachine(id) {
   const m = machine(id); if (!m) return render('<h1>Máquina no encontrada</h1>');
-  let h = `<p><a href="#/admin/maquinas">← Máquinas</a></p><h1>${esc(m.name)}</h1>${imgTag(m.photo, 'hphoto')}<div class="btns"><a class="btn ghost" href="#" data-act="editMachine" data-id="${id}">✏️ Nombre y foto</a><a class="btn ghost" href="#/guia/m/${id}">📄 Ver guía</a><a class="btn red" href="#" data-act="delMachine" data-id="${id}">Eliminar</a></div><h2>Zonas y equipos</h2>`;
-  for (const z of zonesOf(id)) {
-    h += `<div class="card"><div style="display:flex;gap:12px;align-items:center">${imgTag(z.photo, 'th')}<b style="flex:1;font-size:18px">📍 ${esc(z.name)}</b><a class="btn sm ghost" href="#" data-act="editZone" data-id="${z.id}">Editar</a><a class="btn sm red" href="#" data-act="delZone" data-id="${z.id}">✕</a></div>
-      ${equipsOf(z.id).map(eq => `<a class="mc" href="#/admin/equipo/${eq.id}" style="box-shadow:none;background:#f7f8fa;margin-top:8px">${imgTag(eq.photo, 'th')}<div class="in"><b>${esc(eq.name)}</b>${eChips(eq) || '<small style="color:var(--red)">Sin energías: pulsa para definirlas</small>'}</div>›</a>`).join('')}
-      <div class="btns"><a class="btn sm" href="#" data-act="addEquip" data-z="${z.id}">+ Añadir equipo</a></div></div>`;
-  }
-  h += `<a class="btn big" href="#" data-act="editZone" data-m="${id}">+ Añadir zona</a>`;
-  render(h);
+  render(`<p><a href="#/admin/maquinas">← Máquinas</a></p><h1>${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''}</p>${imgTag(m.photo, 'hphoto')}
+    <div class="btns"><a class="btn" href="#/admin/ficha/${id}">📋 Ficha de consignación</a><a class="btn ghost" href="#" data-act="editMachine" data-id="${id}">✏️ Nombre y foto</a><a class="btn red" href="#" data-act="delMachine" data-id="${id}">🗑️ Eliminar</a></div>`);
 }
 ACTIONS.editMachine = async d => {
   const cur = machine(d.id); const r = await formModal({title:'Editar máquina', fields:[{k:'name', label:'Nombre', req:true}, {k:'code', label:'Código'}, {k:'photo', label:'Foto de la máquina', type:'photo'}], values:cur});
   if (r) { await API.save('machines', {id:cur.id, ...r}); route(); }
 };
-ACTIONS.delMachine = async d => { if (confirm('¿Eliminar la máquina con todas sus zonas, equipos y puntos?')) { await API.del('machines', d.id); location.hash = '#/admin/maquinas'; } };
+ACTIONS.delMachine = async d => { if (confirm('¿Eliminar la máquina con su ficha? Los permisos ya hechos conservan sus datos.')) { await API.del('machines', d.id); location.hash = '#/admin/maquinas'; } };
 ACTIONS.editZone = async d => {
   const cur = d.id ? S.zones.find(z => z.id === d.id) : {};
   const r = await formModal({title:cur.id ? 'Editar zona' : 'Nueva zona', fields:[{k:'name', label:'Nombre de la zona (ej. Carda)', req:true}, {k:'photo', label:'Foto de la zona', type:'photo'}], values:cur});
