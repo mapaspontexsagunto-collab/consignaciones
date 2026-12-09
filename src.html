@@ -502,6 +502,7 @@ function toast(msg, err) {
   clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', err ? 5000 : 2500);
 }
 __RENDER__
+document.addEventListener('change', e => { const t = e.target.closest ? e.target.closest('[data-act-change]') : null; if (t && ACTIONS[t.dataset.actChange]) run(() => ACTIONS[t.dataset.actChange](t.dataset, t)); });
 async function run(fn) { try { await fn(); } catch (e) { console.warn(e); toast(e.message || String(e), true); } }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
@@ -1124,6 +1125,103 @@ function vFichaView(mid, tab) {
 }
 
 /* ===================== FICHA: CUESTIONARIO (admin) ===================== */
+/* ===================== LECTOR DEL EXCEL FC-SE (portado del prototipo del compañero) ===================== */
+const XLS = (() => {
+async function unzip(buf){const u8=new Uint8Array(buf),dv=new DataView(buf);let e=-1;
+  for(let i=u8.length-22;i>=Math.max(0,u8.length-66000);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break;}}
+  if(e<0)throw new Error('No es un archivo .xlsx válido');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const files={};const td=new TextDecoder();
+  for(let k=0;k<n;k++){if(dv.getUint32(p,true)!==0x02014b50)break;
+    const meth=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);
+    const name=td.decode(u8.subarray(p+46,p+46+nl));files[name]={meth,csz,off};p+=46+nl+xl+cl;}
+  return {names:Object.keys(files),async bytes(name){const f=files[name];if(!f)return null;const o=f.off;const nl=dv.getUint16(o+26,true),xl=dv.getUint16(o+28,true);const raw=u8.slice(o+30+nl+xl,o+30+nl+xl+f.csz);
+      if(f.meth===0)return raw;if(f.meth!==8)throw new Error('Compresión no soportada');
+      const ds=new DecompressionStream('deflate-raw');const out=new Response(new Blob([raw]).stream().pipeThrough(ds));return new Uint8Array(await out.arrayBuffer());},
+    async text(name){const b=await this.bytes(name);return b?new TextDecoder().decode(b):null;}};}
+const xdoc=s=>new DOMParser().parseFromString(s,'application/xml');
+const tags=(el,t)=>[...el.getElementsByTagNameNS('*',t)];
+const rels=d=>{const m={};if(d)tags(d,'Relationship').forEach(r=>m[r.getAttribute('Id')]=r.getAttribute('Target'));return m;};
+function resolvePath(base,t){if(t.startsWith('/'))return t.slice(1);const parts=base.split('/');parts.pop();t.split('/').forEach(x=>{if(x==='..')parts.pop();else if(x!=='.')parts.push(x);});return parts.join('/');}
+const colN=s=>{let n=0;for(const ch of s)n=n*26+ch.charCodeAt(0)-64;return n-1;};
+async function readXlsx(buf){const z=await unzip(buf);
+  const wbx=xdoc(await z.text('xl/workbook.xml'));const sh=tags(wbx,'sheet')[0];if(!sh)throw new Error('El Excel no tiene hojas');
+  const wrel=rels(xdoc(await z.text('xl/_rels/workbook.xml.rels')||'<x/>'));const rid=sh.getAttribute('r:id')||sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
+  const shPath=resolvePath('xl/workbook.xml',wrel[rid]||'worksheets/sheet1.xml');
+  const ssT=await z.text('xl/sharedStrings.xml');const SS=ssT?tags(xdoc(ssT),'si').map(si=>tags(si,'t').map(t=>t.textContent).join('')):[];
+  const sx=xdoc(await z.text(shPath));const cells={};let maxR=0;
+  tags(sx,'c').forEach(c=>{const r=c.getAttribute('r');const m=/^([A-Z]+)(\d+)$/.exec(r);if(!m)return;const t=c.getAttribute('t');const v=tags(c,'v')[0];let val=null;
+    if(t==='s'&&v)val=SS[+v.textContent];else if(t==='inlineStr')val=tags(c,'t').map(x=>x.textContent).join('');else if(v)val=t==='str'||t==='b'?v.textContent:Number(v.textContent);
+    if(val===null||val==='')return;const row=+m[2]-1,col=colN(m[1]);cells[row+','+col]=val;if(row>maxR)maxR=row;});
+  const imgs=[];const srel=rels(xdoc(await z.text(resolvePath(shPath,'_rels/'+shPath.split('/').pop()+'.rels'))||'<x/>'));
+  const drT=Object.values(srel).find(t=>/drawings\/drawing/.test(t));
+  if(drT){const drPath=resolvePath(shPath,drT);const dx=xdoc(await z.text(drPath));const drel=rels(xdoc(await z.text(resolvePath(drPath,'_rels/'+drPath.split('/').pop()+'.rels'))||'<x/>'));
+    for(const tn of['twoCellAnchor','oneCellAnchor']){for(const a of tags(dx,tn)){const pic=tags(a,'pic')[0];if(!pic)continue;const fr=tags(a,'from')[0];if(!fr)continue;
+      const col=+tags(fr,'col')[0].textContent,row=+tags(fr,'row')[0].textContent;const nm=(tags(pic,'cNvPr')[0]||{getAttribute:()=>''}).getAttribute('name')||'';
+      const bl=tags(pic,'blip')[0];const emb=bl&&(bl.getAttribute('r:embed')||bl.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','embed'));if(!emb||!drel[emb])continue;
+      imgs.push({row,col,name:nm,path:resolvePath(drPath,drel[emb])});}}}
+  return {cells,maxR,imgs,z};}
+/* ---- de celdas a procedimiento ---- */
+const clean=v=>v==null?'':String(v).replace(/\s+/g,' ').trim();
+const blankV=v=>!v||/^[-–—\s]*$/.test(v);
+function enKey(s){s=clean(s).toLowerCase();if(/el[eé]ctric/.test(s))return 'electrica';if(/neum|aire/.test(s))return 'neumatica';if(/hidr/.test(s))return 'hidraulica';if(/qu[ií]mic/.test(s))return 'quimica';if(/grav/.test(s))return 'gravedad';if(/t[eé]rmic|calor/.test(s))return 'termica';if(/mec[aá]n|inercia|muelle/.test(s))return 'mecanica';return null;}
+const unlet=s=>clean(s).replace(/^[a-z]\)\s*/i,'');
+function excelDate(v){if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Date.UTC(1899,11,30)+v*864e5);return d.toISOString().slice(0,10);}return clean(v);}
+function parseLoto(X){const C=X.cells;const g=(r,c)=>clean(C[r+','+c]);const avisos=[];
+  const rowCells=r=>{const o=[];for(let c=0;c<40;c++){const v=C[r+','+c];if(v!=null&&clean(v)!=='')o.push([c,clean(v)]);}return o;};
+  const find=(re,colMax=40)=>{for(let r=0;r<=X.maxR;r++)for(let c=0;c<colMax;c++){const v=C[r+','+c];if(v!=null&&re.test(clean(v)))return {r,c,v:clean(v)};}return null;};
+  const SEC=/^(ETAPA\s*\d+|FASE\s*\d+|FUENTE DE ENERG|EVENTOS QUE REQUIEREN|Excepciones|Ed$)/i;
+  const secRows=[];for(let r=0;r<=X.maxR;r++){const v=clean(C[r+','+1]);if(SEC.test(v))secRows.push(r);}
+  const etapa=n=>{const f=find(new RegExp('^ETAPA\\s*'+n+'\\b','i'));return f;};
+  const block=r=>{const nx=secRows.find(x=>x>r);const end=nx==null?X.maxR:nx-1;const o=[];for(let i=r+1;i<=end;i++)if(rowCells(i).length)o.push(i);return o;};
+  const hcol=(r,re)=>{const f=rowCells(r).find(([c,v])=>c>1&&re.test(v));return f?f[0]:null;};
+  const val=(r,c)=>{if(c==null)return '';for(let k=c;k<c+4;k++){const v=g(r,k);if(v)return v;if(k>c&&rowCells(r).some(([cc])=>cc===k))break;}return '';};
+  const L={};const t=find(/CONSIGNACI[ÓO]N\s*-\s*LOCKOUT/i);L.titulo=t?g(t.r+1,t.c):'';
+  const get=(re)=>{const f=find(re);return f?clean(f.v.replace(re,'')).replace(/^[:\s]+/,''):'';};
+  L.fecha=get(/^FECHA\s*:?/i);L.edicion=get(/^Edici[oó]n\s*:?/i);L.redactor=get(/^Redactor\s*:?/i);L.verificador=get(/^Verificador\s*:?/i);L.aprobador=get(/^Aprobador\s*:?/i);
+  const rg=find(/^REGISTRO/i);L.registro=rg?g(rg.r,rg.c+1):'';
+  const imp=find(/^IMPORTANTE\s*:/i);L.importante=imp?clean(imp.v.replace(/^IMPORTANTE\s*:\s*/i,'')):'Si no se puede realizar o verificar el bloqueo de las fuentes de energía, NO CONTINÚE. Notifique inmediatamente a su supervisor.';
+  /* etapa 1 y 2 */
+  const e1=etapa(1);L.energias=[];L.avisar=[];L.control='';
+  if(e1){const vc=hcol(e1.r,/^VALOR/i),ac=hcol(e1.r,/ETAPA\s*2/i),cc=hcol(e1.r,/CONTROL/i);
+    block(e1.r).forEach(r=>{const lb=g(r,1);if(lb){const k=enKey(lb);const v=val(r,vc);L.energias.push({k,label:unlet(lb),valor:blankV(v)?'':v,presente:!blankV(v)});}
+      if(ac!=null){const a=g(r,ac);if(a)L.avisar.push(unlet(a));}if(cc!=null&&g(r,cc))L.control=g(r,cc);});}
+  else avisos.push('No encuentro la ETAPA 1 (energías).');
+  const e3=etapa(3);L.riesgos=[];if(e3){const dc=hcol(e3.r,/DESCRIP/i);block(e3.r).forEach(r=>{const n=g(r,1);if(n){const nn=unlet(n).replace(/^Riesgo (de )?/i,'');L.riesgos.push({n:nn.charAt(0).toUpperCase()+nn.slice(1),d:val(r,dc)});}});}
+  const e4=etapa(4);L.equipo=[];if(e4){const dc=hcol(e4.r,/EQUIPAMIENTO/i);block(e4.r).forEach(r=>{const n=g(r,1);if(n)L.equipo.push({n:unlet(n),d:val(r,dc),imgs:[],row:r});});}
+  /* etapas 5–8 por energía */
+  const EN2={};const E=k=>EN2[k]||(EN2[k]={k,label:'',elem:'',metodo:'',imgElem:[],antes:null,despues:null,bloq:'',bloqImg:[],disipar:'',disipImg:[],verif:'',verifImg:[]});
+  const e5=etapa(5);let mc5=null;const rowEn={};
+  if(e5){const ec=hcol(e5.r,/ELEMENTO/i);mc5=hcol(e5.r,/M[EÉ]TODO/i);block(e5.r).forEach(r=>{const lb=g(r,1);const k=enKey(lb);if(!k)return;rowEn[r]=k;const x=E(k);x.label=unlet(lb);x.elem=val(r,ec);x.metodo=val(r,mc5);});}
+  else avisos.push('No encuentro la ETAPA 5 (separación de energías).');
+  const colStage=(n,field)=>{const f=etapa(n);if(!f)return null;const hs=rowCells(f.r).filter(([c,v])=>c>1&&enKey(v));const rows=block(f.r);
+    hs.forEach(([c,v])=>{const k=enKey(v);const txt=rows.map(r=>val(r,c)).filter(Boolean).join(' ');if(txt)E(k)[field]=txt;});return {r:f.r,hs:hs.map(([c,v])=>[c,enKey(v)])};};
+  const s6=colStage(6,'bloq'),s7=colStage(7,'disipar'),s8=colStage(8,'verif');
+  /* etapa 9 y resto */
+  const e9=etapa(9);L.desc=[];if(e9){const pc=hcol(e9.r,/PRECAUCI/i),tc=hcol(e9.r,/ATENCI/i);let cur=null;block(e9.r).forEach(r=>{const a=g(r,1);if(a){cur={accion:a,prec:[],aten:''};L.desc.push(cur);}if(!cur)return;const p=val(r,pc);if(p)cur.prec.push(p);const at=tc!=null?g(r,tc):'';if(at)cur.aten=cur.aten?cur.aten+' '+at:at;});}
+  const fu=find(/^FUENTE DE ENERG/i);L.fuentes=[];if(fu){const uc=hcol(fu.r,/UBICACI/i),ac=hcol(fu.r,/ACCI[OÓ]N/i),vc=hcol(fu.r,/VERIFICAR/i);block(fu.r).forEach(r=>{const f=g(r,1);if(f)L.fuentes.push({fuente:f,k:enKey(f),ubic:val(r,uc),accion:val(r,ac),verif:val(r,vc)});});}
+  const ev=find(/^EVENTOS QUE REQUIEREN/i);L.eventos={cols:[],filas:[]};if(ev){const cols=rowCells(ev.r).filter(([c])=>c>1);L.eventos.cols=cols.map(([c,v])=>({label:v,k:enKey(v)}));
+    block(ev.r).forEach(r=>{const n=g(r,1);if(!n)return;L.eventos.filas.push({n,marks:cols.map(([c])=>{for(let k=c-1;k<=c+1;k++)if(/x|✓|si|sí/i.test(g(r,k)))return true;return false;})});});}
+  const ex=find(/^Excepciones/i);L.excepciones=[];if(ex)block(ex.r).forEach(r=>{const v=g(r,1);if(v&&!/^Ed$/i.test(v))L.excepciones.push(v);});
+  const ed=find(/^Ed$/);L.historial=[];if(ed){const dc=ed.c+1,mc=ed.c+2;for(let r=ed.r+1;r<=X.maxR;r++){const e=g(r,ed.c);if(!e)continue;L.historial.push({ed:e,fecha:excelDate(C[r+','+dc]),mod:g(r,mc)});}}
+  /* fotos por posición */
+  const sec=r=>{let best=null;secRows.forEach(x=>{if(x<=r)best=x;});return best;};
+  const colEn=(st,c)=>{if(!st||!st.hs.length)return null;let k=st.hs[0][1];st.hs.forEach(([hc,hk])=>{if(hc<=c+1)k=hk;});return k;};
+  const used=X.imgs.filter(i=>!/flecha|arrow|logo/i.test(i.name));
+  const byRow5={};
+  used.forEach(im=>{const s=sec(im.row);if(s==null)return;const lb=clean(C[s+','+1]);
+    if(/^ETAPA\s*4/i.test(lb)){const it=L.equipo.find(q=>q.row===im.row)||L.equipo.filter(q=>q.row<=im.row).pop();if(it)it.imgs.push(im);}
+    else if(/^ETAPA\s*5/i.test(lb)){const k=rowEn[im.row]||enKey(im.name);if(!k)return;if(mc5!=null&&im.col<mc5)E(k).imgElem.push(im);else (byRow5[k]=byRow5[k]||[]).push(im);}
+    else if(/^ETAPA\s*6/i.test(lb)){const k=colEn(s6,im.col)||enKey(im.name);if(k)E(k).bloqImg.push(im);}
+    else if(/^ETAPA\s*7/i.test(lb)){const k=colEn(s7,im.col)||enKey(im.name);if(k)E(k).disipImg.push(im);}
+    else if(/^ETAPA\s*8/i.test(lb)){const k=colEn(s8,im.col)||enKey(im.name);if(k)E(k).verifImg.push(im);}});
+  Object.entries(byRow5).forEach(([k,a])=>{a.sort((x,y)=>x.col-y.col);E(k).antes=a[0]||null;E(k).despues=a.length>1?a[a.length-1]:null;});
+  Object.values(EN2).forEach(x=>{x.verifImg.sort((a,b)=>a.col-b.col);x.imgElem.sort((a,b)=>a.col-b.col);});
+  L.E=Object.values(EN2);L.equipo.forEach(q=>delete q.row);
+  L.E.forEach(x=>{const nm=x.label||ENERGY[x.k]||x.k;if(!x.bloq)avisos.push(`${nm}: falta cómo bloquear (etapa 6).`);if(!x.verif)avisos.push(`${nm}: falta cómo verificar (etapa 8).`);if(!x.antes&&!x.imgElem.length)avisos.push(`${nm}: no hay fotos de separación (etapa 5).`);});
+  L.avisos=avisos;return L;}
+
+return {readXlsx, parseLoto};
+})();
 const getF = mid => S.fichas[mid] && S.fichas[mid].data ? S.fichas[mid] : {machine_id:mid, status:'vacia', edition:1, data:emptyFicha()};
 async function saveF(mid, mut, status) {
   const f = getF(mid), data = clone(f.data); mut(data);
@@ -1136,6 +1234,7 @@ async function vFichaEdit(mid, step) {
   const f = getF(mid), d = f.data, pr = fichaProgress(S.fichas[mid]);
   const next = (FICHA_STEPS[FICHA_STEPS.findIndex(x => x[0] === step) + 1] || [])[0];
   let h = `<p><a href="#/admin/fichas">← Fichas</a></p><h1>${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${fichaBadge(S.fichas[mid])} · ${pr.pct}%</p><div class="bar"><i style="width:${pr.pct}%"></i></div>
+    <div class="card" style="margin-top:10px"><label class="btn ghost sm">📥 Importar desde Excel FC-SE<input type="file" accept=".xlsx" class="hidfile" id="xin" data-act-change="fImport" data-m="${mid}"></label> <small class="mut">Rellena la ficha leyendo el Excel oficial ya hecho, con sus fotos.</small><div id="xmsg" class="mut"></div></div>
     <div class="tabs" style="margin-top:12px">${FICHA_STEPS.map(([k, t]) => `<a href="#/admin/ficha/${mid}/${k}" class="${k === step ? 'on' : ''}">${t}</a>`).join('')}</div>`;
   h += S.fichasErr ? `<div class="banner amber" style="font-size:15px;text-align:left">⚠️ Falta ejecutar <b>migracion_v5.sql</b> en Supabase (${esc(S.fichasErr)})</div>` : '';
   const save = (label = 'Guardar y seguir →') => `<div class="btns"><a href="#" class="btn big green" data-act="fSave" data-m="${mid}" data-step="${step}" data-next="${next || ''}">${label}</a></div>`;
@@ -1270,6 +1369,35 @@ async function apModal(mid, i, b) {
   toast('Guardado ✔'); route();
 }
 ACTIONS.edAp = async d => { if (VW.draw) return; const c = VW.f.cuadro; await apModal(VW.mid, c.aparatos.findIndex(a => a.id === d.id)); };
+
+const MIMEX = {png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', gif:'image/gif'};
+async function importExcel(mid, file) {
+  if (!/\.xlsx$/i.test(file.name)) throw new Error('Sube el procedimiento en formato .xlsx');
+  const X = await XLS.readXlsx(await file.arrayBuffer()), L = XLS.parseLoto(X);
+  if (!L.E.length) throw new Error('No encuentro energías en la etapa 5. ¿Es la plantilla FC-SE?');
+  const KM = {mecanica:'gravedad'}, kk = k => KM[k] || k, cache = new Map();
+  const up = async im => { if (!im) return ''; if (!cache.has(im.path)) { const by = await X.z.bytes(im.path); if (!by) { cache.set(im.path, ''); } else { const ext = im.path.split('.').pop().toLowerCase(); const bl = await compress(new Blob([by], {type:MIMEX[ext] || 'image/png'}), DEMO ? 800 : 1280, DEMO ? 0.6 : 0.72); cache.set(im.path, await API.uploadCatalogPhoto(bl)); } } return cache.get(im.path); };
+  const E = [], busy = $('#xmsg');
+  let n = 0; for (const x of L.E) { if (busy) busy.textContent = `Subiendo fotos… (${++n}/${L.E.length})`;
+    E.push({id:uid(), k:kk(x.k), elem:x.elem, foto:await up(x.imgElem[0]), metodo:x.metodo, antes:await up(x.antes), despues:await up(x.despues), bloq:x.bloq, bloqFoto:await up(x.bloqImg[0]), disipar:x.disipar, espera:'', disipFoto:await up(x.disipImg[0]), verif:x.verif, verifFoto:await up(x.verifImg[0])}); }
+  const warn = [...L.avisos];
+  await saveF(mid, d => {
+    d.energias = d.energias || {}; for (const k of FE_ORDER) d.energias[k] = d.energias[k] || {presente:false, valor:''};
+    for (const e of L.energias) { const k = kk(e.k); if (k && d.energias[k] !== undefined) d.energias[k] = {presente:!!e.presente, valor:e.valor || ''}; }
+    for (const x of E) if (!d.energias[x.k].presente) d.energias[x.k].presente = true;
+    d.avisar = L.avisar.length ? L.avisar : d.avisar; d.riesgos = L.riesgos.length ? L.riesgos : d.riesgos; d.equipo = L.equipo.length ? L.equipo.map(q => ({n:q.n, d:q.d})) : d.equipo;
+    d.E = E; d.eventos = (L.eventos.filas || []).map(f => f.n); d.excepciones = L.excepciones;
+    for (const k of ['registro', 'edicion', 'fecha', 'redactor', 'verificador', 'aprobador']) if (L[k]) d[k] = L[k];
+  });
+  return warn;
+}
+ACTIONS.fImport = async d => {
+  const inp = $('#xin'); const f = inp.files[0]; inp.value = ''; if (!f) return;
+  if (!confirm('Se va a rellenar la ficha con el contenido del Excel (energías, puntos, fotos…). Lo que haya en esos apartados se sustituye. ¿Seguir?')) return;
+  const box = $('#xmsg'); box.textContent = 'Leyendo el Excel…';
+  try { const w = await importExcel(d.m, f); toast('Ficha importada ✔'); if (w.length) alert('Revisa estos avisos:\n\n' + w.join('\n')); route(); }
+  catch (e) { box.textContent = ''; toast(e.message, true); }
+};
 ACTIONS.fDraw = async d => {
   const r = await formModal({title:d.w === 'maquina' ? 'Dibujo de la máquina' : 'Dibujo del cuadro', values:{}, fields:[{k:'img', label:'Imagen (PNG o JPG)', type:'photo'}]}); if (!r || !r.img) return;
   await saveF(d.m, x => { if (d.w === 'maquina') { x.vistas = x.vistas && x.vistas.length ? x.vistas : [{id:'v1', titulo:'Vista frontal', puntos:[]}]; x.vistas[0].img = r.img; } else { x.cuadro = x.cuadro || {w:0, h:0, aparatos:[]}; x.cuadro.img = r.img; } });
