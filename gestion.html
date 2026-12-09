@@ -510,7 +510,7 @@ document.addEventListener('click', e => {
   const f = ACTIONS[b.dataset.act]; if (f) run(() => f(b.dataset, b));
 });
 
-function formModal({title, fields, values = {}, ok = 'Guardar'}) {
+function formModal({title, fields, values = {}, ok = 'Guardar', del: canDel}) {
   return new Promise(res => {
     const m = $('#modal'), staged = {};
     const prev = v => v ? `<img class="hphoto" style="max-height:180px;margin-bottom:0" src="${esc(urlOf(v))}" alt="">` : '<small>Sin foto</small>';
@@ -521,9 +521,10 @@ function formModal({title, fields, values = {}, ok = 'Guardar'}) {
       if (f.type === 'photo') return `<div id="pv-${f.k}">${prev(v)}</div><div class="btns" style="margin:8px 0 0"><label class="btn ghost sm">📷 Hacer foto<input type="file" accept="image/*" capture="environment" class="hidfile" data-pf="${f.k}"></label><label class="btn ghost sm">🖼️ Galería<input type="file" accept="image/*" class="hidfile" data-pf="${f.k}"></label><a href="#" class="btn ghost sm" data-pfx="${f.k}">Quitar</a></div>`;
       return `<input id="f-${f.k}" type="${f.type || 'text'}" value="${esc(v)}" placeholder="${esc(f.ph || '')}">`;
     };
-    m.innerHTML = `<div class="mback"><form class="mbox"><h3>${esc(title)}</h3>${fields.map(f => `<div class="fld"><label>${esc(f.label)}${f.req ? ' *' : ''}</label>${inp(f)}</div>`).join('')}<div class="btns"><button type="button" class="btn ghost" id="m-cancel">Cancelar</button><button class="btn" id="m-ok">${esc(ok)}</button></div></form></div>`;
+    m.innerHTML = `<div class="mback"><form class="mbox"><h3>${esc(title)}</h3>${fields.map(f => `<div class="fld"><label>${esc(f.label)}${f.req ? ' *' : ''}</label>${inp(f)}</div>`).join('')}<div class="btns"><button type="button" class="btn ghost" id="m-cancel">Cancelar</button>${canDel ? '<button type="button" class="btn red" id="m-del">Eliminar</button>' : ''}<button class="btn" id="m-ok">${esc(ok)}</button></div></form></div>`;
     const close = v => { m.innerHTML = ''; res(v); };
     $('#m-cancel').onclick = () => close(null);
+    if (canDel) $('#m-del').onclick = () => { if (confirm('¿Eliminar?')) close({__del:true}); };
     $$('input[data-pf]', m).forEach(i => i.onchange = async () => {
       const f = i.files[0]; if (!f) return;
       try { const b = await compress(f, DEMO ? 800 : 1280, DEMO ? 0.6 : 0.72); staged[i.dataset.pf] = b; $('#pv-' + i.dataset.pf).innerHTML = prev(URL.createObjectURL(b)); }
@@ -1132,6 +1133,7 @@ async function saveF(mid, mut, status) {
 async function vFichaEdit(mid, step) {
   const m = machine(mid); if (!m) return render('<h1>Máquina no encontrada</h1>');
   step = step || 'energias';
+  if (step === 'editmaq' || step === 'editcuadro') return vDrawEdit(mid, step === 'editmaq' ? 'maquina' : 'cuadro');
   const f = getF(mid), d = f.data, pr = fichaProgress(S.fichas[mid]);
   const next = (FICHA_STEPS[FICHA_STEPS.findIndex(x => x[0] === step) + 1] || [])[0];
   let h = `<p><a href="#/admin/fichas">← Fichas</a></p><h1>${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${fichaBadge(S.fichas[mid])} · ${pr.pct}%</p><div class="bar"><i style="width:${pr.pct}%"></i></div>
@@ -1159,9 +1161,9 @@ async function vFichaEdit(mid, step) {
   } else if (step === 'dibujos') {
     const v = (d.vistas || [])[0], n = v ? v.puntos.length : 0, c = d.cuadro;
     h += `<p class="mut">Dibujos opcionales para la guía: la máquina con sus puntos y el cuadro eléctrico con sus aparatos. Los dibujos se preparan fuera de la app y aquí se suben.</p>
-      <div class="card"><h3>🏭 Dibujo de la máquina</h3>${v && v.img ? plainImg(v.img, 'th') : '<p class="mut">Sin dibujo</p>'}<p class="mut">${n} puntos definidos</p><a href="#" class="btn ghost sm" data-act="fDraw" data-m="${mid}" data-w="maquina">${v && v.img ? 'Cambiar dibujo' : 'Subir dibujo'}</a></div>
-      <div class="card"><h3>🔌 Dibujo del cuadro</h3>${c && c.img ? plainImg(c.img, 'th') : '<p class="mut">Sin dibujo</p>'}<p class="mut">${c ? (c.aparatos || []).length : 0} aparatos definidos</p><a href="#" class="btn ghost sm" data-act="fDraw" data-m="${mid}" data-w="cuadro">${c && c.img ? 'Cambiar dibujo' : 'Subir dibujo'}</a></div>
-      <p class="mut">Los puntos y aparatos se cargan con el script de importación; el editor para colocarlos tocando el dibujo llegará en la siguiente fase.</p>` + save('Seguir →');
+      <div class="card"><h3>🏭 Dibujo de la máquina</h3>${v && v.img ? plainImg(v.img, 'th') : '<p class="mut">Sin dibujo</p>'}<p class="mut">${n} puntos definidos</p><a href="#" class="btn ghost sm" data-act="fDraw" data-m="${mid}" data-w="maquina">${v && v.img ? 'Cambiar dibujo' : 'Subir dibujo'}</a>${v && v.img ? ` <a class="btn sm" href="#/admin/ficha/${mid}/editmaq">✏️ Editar puntos</a>` : ''}</div>
+      <div class="card"><h3>🔌 Dibujo del cuadro</h3>${c && c.img ? plainImg(c.img, 'th') : '<p class="mut">Sin dibujo</p>'}<p class="mut">${c ? (c.aparatos || []).length : 0} aparatos definidos</p><a href="#" class="btn ghost sm" data-act="fDraw" data-m="${mid}" data-w="cuadro">${c && c.img ? 'Cambiar dibujo' : 'Subir dibujo'}</a>${c && c.img ? ` <a class="btn sm" href="#/admin/ficha/${mid}/editcuadro">✏️ Editar aparatos</a>` : ''}</div>
+      <p class="mut">Con el editor colocas y corriges los puntos y aparatos tocando el dibujo.</p>` + save('Seguir →');
   } else if (step === 'cabecera') {
     const fld = (k, l, ty) => `<div class="fld"><label>${l}</label><input id="fc-${k}" type="${ty || 'text'}" value="${esc(d[k] ?? '')}"></div>`;
     h += `<div class="card">${fld('registro', 'Registro (ej. FC-SE-012)')}${fld('edicion', 'Edición', 'number')}${fld('fecha', 'Fecha de la edición')}${fld('redactor', 'Redacta')}${fld('verificador', 'Verifica')}${fld('aprobador', 'Aprueba')}</div>` + save();
@@ -1189,6 +1191,86 @@ ACTIONS.fSave = async d => {
   toast('Guardado ✔');
   if (d.next) location.hash = `#/admin/ficha/${mid}/${d.next}`; else route();
 };
+const APTIPOS = ['proteccion', 'seccionador', 'control', 'maniobra', 'fuente', 'accionamiento', 'bornas', 'otro'];
+const dstat = mid => (S.fichas[mid] || {}).status;
+async function vDrawEdit(mid, which) {
+  const m = machine(mid), d = getF(mid).data; VW = {f:d, mid, edit:true, which};
+  const head = `<p><a href="#/admin/ficha/${mid}/dibujos">← Dibujos</a></p><h1 style="margin-bottom:4px">${esc(m.name)}</h1>`;
+  const v = (d.vistas || [])[0], c = d.cuadro;
+  if (which === 'maquina') {
+    if (!v || !v.img) return render(head + '<div class="banner amber">Primero sube el dibujo de la máquina.</div>');
+    const mk = v.puntos.map((p, i) => `<button class="mk ${p.tipo === 'aislamiento' ? 'iso' : ''} ${p.critico ? 'crit' : ''}" data-act="edPt" data-i="${i}" style="left:${p.x * 100}%;top:${p.y * 100}%">${p.tipo === 'aislamiento' ? '🔒' : (ENERGY[p.energia] || '⚠️').split(' ')[0]}</button>`).join('');
+    render(head + `<div class="banner" id="edhelp" style="font-size:15px;text-align:left">Toca un sitio vacío del dibujo para <b>añadir un punto</b>. Toca un punto para <b>editarlo, moverlo o eliminarlo</b>. Puntos: ${v.puntos.length}</div>` + stageHtml(v.img, mk).replace('Toca un punto para ver el detalle.', ''));
+    const sin = $('#sin'); sin.addEventListener('click', async e => {
+      if (e.target.closest('.mk')) return; const r = sin.getBoundingClientRect(), x = +((e.clientX - r.left) / r.width).toFixed(4), y = +((e.clientY - r.top) / r.height).toFixed(4);
+      if (VW.moving != null) { const i = VW.moving; VW.moving = null; await saveF(mid, z => { z.vistas[0].puntos[i].x = x; z.vistas[0].puntos[i].y = y; }, dstat(mid)); return route(); }
+      await ptModal(mid, null, x, y);
+    });
+  } else {
+    if (!c || !c.img) return render(head + '<div class="banner amber">Primero sube el dibujo del cuadro.</div>');
+    const ap = (c.aparatos || []).map(a => `<div class="ap" data-act="edAp" data-id="${esc(a.id)}" style="left:${a.b[0] / c.w * 100}%;top:${a.b[1] / c.h * 100}%;width:${(a.b[2] - a.b[0]) / c.w * 100}%;height:${(a.b[3] - a.b[1]) / c.h * 100}%"></div>`).join('');
+    render(head + `<div class="banner" style="font-size:15px;text-align:left">Pulsa <b>Dibujar aparato</b> y arrastra sobre el dibujo para marcar un recuadro. Toca un recuadro para editarlo o eliminarlo. Aparatos: ${(c.aparatos || []).length}</div><div class="btns"><a href="#" class="btn" id="drawbtn" data-act="edDraw">✏️ Dibujar aparato</a></div>` + stageHtml(c.img, ap).replace('Toca un punto para ver el detalle.', ''));
+    const sin = $('#sin'), img = sin.querySelector('img'), st = $('#stg');
+    const fit = async () => { if (!c.w || !c.h) { await saveF(mid, z => { z.cuadro.w = img.naturalWidth; z.cuadro.h = img.naturalHeight; }, dstat(mid)); route(); } };
+    if (img.complete && img.naturalWidth) fit(); else img.onload = fit;
+    let a0 = null, box = null;
+    const pos = e => { const r = sin.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
+    sin.addEventListener('pointerdown', e => { if (!VW.draw || e.pointerType === 'touch' && !e.isPrimary) return; a0 = pos(e); box = document.createElement('div'); box.className = 'ap on'; sin.appendChild(box); sin.setPointerCapture(e.pointerId); e.preventDefault(); });
+    sin.addEventListener('pointermove', e => { if (!a0) return; const p = pos(e); box.style.left = Math.min(a0[0], p[0]) * 100 + '%'; box.style.top = Math.min(a0[1], p[1]) * 100 + '%'; box.style.width = Math.abs(p[0] - a0[0]) * 100 + '%'; box.style.height = Math.abs(p[1] - a0[1]) * 100 + '%'; });
+    sin.addEventListener('pointerup', async e => {
+      if (!a0) return; const p = pos(e), q = a0; a0 = null; box.remove();
+      if (Math.abs(p[0] - q[0]) < 0.015 || Math.abs(p[1] - q[1]) < 0.015) return;
+      await apModal(mid, null, [Math.round(Math.min(q[0], p[0]) * c.w), Math.round(Math.min(q[1], p[1]) * c.h), Math.round(Math.max(q[0], p[0]) * c.w), Math.round(Math.max(q[1], p[1]) * c.h)]);
+    });
+  }
+  stageInit();
+}
+ACTIONS.edDraw = () => { VW.draw = !VW.draw; const b = $('#drawbtn'); b.textContent = VW.draw ? '✔ Dibujando: arrastra sobre el dibujo (pulsa para parar)' : '✏️ Dibujar aparato'; $('#stg').style.touchAction = VW.draw ? 'none' : ''; };
+async function ptModal(mid, i, x, y) {
+  const d = getF(mid).data, v = d.vistas[0], cur = i == null ? {tipo:'peligro', energia:'electrica', critico:'no'} : {...v.puntos[i], critico:v.puntos[i].critico ? 'si' : 'no'};
+  const iso = v.puntos.filter((p, k) => p.tipo === 'aislamiento' && k !== i), ops = (d.cuadro && d.cuadro.aparatos) || [];
+  const r = await formModal({title:i == null ? 'Nuevo punto' : 'Editar punto', values:cur, del:i != null, fields:[
+    {k:'tipo', label:'Tipo', type:'select', options:[{v:'peligro', l:'⚠️ Punto de peligro (parte con energía)'}, {v:'aislamiento', l:'🔒 Punto de aislamiento (donde se corta)'}]},
+    {k:'energia', label:'Energía (solo en puntos de peligro)', type:'select', options:Object.keys(ENERGY).map(k => ({v:k, l:ENERGY[k]}))},
+    {k:'codigo', label:'Código corto (ej. M1, E1)'}, {k:'nombre', label:'Nombre / qué es', req:true},
+    {k:'aisla', label:'Se aísla en (punto de aislamiento)', type:'select', options:[{v:'', l:'—'}, ...iso.map(p => ({v:p.id, l:(p.codigo || '') + ' · ' + p.nombre}))]},
+    {k:'cap', label:'Aparato del cuadro relacionado', type:'select', options:[{v:'', l:'—'}, ...ops.map(a => ({v:a.id, l:(a.cod || a.id) + ' · ' + a.nombre}))]},
+    {k:'disipar', label:'Cómo eliminar la energía / cómo se aísla', type:'textarea'}, {k:'comprobar', label:'Cómo comprobar que no hay energía', type:'textarea'},
+    {k:'critico', label:'¿Riesgo crítico?', type:'select', options:[{v:'no', l:'No'}, {v:'si', l:'Sí'}]}]});
+  if (!r) return;
+  await saveF(mid, z => {
+    const pts = z.vistas[0].puntos;
+    if (r.__del) { z.vistas[0].puntos = pts.filter((_, k) => k !== i).map(p => p.aisla === pts[i].id ? {...p, aisla:''} : p); return; }
+    const o = {...(i == null ? {id:uid(), x, y} : pts[i]), tipo:r.tipo, codigo:r.codigo || (r.tipo === 'aislamiento' ? 'E' : 'P') + (pts.length + 1), nombre:r.nombre, disipar:r.disipar, comprobar:r.comprobar};
+    for (const k of ['energia', 'aisla', 'cap', 'critico']) delete o[k];
+    if (r.tipo === 'peligro') { o.energia = r.energia; if (r.aisla) o.aisla = r.aisla; if (r.critico === 'si') o.critico = true; }
+    if (r.cap) o.cap = r.cap;
+    if (i == null) pts.push(o); else pts[i] = o;
+  }, dstat(mid));
+  toast('Guardado ✔'); route();
+}
+ACTIONS.edPt = async d => {
+  const i = Number(d.i), p = VW.f.vistas[0].puntos[i];
+  const ch = await formModal({title:p.codigo + ' · ' + p.nombre, values:{}, ok:'Editar datos', fields:[{k:'mv', label:'Acción', type:'select', options:[{v:'ed', l:'Editar datos / eliminar'}, {v:'mv', l:'Mover (tocar la nueva posición)'}]}]});
+  if (!ch) return;
+  if (ch.mv === 'mv') { VW.moving = i; toast('Toca la nueva posición del punto'); return; }
+  await ptModal(VW.mid, i);
+};
+async function apModal(mid, i, b) {
+  const c = getF(mid).data.cuadro, cur = i == null ? {tipo:'maniobra'} : c.aparatos[i];
+  const r = await formModal({title:i == null ? 'Nuevo aparato' : 'Editar aparato', values:cur, del:i != null, fields:[
+    {k:'cod', label:'Código (ej. Q1, KM2)', req:true}, {k:'nombre', label:'Nombre / qué es', req:true}, {k:'tipo', label:'Tipo', type:'select', options:APTIPOS.map(t => ({v:t, l:t}))},
+    {k:'corte', label:'Qué lo corta (ej. Aguas abajo de Q1)'}, {k:'nota', label:'Nota', type:'textarea'}]});
+  if (!r) return;
+  await saveF(mid, z => {
+    const as = z.cuadro.aparatos = z.cuadro.aparatos || [];
+    if (r.__del) { as.splice(i, 1); return; }
+    if (i == null) { let id = r.cod.replace(/\W/g, '') || 'A' + as.length, n = 2; const base = id; while (as.some(a => a.id === id)) id = base + n++; as.push({id, b, cod:r.cod, nombre:r.nombre, tipo:r.tipo, corte:r.corte, nota:r.nota}); }
+    else Object.assign(as[i], {cod:r.cod, nombre:r.nombre, tipo:r.tipo, corte:r.corte, nota:r.nota});
+  }, dstat(mid));
+  toast('Guardado ✔'); route();
+}
+ACTIONS.edAp = async d => { if (VW.draw) return; const c = VW.f.cuadro; await apModal(VW.mid, c.aparatos.findIndex(a => a.id === d.id)); };
 ACTIONS.fDraw = async d => {
   const r = await formModal({title:d.w === 'maquina' ? 'Dibujo de la máquina' : 'Dibujo del cuadro', values:{}, fields:[{k:'img', label:'Imagen (PNG o JPG)', type:'photo'}]}); if (!r || !r.img) return;
   await saveF(d.m, x => { if (d.w === 'maquina') { x.vistas = x.vistas && x.vistas.length ? x.vistas : [{id:'v1', titulo:'Vista frontal', puntos:[]}]; x.vistas[0].img = r.img; } else { x.cuadro = x.cuadro || {w:0, h:0, aparatos:[]}; x.cuadro.img = r.img; } });
