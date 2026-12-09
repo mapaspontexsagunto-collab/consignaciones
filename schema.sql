@@ -509,9 +509,11 @@ alter table permits add column if not exists auth_via text;
 alter table permits add column if not exists close_cargo text;
 alter table permits add column if not exists close_sig text;
 -- permisos anteriores: tipo segun sus puntos
+alter table permits disable trigger user;   -- sin usuario en el editor, las reglas antiguas rechazarian el update
 update permits set types = array(select distinct case when x->>'energy' = 'electrica' then 'electrica' else 'mecanica' end
                                   from jsonb_array_elements(points) x)
  where coalesce(array_length(types, 1), 0) = 0;
+alter table permits enable trigger user;
 
 -- ---------- Reglas del servidor (sustituyen a las anteriores) ----------
 drop function if exists public.permits_guard() cascade;
