@@ -509,11 +509,7 @@ alter table permits add column if not exists auth_via text;
 alter table permits add column if not exists close_cargo text;
 alter table permits add column if not exists close_sig text;
 -- permisos anteriores: tipo segun sus puntos
-alter table permits disable trigger user;   -- sin usuario en el editor, las reglas antiguas rechazarian el update
-update permits set types = array(select distinct case when x->>'energy' = 'electrica' then 'electrica' else 'mecanica' end
-                                  from jsonb_array_elements(points) x)
- where coalesce(array_length(types, 1), 0) = 0;
-alter table permits enable trigger user;
+-- (el relleno de 'types' de permisos antiguos se hace al final, con la regla nueva ya instalada)
 
 -- ---------- Reglas del servidor (sustituyen a las anteriores) ----------
 drop function if exists public.permits_guard() cascade;
@@ -529,6 +525,8 @@ declare
   spath text;
   n_old int; n_new int;
 begin
+  -- mantenimiento desde el editor SQL / propietario de la base (sin sesion de usuario): sin reglas de negocio
+  if auth.uid() is null and current_user in ('postgres', 'supabase_admin') then return new; end if;
   if r is null then raise exception 'Usuario no activo'; end if;
   resp := r in ('responsable','admin');
   select full_name into pn from profiles where id = auth.uid();
@@ -704,3 +702,8 @@ end $$;
 drop trigger if exists trg_permits_log on permits;
 create trigger trg_permits_log after insert or update on permits
   for each row execute function public.permits_log();
+
+-- ---------- Relleno final: tipo de los permisos anteriores (segun sus puntos) ----------
+update permits set types = array(select distinct case when x->>'energy' = 'electrica' then 'electrica' else 'mecanica' end
+                                  from jsonb_array_elements(points) x)
+ where coalesce(array_length(types, 1), 0) = 0;
