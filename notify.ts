@@ -1,38 +1,37 @@
 // =====================================================================
-// AVISOS de consignaciones por EMAIL y/o TEAMS (Supabase Edge Function)
-// NOTA: no he podido probar esta funcion contra tu Supabase; pruebala
-// con una solicitud real antes de fiarte de ella.
+// AVISOS de consignaciones por CORREO y TEAMS (Supabase Edge Function)  ·  v2
+// Un solo destino: un flujo de Power Automate ("Cuando se recibe una solicitud
+// HTTP") que envia el correo con Outlook y publica en el canal de Teams.
+// NOTA: no he podido probar esta funcion contra tu Supabase ni tu Microsoft;
+// prueba con una solicitud real antes de fiarte de ella.
 //
-// Pasos (unos 15 min):
-//  1) Instala la CLI de Supabase y, en una carpeta de proyecto:
-//       supabase functions new notify
-//     Sustituye supabase/functions/notify/index.ts por este archivo.
-//  2) Define los secretos:
-//       supabase secrets set WEBHOOK_SECRET=una-clave-larga-cualquiera
-//       supabase secrets set APP_URL_GESTION=https://TU-USUARIO.github.io/TU-REPO/gestion.html
-//       supabase secrets set APP_URL_TECNICOS=https://TU-USUARIO.github.io/TU-REPO/tecnicos.html
-//       # EMAIL (opcional, con Resend.com):
-//       supabase secrets set RESEND_API_KEY=re_xxx MAIL_FROM="Consignaciones <avisos@tudominio.com>"
-//       # TEAMS (opcional): URL de un flujo de Power Automate "Cuando se recibe
-//       # una solicitud HTTP" que publique el campo "text" en un canal/chat:
-//       supabase secrets set TEAMS_WEBHOOK_URL=https://...
-//  3) Despliega sin verificar JWT (la seguridad la da WEBHOOK_SECRET):
-//       supabase functions deploy notify --no-verify-jwt
-//  4) Supabase > Database > Webhooks > Create:
-//       tabla: permits | eventos: Insert y Update | tipo: HTTP Request (POST)
-//       URL: https://TU-PROYECTO.supabase.co/functions/v1/notify
-//       cabecera HTTP: x-webhook-secret = (la misma clave del paso 2)
+// Pasos en Supabase (todo desde la web, sin instalar nada):
+//  1) Edge Functions > Deploy a new function > "Via Editor" > nombre: notify
+//     Pega este archivo entero y despliega. Desactiva "Verify JWT" (la
+//     seguridad la da WEBHOOK_SECRET).
+//  2) Edge Functions > Secrets (o Project Settings > Edge Functions), crea:
+//       WEBHOOK_SECRET      una clave larga inventada por ti
+//       FLOW_URL            la URL HTTP POST del flujo de Power Automate
+//       APP_URL_GESTION     https://mapaspontexsagunto-collab.github.io/consignaciones/gestion.html
+//       APP_URL_TECNICOS    https://mapaspontexsagunto-collab.github.io/consignaciones/tecnicos.html
+//  3) Database > Webhooks > Create a new hook:
+//       tabla: permits | eventos: Insert y Update | tipo: Supabase Edge Functions
+//       funcion: notify | cabecera HTTP: x-webhook-secret = la clave del paso 2
 //
-// Quien recibe aviso:
-//   solicitada                     -> responsable designado
-//   por_validar                    -> responsable designado (validar)
-//   consignada + nuevo last_note   -> responsable designado (personas que entran/salen)
-//   autorizada                     -> cuenta compartida de tecnicos (+ Teams)
-//   rechazada / cerrada            -> cuenta compartida de tecnicos (+ Teams)
+// Lo que recibe el flujo de Power Automate (JSON):
+//   { to: "a@x.com; b@x.com", subject, text, link, status, code, machine }
+//   "to" puede venir vacio (solo se publica en Teams).
+//
+// Quien recibe correo:
+//   solicitada / por_validar / entradas y salidas -> el autorizador designado;
+//        si no hay, todos los responsables y administradores activos
+//   autorizada / rechazada / cerrada / no validada -> la cuenta de tecnicos
+// Teams: recibe todos los avisos (registro comun).
 // =====================================================================
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const code = (p: any) => 'C-' + String(p.seq).padStart(4, '0');
+const MGR_ROLES = ['responsable', 'admin'];
+const CARGO: Record<string, string> = { resp_electrico: 'responsable eléctrico', resp_mecanico: 'responsable mecánico', jefe_produccion: 'jefe de Producción', encargado_turno: 'encargado de turno' };
 
 Deno.serve(async (req) => {
   if (req.headers.get('x-webhook-secret') !== Deno.env.get('WEBHOOK_SECRET')) {
@@ -45,77 +44,78 @@ Deno.serve(async (req) => {
   const noteChanged = payload.type === 'UPDATE' && p.status === 'consignada' && old?.status === 'consignada' && p.last_note && old?.last_note !== p.last_note;
   if (!statusChanged && !noteChanged) return new Response('skip');
 
-  const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-  const toManager = ['solicitada', 'por_validar'].includes(p.status) || noteChanged;
-  const link = (Deno.env.get(toManager ? 'APP_URL_GESTION' : 'APP_URL_TECNICOS') || '') + '#/p/' + p.id;
+  const code = p.code || ('C-' + String(p.seq || '').padStart(5, '0'));
+  const m = p.machine_name || 'máquina';
+  let toManagers = false, toTecnicos = false, subject = '', body = '';
 
-  let toIds: string[] = [], toTecnicos = false, subject = '', body = '';
   if (noteChanged) {
-    toIds = [p.authorizer_id];
-    subject = `Consignación ${code(p)} — ${p.machine_name}`;
+    toManagers = true;
+    subject = `Consignación ${code} — ${m}`;
     body = p.last_note;
   } else switch (p.status) {
     case 'solicitada':
-      toIds = [p.authorizer_id];
-      subject = `Solicitud de consignación ${code(p)} — ${p.machine_name}`;
-      body = `${p.requested_name} solicita consignar ${p.machine_name}.\nTrabajo: ${p.description}`;
+      toManagers = true;
+      subject = `Solicitud de consignación ${code} — ${m}`;
+      body = `${p.requested_name} solicita consignar ${m}.\nTrabajo: ${p.description || '-'}`;
       break;
     case 'autorizada':
       toTecnicos = true;
-      subject = `Consignación autorizada ${code(p)} — ${p.machine_name}`;
-      body = `${p.auth_name} ha autorizado la consignación. Ya se puede consignar.`;
-      break;
-    case 'por_validar':
-      toIds = [p.authorizer_id];
-      subject = `Desconsignación por VALIDAR ${code(p)} — ${p.machine_name}`;
-      body = `${p.requested_name} ha terminado la desconsignación. Revisa la foto y valida.`;
+      subject = `Consignación autorizada ${code} — ${m}`;
+      body = `${p.auth_name || 'Un responsable'}${p.auth_cargo ? ' (' + (CARGO[p.auth_cargo] || p.auth_cargo) + ')' : ''} ha autorizado la consignación. Ya se puede consignar.`;
       break;
     case 'consignada':
       if (old?.status === 'por_validar') {
-        toTecnicos = true;
-        subject = `Desconsignación NO validada ${code(p)} — ${p.machine_name}`;
+        toTecnicos = true; toManagers = true;
+        subject = `Desconsignación NO validada ${code} — ${m}`;
         body = `Motivo: ${p.reject_reason || '-'}`;
-      } else return new Response('skip');
+      } else {
+        subject = `Máquina consignada ${code} — ${m}`;
+        body = `${m} está consignada.`;
+      }
+      break;
+    case 'por_validar':
+      toManagers = true;
+      subject = `Desconsignación por VALIDAR ${code} — ${m}`;
+      body = `${p.requested_name} ha terminado la desconsignación. Revisa la foto y valida.`;
       break;
     case 'rechazada':
       toTecnicos = true;
-      subject = `Solicitud rechazada ${code(p)} — ${p.machine_name}`;
+      subject = `Solicitud rechazada ${code} — ${m}`;
       body = `Motivo: ${p.reject_reason || '-'}`;
       break;
     case 'cerrada':
       toTecnicos = true;
-      subject = `Permiso cerrado ${code(p)} — ${p.machine_name}`;
-      body = `Validado por ${p.closed_name}. La máquina queda liberada.`;
+      subject = `Permiso cerrado ${code} — ${m}`;
+      body = `Validado por ${p.closed_name || '-'}. La máquina queda liberada.`;
       break;
     default:
       return new Response('skip');
   }
-  body += `\n\nAbrir: ${link}`;
 
-  if (toTecnicos) {
-    const { data: t } = await sb.from('profiles').select('id').eq('role', 'tecnico').eq('active', true);
-    toIds = (t || []).map((x: any) => x.id);
-  }
-  const { data: people } = await sb.from('profiles').select('email').in('id', [...new Set(toIds.filter(Boolean))]);
-  const emails = (people || []).map((x: any) => x.email).filter(Boolean);
+  const link = (Deno.env.get(toManagers ? 'APP_URL_GESTION' : 'APP_URL_TECNICOS') || '') + '#/p/' + p.id;
+  const flow = Deno.env.get('FLOW_URL');
+  if (!flow) return new Response('sin FLOW_URL', { status: 500 });
 
-  const jobs: Promise<unknown>[] = [];
-  const key = Deno.env.get('RESEND_API_KEY');
-  if (key && emails.length) {
-    jobs.push(fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: Deno.env.get('MAIL_FROM'), to: emails, subject, text: body }),
-    }));
-  }
-  const teams = Deno.env.get('TEAMS_WEBHOOK_URL');
-  if (teams) {
-    jobs.push(fetch(teams, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: `${subject}\n\n${body}` }),
-    }));
-  }
-  await Promise.allSettled(jobs);
-  return new Response('ok');
+  const emails = new Set<string>();
+  try {
+    const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    if (toManagers) {
+      let q = sb.from('profiles').select('email').eq('active', true);
+      q = p.authorizer_id ? q.eq('id', p.authorizer_id) : q.in('role', MGR_ROLES);
+      const { data } = await q;
+      (data || []).forEach((x: any) => x.email && emails.add(x.email));
+    }
+    if (toTecnicos) {
+      const { data } = await sb.from('profiles').select('email').eq('role', 'tecnico').eq('active', true);
+      (data || []).forEach((x: any) => x.email && emails.add(x.email));
+    }
+  } catch (_e) { /* si falla la busqueda de correos, al menos se publica en Teams */ }
+
+  const text = `${body}\n\nAbrir: ${link}`;
+  const r = await fetch(flow, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ to: [...emails].join('; '), subject, text, link, status: p.status, code, machine: m }),
+  });
+  return new Response(r.ok ? 'ok' : 'flow ' + r.status, { status: r.ok ? 200 : 502 });
 });
