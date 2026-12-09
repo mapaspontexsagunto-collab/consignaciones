@@ -43,4 +43,4 @@ end $$;
 -- Resultado
 select (select count(*) from machines) as maquinas,
        (select count(*) from permits)  as partes,
-       (select count(*) from fichas)   as fichas;
+       (select count(*) from machines where ord is not null) as maquinas_de_planta;
