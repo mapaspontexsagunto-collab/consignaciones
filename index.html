@@ -24,6 +24,15 @@ header .who a{text-decoration:none;color:var(--mut)}
 #bell{position:relative;text-decoration:none;font-size:22px;display:none}
 #bell b{position:absolute;top:-6px;right:-8px;background:var(--red);color:#fff;border-radius:999px;font-size:12px;min-width:20px;height:20px;line-height:20px;text-align:center;padding:0 5px}
 main{max-width:760px;margin:0 auto;padding:14px}
+body.wide main{max-width:none;padding:14px 18px}
+.ws{display:grid;grid-template-columns:330px minmax(0,1fr) 310px;gap:16px;align-items:start;zoom:var(--zs,1)}
+.ws .col{max-height:calc(100vh - 150px);overflow:auto;min-width:0}
+.ws .tr{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:8px;color:inherit;text-decoration:none;font-size:14px}.ws .tr:hover{background:#e8ecf1}.ws .tr.on{background:var(--navy);color:#fff}.ws .tr small{color:inherit;opacity:.7}
+.dot{width:10px;height:10px;border-radius:50%;background:#9ca3af;flex:none}.dot.completa{background:#16a34a}.dot.borrador{background:#f59e0b}
+.ws details{margin-left:4px}.ws summary{cursor:pointer;padding:6px 4px;font-weight:700;color:var(--blue);font-size:14px}.ws details details{margin-left:12px}.ws details details summary{color:var(--ink);font-weight:600}
+.ws .btns .btn{flex:none;min-height:0}
+.wtop{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.wtop h1{margin:0}
+@media print{.ws{display:block}#wtree,#wside,.wtop,.tabs.wtabs{display:none}.ws .col{max-height:none;overflow:visible}body.wide main{padding:0}}
 h1{font-size:24px;margin:4px 0 14px;color:var(--blue);font-weight:700} h2{font-size:15px;margin:22px 0 8px;color:var(--blue);text-transform:uppercase;letter-spacing:.04em} h3{margin:0 0 10px}
 .card{background:var(--card);border-radius:var(--r);padding:14px 16px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
 .mut,small{color:var(--mut);font-size:14px}
@@ -501,7 +510,7 @@ function toast(msg, err) {
   const t = $('#toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
   clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', err ? 5000 : 2500);
 }
-const render = html => { $('#app').innerHTML = html; window.scrollTo(0, 0); };
+const render = html => { const t = window.RT ? window.RT() : null; (t || $('#app')).innerHTML = html; if (!t) window.scrollTo(0, 0); };
 document.addEventListener('change', e => { const t = e.target.closest ? e.target.closest('[data-act-change]') : null; if (t && ACTIONS[t.dataset.actChange]) run(() => ACTIONS[t.dataset.actChange](t.dataset, t)); });
 async function run(fn) { try { await fn(); } catch (e) { console.warn(e); toast(e.message || String(e), true); } }
 document.addEventListener('click', e => {
@@ -636,7 +645,7 @@ ACTIONS.logout = async () => { await API.logout(); ME = null; lastTodo = -1; loc
 ACTIONS.switchView = () => { VIEW = G() ? 'tecnico' : 'gestor'; localStorage.setItem('consig_demo_view', VIEW); lastTodo = -1; location.hash = '#/'; route(); };
 
 async function route() {
-  stopScan();
+  stopScan(); document.body.classList.toggle('wide', false); window.RT = null;
   await run(async () => {
     ME = await API.me(); renderTop();
     if (!ME) { if (location.hash.length > 2) pendingHash = location.hash; return vLogin(); }
@@ -1053,7 +1062,8 @@ async function vHistory() {
 /* ===================== FICHA: VISOR (técnicos y responsables) ===================== */
 const fichaTabs = (mid, d, on) => {
   const t = [['', '📄 Procedimiento']]; if ((d.vistas || []).some(v => v.img)) t.push(['maquina', '🏭 Máquina']); if (d.cuadro && d.cuadro.img) t.push(['cuadro', '🔌 Cuadro']);
-  return t.length < 2 ? '' : `<div class="tabs noprint">${t.map(([k, l]) => `<a href="#/ficha/${mid}${k ? '/' + k : ''}" class="${k === on ? 'on' : ''}">${l}</a>`).join('')}</div>`;
+  const base = window.RT ? `#/admin/fichas/${mid}` : `#/ficha/${mid}`;
+  return t.length < 2 ? '' : `<div class="tabs noprint">${t.map(([k, l]) => `<a href="${base}${k ? '/' + k : ''}" class="${k === on ? 'on' : ''}">${l}</a>`).join('')}</div>`;
 };
 let VW = null;
 function stageHtml(img, inner) {
@@ -1085,7 +1095,7 @@ ACTIONS.pickAp = d => {
 };
 function vFichaDibujo(mid, tab) {
   const m = machine(mid), f = S.fichas[mid], d = f.data || {}; VW = {f:d, mid};
-  const head = `<p><a href="#/m/${mid}">← ${esc(m.name)}</a></p><h1 style="margin-bottom:4px">${esc(m.name)}</h1>${fichaTabs(mid, d, tab)}`;
+  const head = (window.RT ? '' : `<p><a href="#/m/${mid}">← ${esc(m.name)}</a></p><h1 style="margin-bottom:4px">${esc(m.name)}</h1>`) + fichaTabs(mid, d, tab);
   if (tab === 'maquina') {
     const v = (d.vistas || [])[0]; if (!v || !v.img) return render(head + '<div class="banner amber">Esta ficha no tiene dibujo de la máquina.</div>');
     const mk = v.puntos.map((p, i) => `<button class="mk ${p.tipo === 'aislamiento' ? 'iso' : ''} ${p.critico ? 'crit' : ''}" data-act="pickPt" data-i="${i}" style="left:${p.x * 100}%;top:${p.y * 100}%" title="${esc(p.nombre)}">${p.tipo === 'aislamiento' ? '🔒' : (ENERGY[p.energia] || '⚠️').split(' ')[0]}</button>`).join('');
@@ -1565,6 +1575,41 @@ function vLabels() {
 }
 
 /* ===================== ADMIN ===================== */
+
+const wideOK = () => window.innerWidth >= 1000;
+function treeHtml(rows, sel) {
+  const T = {};
+  for (const r of rows) { const p = String(r.m.area || 'Sin zona').split('›').map(x => x.trim()); const z = (T[p[0]] = T[p[0]] || {}); (z[p[1] || ''] = z[p[1] || ''] || []).push(r); }
+  const row = r => `<a class="tr ${r.m.id === sel ? 'on' : ''}" href="#/admin/fichas/${r.m.id}" data-st="${r.st}" data-s="${esc((r.m.name + ' ' + (r.m.code || '') + ' ' + (r.m.area || '')).toLowerCase())}"><i class="dot ${r.st}"></i><span style="flex:1">${esc(r.m.name)}</span><small>${esc(r.m.code || '')}</small></a>`;
+  const open = arr => arr.some(r => r.m.id === sel) ? ' open' : '';
+  return Object.keys(T).sort().map(z => { const all = Object.values(T[z]).flat(), done = all.filter(r => r.st === 'completa').length;
+    return `<details${open(all)}><summary>${esc(z)} <small>(${done}/${all.length})</small></summary>${Object.keys(T[z]).sort().map(g => g ? `<details${open(T[z][g])}><summary>${esc(g)} <small>(${T[z][g].length})</small></summary>${T[z][g].map(row).join('')}</details>` : T[z][g].map(row).join('')).join('')}</details>`; }).join('');
+}
+async function vWorkspace(tabsHtml, sel, vt) {
+  document.body.classList.toggle('wide', true);
+  const rows = S.machines.slice().sort(byOrd).map(m => { const f = S.fichas[m.id]; return {m, f, pr:fichaProgress(f), st:!f ? 'vacia' : f.status === 'completa' ? 'completa' : 'borrador'}; });
+  const c = k => rows.filter(r => r.st === k).length, zs = Number(localStorage.getItem('consig_zs') || 1);
+  document.documentElement.style.setProperty('--zs', zs);
+  render(`<div class="wtop"><h1>Administración</h1><span style="flex:1"></span><button class="btn ghost sm" data-act="zsize" data-z="-1">A−</button><button class="btn ghost sm" data-act="zsize" data-z="1">A+</button></div>${tabsHtml.replace(/^<h1>[^<]*<\/h1>/, '').replace('<div class="tabs">', '<div class="tabs wtabs">')}
+    ${S.fichasErr ? `<div class="banner amber" style="font-size:15px;text-align:left">⚠️ Falta ejecutar <b>migracion_v5.sql</b> en Supabase (${esc(S.fichasErr)})</div>` : ''}
+    <div class="ws"><div class="col card" id="wtree"><p class="mut" style="margin:0 0 8px">🟢 ${c('completa')} completas · 🟠 ${c('borrador')} borrador · ⚪ ${c('vacia')} sin ficha</p><input id="wsearch" type="search" placeholder="🔎 Buscar máquina, código o zona…" style="margin-bottom:6px"><select id="wstat" style="margin-bottom:8px"><option value="">Todas</option><option value="vacia">Sin ficha</option><option value="borrador">En borrador</option><option value="completa">Completas</option></select><div id="wlist">${treeHtml(rows, sel)}</div></div>
+    <div class="col" id="wmain"><div class="card"><h3>Selecciona una máquina</h3><p class="mut">Elige una máquina en el árbol para ver su ficha, el dibujo con sus puntos y el cuadro.</p></div></div><div class="col" id="wside"></div></div>`);
+  const ff = () => { const q = $('#wsearch').value.toLowerCase().trim(), st = $('#wstat').value, on = !!(q || st);
+    $$('#wlist .tr').forEach(r => r.style.display = (!q || r.dataset.s.includes(q)) && (!st || r.dataset.st === st) ? '' : 'none');
+    $$('#wlist details').forEach(dt => { if (on) { dt.open = true; dt.style.display = dt.querySelector('.tr:not([style*="none"])') ? '' : 'none'; } else dt.style.display = ''; }); };
+  $('#wsearch').oninput = ff; $('#wstat').onchange = ff;
+  const sc = $('#wlist .tr.on'); if (sc) sc.scrollIntoView({block:'center'});
+  const m = sel && machine(sel); if (!m) return;
+  const r = rows.find(x => x.m.id === sel), f = r.f, d = (f && f.data) || {};
+  window.RT = () => $('#wmain');
+  try { if (vt === 'maquina' || vt === 'cuadro') vFichaDibujo(sel, vt); else vFichaView(sel, ''); } finally { window.RT = null; }
+  const pts = (d.E || []).length, vp = ((d.vistas || [])[0] || {puntos:[]}).puntos.length, ap = ((d.cuadro || {}).aparatos || []).length;
+  $('#wside').innerHTML = `<div class="card"><h3>${esc(m.name)}</h3><p class="mut" style="margin:0 0 8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''}</p>${fichaBadge(f)}${f ? `<div class="bar" style="margin:10px 0 4px"><i style="width:${r.pr.pct}%"></i></div><small>${r.pr.pct}% completada</small>` : ''}
+    ${r.pr.miss && r.pr.miss.length ? `<p style="margin:10px 0 4px"><b>Falta:</b></p><ul style="margin:0;padding-left:18px">${r.pr.miss.slice(0, 6).map(x => `<li><small>${esc(x)}</small></li>`).join('')}</ul>` : ''}</div>
+    <div class="card"><h3>Contenido</h3><p style="margin:0"><small>${pts} puntos de consignación · ${vp} puntos en el dibujo · ${ap} aparatos en el cuadro</small></p></div>
+    <div class="card"><div class="btns" style="margin:0;flex-direction:column;align-items:stretch"><a class="btn" href="#/admin/ficha/${sel}">✏️ ${f ? 'Editar ficha' : 'Crear ficha'}</a>${f ? `<a href="#" class="btn ghost" data-act="fExcel" data-m="${sel}">📊 Descargar Excel FC-SE</a>` : ''}<a class="btn ghost" href="#/m/${sel}">📱 Ver como técnico</a></div></div>`;
+}
+ACTIONS.zsize = d => { const z = Math.min(1.5, Math.max(0.8, Number(localStorage.getItem('consig_zs') || 1) + Number(d.z) * 0.1)); localStorage.setItem('consig_zs', z.toFixed(2)); document.documentElement.style.setProperty('--zs', z); };
 async function vAdmin(tab, id, step) {
   if (!canAdmin()) return render('<h1>Solo administradores</h1>');
   if (tab === 'ficha') return vFichaEdit(id, step);
@@ -1572,6 +1617,7 @@ async function vAdmin(tab, id, step) {
   if (tab === 'equipo') return vAdminEquip(id);
   const tabs = [['fichas','Fichas'],['maquinas','Máquinas'],['personas','Personas'],['usuarios','Usuarios'],['firmantes','Firmantes']];
   let h = `<h1>Administración</h1><div class="tabs">${tabs.map(([k, t]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}">${t}</a>`).join('')}<a href="#/etiquetas">🏷️ Etiquetas QR</a></div>`;
+  if (tab === 'fichas' && wideOK()) return vWorkspace(h, id, step);
   if (tab === 'fichas') {
     const rows = S.machines.slice().sort(byOrd).map(m => { const f = S.fichas[m.id]; return {m, f, pr:fichaProgress(f), st:!f ? 'vacia' : f.status === 'completa' ? 'completa' : 'borrador'}; });
     const c = k => rows.filter(r => r.st === k).length;
