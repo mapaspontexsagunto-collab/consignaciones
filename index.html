@@ -471,6 +471,15 @@ async function ensureUrls(list) {
 }
 const imgTag = (ph, cls) => ph ? `<img class="${cls} zoomable" src="${esc(urlOf(ph))}" data-act="zoom" data-src="${esc(urlOf(ph))}" alt="">` : '';
 const plainImg = (ph, cls) => ph ? `<img class="${cls}" src="${esc(urlOf(ph))}" alt="">` : '';
+ACTIONS.printDoc = () => {
+  const src = $('#wmain') || $('#app'), c = src.cloneNode(true);
+  c.querySelectorAll('.noprint, script, #xin').forEach(x => x.remove());
+  const css = [...document.querySelectorAll('style')].map(x => x.textContent).join('\n');
+  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${esc(location.href.split('#')[0])}"><title>${esc(document.title)}</title><style>${css}\nbody{background:#fff;padding:12px}main{max-width:none;padding:0}.ws{display:block;zoom:1}</style></head><body><main>${c.innerHTML}</main><div class="noprint" style="text-align:center;margin:16px"><button onclick="window.print()" style="font:inherit;font-size:18px;padding:12px 22px;border-radius:12px;border:0;background:#298FC2;color:#fff">🖨️ Imprimir / guardar PDF</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},600)})<\/script></body></html>`;
+  const url = URL.createObjectURL(new Blob([html], {type:'text/html;charset=utf-8'}));
+  const w = window.open(url, '_blank');
+  if (!w) { location.href = url; }
+};
 ACTIONS.zoom = d => { $('#modal').innerHTML = `<div class="mback" style="align-items:center" onclick="this.parentNode.innerHTML=''"><img src="${esc(d.src)}" style="max-width:100%;max-height:92vh;border-radius:12px" alt=""></div>`; };
 
 async function loadCatalog() {
@@ -1128,7 +1137,7 @@ function vFichaView(mid, tab) {
   const ph = (p, w) => p ? `<img class="zoomable" data-act="zoom" data-src="${esc(urlOf(p))}" src="${esc(urlOf(p))}" style="height:${w || 96}px;border-radius:8px;margin:4px 6px 0 0" alt="">` : '';
   const sec = (t, body) => `<h2>${t}</h2>${body}`;
   const ul = a => a.length ? '<ul>' + a.map(x => `<li>${typeof x === 'string' ? esc(x) : `<b>${esc(x.n)}</b>${x.d ? ' — ' + esc(x.d) : ''}`}</li>`).join('') + '</ul>' : '<p class="mut">—</p>';
-  let h = `<div class="noprint btns"><button class="btn" onclick="window.print()">🖨️ Imprimir / guardar PDF</button>${canAdmin() ? `<a href="#" class="btn ghost" id="xbtn" data-act="fExcel" data-m="${mid}">📊 Descargar Excel FC-SE</a>` : ''}<a class="btn ghost" href="javascript:history.back()">Volver</a></div>${fichaTabs(mid, d, '')}
+  let h = `<div class="noprint btns"><button class="btn" data-act="printDoc">🖨️ Imprimir / guardar PDF</button>${canAdmin() ? `<a href="#" class="btn ghost" id="xbtn" data-act="fExcel" data-m="${mid}">📊 Descargar Excel FC-SE</a>` : ''}<a class="btn ghost" href="javascript:history.back()">Volver</a></div>${fichaTabs(mid, d, '')}
   <div class="guide"><div class="rephead"><img src="logo-newell.png" alt="newell BRANDS"><div class="rt"><b>Ficha de consignación</b>${esc(d.registro || 'FC-SE')} · Ed. ${esc(d.edicion || f.edition || 1)}<br>Planta de Sagunto</div></div>
     <h1 style="margin-top:0">${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${f.status === 'completa' ? 'Ficha completa' : '⚠️ Borrador'}${d.fecha ? ' · ' + esc(d.fecha) : ''}</p>
     <div class="callout"><b>Si no se puede realizar o verificar el bloqueo de las fuentes de energía, NO CONTINÚE.</b> Notifique inmediatamente a su supervisor.</div>`;
@@ -1544,7 +1553,7 @@ async function vParte(id) {
   const img = (f, w) => f ? `<img src="${esc(f.url)}" style="width:${w}px;height:${Math.round(w * .75)}px;object-fit:cover;border-radius:6px" alt="">` : '<small>—</small>';
   const first = (kind, pt) => shotsOf(photos, kind, pt)[0];
   const yes = (list, vals) => list.map(([k, t]) => `${vals && vals[k] ? '☑' : '☐'} ${esc(t)}`).join('<br>');
-  render(`<div class="noprint btns"><button class="btn" onclick="window.print()">🖨️ Imprimir / guardar PDF</button><a class="btn ghost" href="javascript:history.back()">Volver</a></div>
+  render(`<div class="noprint btns"><button class="btn" data-act="printDoc">🖨️ Imprimir / guardar PDF</button><a class="btn ghost" href="javascript:history.back()">Volver</a></div>
   <div class="guide">
     <div class="rephead"><img src="logo-newell.png" alt="newell BRANDS"><div class="rt"><b>Consignación de energías peligrosas</b>Registro FPSEG-CTR 39/1 · Ed. 1<br>Planta de Sagunto</div></div>
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h1 style="margin:0">Parte de consignación ${code(p)}</h1><b style="font-size:18px">${esc(p.machine_name)}</b><br><small>Estado: ${esc(STATUS[p.status][0])}</small></div><div style="text-align:right"><small>Impreso el ${new Date().toLocaleString('es-ES', {dateStyle:'short', timeStyle:'short'})}</small></div></div>
@@ -1578,7 +1587,7 @@ function vLabels() {
   const items = [];
   S.machines.forEach(m => { items.push({u:'#/m/' + m.id, t:m.name, s:'MÁQUINA'}); zonesOf(m.id).forEach(z => { items.push({u:'#/z/' + z.id, t:z.name, s:'ZONA · ' + m.name}); equipsOf(z.id).forEach(e => items.push({u:'#/e/' + e.id, t:e.name, s:'EQUIPO · ' + z.name + ' · ' + m.name})); }); });
   const bad = !CFG.URL_TECNICOS && !/^https?:$/.test(location.protocol);
-  render(`<div class="noprint btns"><button class="btn" onclick="window.print()">🖨️ Imprimir etiquetas</button><a class="btn ghost" href="#/admin/maquinas">Volver</a></div>
+  render(`<div class="noprint btns"><button class="btn" data-act="printDoc">🖨️ Imprimir etiquetas</button><a class="btn ghost" href="#/admin/maquinas">Volver</a></div>
     ${bad ? `<div class="banner amber noprint" style="font-size:15px;text-align:left">⚠️ Estás abriendo la app como archivo local: los QR apuntarían a tu ordenador y no funcionarían en otros móviles. Aloja las páginas en una dirección web y escribe la de técnicos en config.js.</div>` : ''}
     <p class="noprint mut">QR de <b>máquina</b>, <b>zona</b> y <b>equipo</b>. El de equipo abre directamente la solicitud de consignación de ese equipo.</p>
     <div class="grid">${items.map((it, i) => `<div class="lab"><b>${esc(it.t)}</b><div class="qr" id="q${i}"></div><small>${esc(it.s)}</small><div style="font-size:11px;font-weight:700">ESCANEAR ANTES DE INTERVENIR</div></div>`).join('')}</div>`);
