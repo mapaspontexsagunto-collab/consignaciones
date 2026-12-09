@@ -1108,7 +1108,7 @@ function vFichaView(mid, tab) {
   const ph = (p, w) => p ? `<img class="zoomable" data-act="zoom" data-src="${esc(urlOf(p))}" src="${esc(urlOf(p))}" style="height:${w || 96}px;border-radius:8px;margin:4px 6px 0 0" alt="">` : '';
   const sec = (t, body) => `<h2>${t}</h2>${body}`;
   const ul = a => a.length ? '<ul>' + a.map(x => `<li>${typeof x === 'string' ? esc(x) : `<b>${esc(x.n)}</b>${x.d ? ' — ' + esc(x.d) : ''}`}</li>`).join('') + '</ul>' : '<p class="mut">—</p>';
-  let h = `<div class="noprint btns"><button class="btn" onclick="window.print()">🖨️ Imprimir / guardar PDF</button><a class="btn ghost" href="javascript:history.back()">Volver</a></div>${fichaTabs(mid, d, '')}
+  let h = `<div class="noprint btns"><button class="btn" onclick="window.print()">🖨️ Imprimir / guardar PDF</button>${canAdmin() ? `<a href="#" class="btn ghost" id="xbtn" data-act="fExcel" data-m="${mid}">📊 Descargar Excel FC-SE</a>` : ''}<a class="btn ghost" href="javascript:history.back()">Volver</a></div>${fichaTabs(mid, d, '')}
   <div class="guide"><div class="rephead"><img src="logo-newell.png" alt="newell BRANDS"><div class="rt"><b>Ficha de consignación</b>${esc(d.registro || 'FC-SE')} · Ed. ${esc(d.edicion || f.edition || 1)}<br>Planta de Sagunto</div></div>
     <h1 style="margin-top:0">${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${f.status === 'completa' ? 'Ficha completa' : '⚠️ Borrador'}${d.fecha ? ' · ' + esc(d.fecha) : ''}</p>
     <div class="callout"><b>Si no se puede realizar o verificar el bloqueo de las fuentes de energía, NO CONTINÚE.</b> Notifique inmediatamente a su supervisor.</div>`;
@@ -1221,7 +1221,7 @@ function parseLoto(X){const C=X.cells;const g=(r,c)=>clean(C[r+','+c]);const avi
   L.E.forEach(x=>{const nm=x.label||ENERGY[x.k]||x.k;if(!x.bloq)avisos.push(`${nm}: falta cómo bloquear (etapa 6).`);if(!x.verif)avisos.push(`${nm}: falta cómo verificar (etapa 8).`);if(!x.antes&&!x.imgElem.length)avisos.push(`${nm}: no hay fotos de separación (etapa 5).`);});
   L.avisos=avisos;return L;}
 
-return {readXlsx, parseLoto};
+return {readXlsx, parseLoto, unzip};
 })();
 const getF = mid => S.fichas[mid] && S.fichas[mid].data ? S.fichas[mid] : {machine_id:mid, status:'vacia', edition:1, data:emptyFicha()};
 async function saveF(mid, mut, status) {
@@ -1398,6 +1398,98 @@ ACTIONS.fImport = async d => {
   const box = $('#xmsg'); box.textContent = 'Leyendo el Excel…';
   try { const w = await importExcel(d.m, f); toast('Ficha importada ✔'); if (w.length) alert('Revisa estos avisos:\n\n' + w.join('\n')); route(); }
   catch (e) { box.textContent = ''; toast(e.message, true); }
+};
+
+/* ===================== GENERADOR DEL EXCEL FC-SE (plantilla oficial) ===================== */
+const CRC_T = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u8 => { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const [name, data] of files) {
+    const nb = enc.encode(name), crc = crc32(data), h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nb.length, true);
+    parts.push(new Uint8Array(h.buffer), nb, data);
+    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nb.length, true); c.setUint32(42, off, true);
+    cen.push(new Uint8Array(c.buffer), nb); off += 30 + nb.length + data.length;
+  }
+  const csz = cen.reduce((a, x) => a + x.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csz, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+const xesc = t => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function setCell(xml, ref, text) {
+  const re = new RegExp('<c r="' + ref + '"([^>]*?)(/>|>[\\s\\S]*?</c>)'), m = re.exec(xml);
+  const body = text === '' || text == null ? '' : `<is><t xml:space="preserve">${xesc(text)}</t></is>`;
+  if (!m) throw new Error('La plantilla no tiene la celda ' + ref);
+  const attrs = m[1].replace(/\s+t="[^"]*"/, '');
+  return xml.replace(re, `<c r="${ref}"${attrs}${body ? ' t="inlineStr"' : ''}${body ? '>' + body + '</c>' : '/>'}`);
+}
+const imgBlob = async (url, fmt, max = 900) => {
+  const r = await fetch(url), b = await r.blob(), img = new Image(), u = URL.createObjectURL(b);
+  await new Promise((ok, ko) => { img.onload = ok; img.onerror = () => ko(new Error('Foto ilegible')); img.src = u; });
+  const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  const g = c.getContext('2d'); if (fmt !== 'png') { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); } g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+  return new Uint8Array(await new Promise(ok => c.toBlob(ok, fmt === 'png' ? 'image/png' : 'image/jpeg', 0.82)).then(x => x.arrayBuffer()));
+};
+async function buildExcel(mid) {
+  const m = machine(mid), f = S.fichas[mid]; if (!f) throw new Error('La máquina no tiene ficha');
+  const d = f.data, E = d.E || [], warn = [];
+  const tpl = await fetch('plantilla-fc-se.xlsx'); if (!tpl.ok) throw new Error('No se encuentra la plantilla del Excel');
+  const z = await XLS.unzip(await tpl.arrayBuffer()), files = new Map();
+  for (const n of z.names) if (!n.endsWith('/')) files.set(n, await z.bytes(n));
+  let sh = new TextDecoder().decode(files.get('xl/worksheets/sheet1.xml'));
+  const set = (ref, t) => { sh = setCell(sh, ref, t); };
+  const ord = FE_ORDER.filter(k => (d.energias || {})[k] && d.energias[k].presente);
+  const nm = k => ENERGY[k].replace(/^\S+\s/, '').split(' / ')[0];
+  const MASC = {electrica:'Eléctrico', neumatica:'Neumático', hidraulica:'Hidráulico', termica:'Térmico', gravedad:'Mecánico', quimica:'Químico', otra:'Otro'}, nr = k => MASC[k] || nm(k);
+  const sl = E.filter(e => e.elem).sort((a, b) => FE_ORDER.indexOf(a.k) - FE_ORDER.indexOf(b.k));
+  const kinds = [...new Set(sl.map(e => e.k))];
+  if (kinds.length > 2) warn.push('La plantilla solo tiene columnas para 2 energías en las etapas 5 a 8; se incluyen: ' + kinds.slice(0, 2).map(nm).join(' y ') + '. No caben: ' + kinds.slice(2).map(nm).join(', ') + '.');
+  const sel = kinds.slice(0, 2).map(k => sl.filter(e => e.k === k));
+  const first = sel.map(a => a[0]); if (sel.some(a => a.length > 1)) warn.push('Hay varios puntos por energía; la plantilla solo recoge el primero en las etapas 5 a 8.');
+  // cabecera
+  set('B1', 'FECHA: ' + (d.fecha || '')); set('G1', 'Edición: ' + (d.edicion || f.edition || 1)); set('N1', d.registro || ''); set('E3', (m.name || '').toUpperCase());
+  set('B6', 'Redactor : ' + (d.redactor || '')); set('E6', 'Verificador : ' + (d.verificador || '')); set('I6', 'Aprobador : ' + (d.aprobador || ''));
+  // etapa 1 (3 filas)
+  const L = 'abc'; const rows1 = [...ord, ...FE_ORDER.filter(k => !ord.includes(k) && ['electrica', 'neumatica', 'quimica'].includes(k))].slice(0, 3);
+  if (ord.length > 3) warn.push('Etapa 1: la plantilla tiene 3 filas de energías; sobran ' + (ord.length - 3) + '.');
+  for (let i = 0; i < 3; i++) { const k = rows1[i], p = k && ord.includes(k); set('B' + (24 + i), k ? `${L[i]}) ${nr(k)}` : ''); set('F' + (24 + i), k ? (p ? (d.energias[k].valor || 'Sí') : '-') : ''); set('I' + (24 + i), (d.avisar || [])[i] ? `${L[i]}) ${d.avisar[i]}` : ''); }
+  if ((d.avisar || []).length > 3) warn.push('Etapa 2: la plantilla tiene 3 filas; sobran ' + (d.avisar.length - 3) + ' avisos.');
+  for (let i = 0; i < 3; i++) { const r = (d.riesgos || [])[i], q = (d.equipo || [])[i]; set('B' + (29 + i), r ? `${L[i]}) Riesgo ${r.n.toLowerCase()}` : ''); set('I' + (29 + i), r ? r.d : ''); set('B' + (34 + i), q ? `${L[i]}) ${q.n}` : ''); set('I' + (34 + i), q ? q.d : ''); }
+  if ((d.riesgos || []).length > 3 || (d.equipo || []).length > 3) warn.push('Etapas 3 y 4: la plantilla tiene 3 filas; sobran riesgos o material.');
+  // etapas 5-8
+  for (let i = 0; i < 2; i++) { const e = first[i], r5 = 40 + i; set('B' + r5, e ? `${L[i]}) ${nr(e.k)}` : ''); set('E' + r5, e ? e.elem : ''); set('I' + r5, e ? e.metodo : ''); }
+  const c6 = ['E', 'J'], c8 = ['E', 'J'];
+  for (let i = 0; i < 2; i++) { const e = first[i]; set(c6[i] + '43', e ? nm(e.k).toUpperCase() : ''); set(c6[i] + '44', e ? e.bloq : ''); set(c8[i] + '49', e ? nm(e.k).toUpperCase() : ''); set(c8[i] + '50', e ? e.verif : ''); }
+  set('B44', 'Material de consignación');
+  const dis = first.filter(e => e && e.disipar); set('I46', dis.map(e => nm(e.k).toUpperCase()).join(' / ')); set('I47', dis.map(e => e.disipar + (e.espera ? ` (esperar ${e.espera} min)` : '')).join(' '));
+  // fuente de energía / tipo (3 filas) y eventos
+  const src = sl.slice(0, 3); if (sl.length > 3) warn.push('Tabla de fuentes: la plantilla tiene 3 filas; sobran ' + (sl.length - 3) + ' puntos.');
+  [62, 65, 68].forEach((r, i) => { const e = src[i]; set('B' + r, e ? `${e.elem} (${nm(e.k).toLowerCase()})` : ''); set('D' + r, e ? 'Según fotografía' : ''); set('F' + r, e ? [e.metodo, e.bloq].filter(Boolean).map(x => x.trim().replace(/\.$/, '')).join('. ') + '.' : ''); set('K' + r, e ? e.verif : ''); });
+  ['G', 'I', 'K', 'M'].forEach((c, i) => { const e = src[i]; set(c + '71', e ? `${e.elem} (${nm(e.k).toLowerCase()})` : ''); for (let r = 74; r <= 77; r++) set(c + r, e && (d.eventos || [])[r - 74] ? 'X' : ''); });
+  for (let r = 74; r <= 77; r++) set('B' + r, (d.eventos || [])[r - 74] || '');
+  if ((d.eventos || []).length > 4) warn.push('Eventos: la plantilla tiene 4 filas; sobran ' + (d.eventos.length - 4) + '.');
+  set('B80', (d.excepciones || []).join('; ') || 'Sin excepciones'); set('B82', String(d.edicion || f.edition || 1)); set('C82', d.fecha || ''); set('D82', 'Edición inicial');
+  files.set('xl/worksheets/sheet1.xml', new TextEncoder().encode(sh));
+  // fotos: se sustituyen por posición las del ejemplo
+  const slots = {
+    'image8.png':[0, 'foto'], 'image9.jpeg':[null], 'image10.png':[0, 'antes'], 'image12.png':[0, 'despues'], 'image13.jpeg':[1, 'foto'], 'image14.jpeg':[1, 'antes'], 'image15.jpeg':[1, 'despues'],
+    'image16.jpeg':[0, 'bloqFoto'], 'image17.jpeg':[1, 'bloqFoto'], 'image18.jpeg':[0, 'verifFoto'], 'image19.jpeg':[null], 'image20.jpeg':[1, 'verifFoto']};
+  for (const [name, sp] of Object.entries(slots)) {
+    const path = 'xl/media/' + name, fmt = name.endsWith('png') ? 'png' : 'jpeg'; if (!files.has(path)) continue;
+    const e = sp[0] == null ? null : first[sp[0]], ph = e && e[sp[1]];
+    if (ph) { try { files.set(path, await imgBlob(urlOf(ph), fmt)); } catch (x) { warn.push('Una foto no se pudo incluir.'); } }
+  }
+  return {blob:zipStore([...files]), warn};
+}
+ACTIONS.fExcel = async d => {
+  const m = machine(d.m), btn = $('#xbtn'); if (btn) btn.textContent = 'Generando…';
+  try {
+    await ensureUrls(fichaPaths((S.fichas[d.m] || {}).data));
+    const r = await buildExcel(d.m), a = document.createElement('a'), f = S.fichas[d.m], ed = (f.data && f.data.edicion) || f.edition || 1;
+    a.href = URL.createObjectURL(r.blob); a.download = `FC-SE_${(m.code || m.name).replace(/[^\w-]+/g, '_')}_Ed${ed}.xlsx`; document.body.appendChild(a); a.click(); a.remove();
+    toast('Excel generado ✔'); if (r.warn.length) alert('Avisos del Excel:\n\n' + [...new Set(r.warn)].join('\n'));
+  } finally { if (btn) btn.textContent = '📊 Descargar Excel FC-SE'; }
 };
 ACTIONS.fDraw = async d => {
   const r = await formModal({title:d.w === 'maquina' ? 'Dibujo de la máquina' : 'Dibujo del cuadro', values:{}, fields:[{k:'img', label:'Imagen (PNG o JPG)', type:'photo'}]}); if (!r || !r.img) return;
