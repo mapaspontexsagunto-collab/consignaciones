@@ -148,6 +148,7 @@ const now = () => new Date().toISOString();
 const fmt = d => d ? new Date(d).toLocaleString('es-ES', {dateStyle:'short', timeStyle:'short'}) : '';
 const clone = o => JSON.parse(JSON.stringify(o));
 const byName = (a, b) => (a.name || '').localeCompare(b.name || '', 'es');
+const byOrd = (a, b) => ((a.ord ?? 1e9) - (b.ord ?? 1e9)) || byName(a, b);
 const byFull = (a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'es');
 
 const ENERGY = {electrica:'⚡ Eléctrica', neumatica:'💨 Neumática', hidraulica:'🛢️ Hidráulica', termica:'🔥 Térmica / vapor', gravedad:'⬇️ Gravedad / mecánica', otra:'➕ Otra'};
@@ -670,7 +671,7 @@ async function vHome() {
     if (todo.length) h += `<h2>✅ Autorizadas: toca consignar (${todo.length})</h2>${todo.map(p => permCard(p, true)).join('')}`;
     const rest = act.filter(p => !todoIds.has(p.id)); if (rest.length) h += `<h2>Consignaciones en curso</h2>${rest.map(p => permCard(p)).join('')}`;
   }
-  h += `<h2>Máquinas</h2><div id="mlist">${S.machines.map(m => { const a = mActive(permits, m.id), lk = a.some(p => LOCKED.includes(p.status)); return `<a class="mc ${lk ? 'red' : a.length ? 'amber' : 'green'} mrow" href="#/m/${m.id}" data-s="${esc(m.name + ' ' + (m.code || ''))}">${m.photo ? plainImg(m.photo, 'th') : `<span class="ico">${lk ? '🔴' : '🟢'}</span>`}<div class="in"><b>${esc(m.name)}</b><small>${esc(m.code || '')} · ${zonesOf(m.id).length} zona(s)</small></div><span class="pill ${lk ? 'red' : a.length ? 'amber' : 'green'}">${lk ? 'Consignada' : a.length ? 'Permiso en curso' : 'Libre'}</span></a>`; }).join('') || '<div class="card">No hay máquinas todavía.' + (canAdmin() ? ' Créalas en <a href="#/admin/maquinas">Admin</a>.' : '') + '</div>'}</div>`;
+  h += `<h2>Máquinas</h2><div id="mlist">${S.machines.slice().sort(byOrd).map(m => { const a = mActive(permits, m.id), lk = a.some(p => LOCKED.includes(p.status)); return `<a class="mc ${lk ? 'red' : a.length ? 'amber' : 'green'} mrow" href="#/m/${m.id}" data-s="${esc(m.name + ' ' + (m.code || '') + ' ' + (m.area || ''))}">${m.photo ? plainImg(m.photo, 'th') : `<span class="ico">${lk ? '🔴' : '🟢'}</span>`}<div class="in"><b>${esc(m.name)}</b><small>${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''}${m.area ? '' : ' · ' + zonesOf(m.id).length + ' zona(s)'}</small></div><span class="pill ${lk ? 'red' : a.length ? 'amber' : 'green'}">${lk ? 'Consignada' : a.length ? 'Permiso en curso' : 'Libre'}</span></a>`; }).join('') || '<div class="card">No hay máquinas todavía.' + (canAdmin() ? ' Créalas en <a href="#/admin/maquinas">Admin</a>.' : '') + '</div>'}</div>`;
   render(h);
 }
 ACTIONS.focusSearch = () => { const l = $('#mlist'); if (l) l.scrollIntoView({block:'start'}); };
@@ -760,7 +761,7 @@ async function vNew(mid, eqStr) {
   const resps = S.resps.slice().sort(byFull);
   const lastAuth = (() => { try { return localStorage.getItem('consig_last_auth'); } catch (e) { return null; } })();
   render(`<h1>Solicitar consignación</h1>
-    <div class="card" style="display:flex;gap:12px;align-items:center">${imgTag(m.photo, 'th')}<div><b style="font-size:19px">${esc(m.name)}</b><br><small>${esc(m.code || '')}</small></div></div>
+    <div class="card" style="display:flex;gap:12px;align-items:center">${imgTag(m.photo, 'th')}<div><b style="font-size:19px">${esc(m.name)}</b><br><small>${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''}</small></div></div>
     <h2>Zonas y equipos</h2><div id="eqpick"></div>
     <div id="energies"></div>
     <div class="card"><div class="fld"><label>Tipo de trabajo / descripción *</label><textarea id="desc" rows="2" placeholder="Ej.: cambio de motor del cabezal"></textarea></div></div>
@@ -1111,7 +1112,8 @@ async function vAdmin(tab, id) {
   if (tab === 'equipo') return vAdminEquip(id);
   const tabs = [['maquinas','Máquinas'],['personas','Personas'],['usuarios','Usuarios'],['firmantes','Firmantes']];
   let h = `<h1>Administración</h1><div class="tabs">${tabs.map(([k, t]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}">${t}</a>`).join('')}<a href="#/etiquetas">🏷️ Etiquetas QR</a></div>`;
-  if (tab === 'maquinas') h += `<a class="btn big" href="#" data-act="newMachine">+ Nueva máquina</a>` + S.machines.map(m => { const n = equipsOfMachine(m.id).length; return `<a class="mc ${n ? 'green' : 'amber'}" href="#/admin/maquina/${m.id}">${m.photo ? plainImg(m.photo, 'th') : ''}<div class="in"><b>${esc(m.name)}</b><small>${zonesOf(m.id).length} zona(s) · ${n} equipo(s)</small></div>›</a>`; }).join('');
+  if (tab === 'maquinas') h += `<a class="btn big" href="#" data-act="newMachine">+ Nueva máquina</a>` + `<input id="msearch" type="search" placeholder="🔎 Buscar máquina, código o zona…" style="margin-bottom:10px">` + `<div id="madm">${S.machines.slice().sort(byOrd).map(m => { const n = equipsOfMachine(m.id).length; return `<a class="mc ${n ? 'green' : 'amber'} mrow" data-s="${esc((m.name + ' ' + (m.code || '') + ' ' + (m.area || '')).toLowerCase())}" href="#/admin/maquina/${m.id}">${m.photo ? plainImg(m.photo, 'th') : ''}<div class="in"><b>${esc(m.name)}</b><small>${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${zonesOf(m.id).length} zona(s) · ${n} equipo(s)</small></div>›</a>`; }).join('')}</div>`;
+  if (tab === 'maquinas' && $('#msearch')) { /* se conecta tras render */ }
   if (tab === 'personas') h += `<p class="mut">Lista de técnicos para elegir al consignar. Quien no esté en la lista se puede escribir en el momento (“Otro”).</p><a class="btn big" href="#" data-act="editPerson">+ Añadir persona</a>` + S.people.slice().sort((a, b) => (a.kind || '').localeCompare(b.kind) || byFull(a, b)).map(p => `<div class="mc ${p.kind === 'externo' ? 'amber' : 'green'}"><div class="in"><b>${esc(p.full_name)}</b><small>${p.kind === 'externo' ? 'Externo · ' + esc(p.company || '') : 'Interno'}${p.active === false ? ' · (baja)' : ''}</small></div><div style="display:flex;gap:6px"><a class="btn sm ghost" href="#" data-act="editPerson" data-id="${p.id}">Editar</a><a class="btn sm red" href="#" data-act="delPerson" data-id="${p.id}">✕</a></div></div>`).join('');
   if (tab === 'firmantes') {
     const fs = await API.list('firmantes');
