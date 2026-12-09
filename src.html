@@ -66,6 +66,12 @@ label.chk{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-siz
 .hphoto{width:100%;max-height:240px;object-fit:cover;border-radius:var(--r);margin-bottom:12px;display:block}
 .pimg{width:100%;max-height:260px;object-fit:cover;border-radius:12px;margin:8px 0;display:block}
 .zoomable{cursor:zoom-in}
+.stage{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:12px;background:#f3f4f6;touch-action:pan-x pan-y}
+.sin{position:relative;line-height:0}.sin img{width:100%;display:block;user-select:none;-webkit-user-drag:none}
+.mk{position:absolute;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;background:#fff;border:3px solid #b45309;font-size:18px;line-height:28px;text-align:center;padding:0;cursor:pointer;box-shadow:0 1px 4px #0006}
+.mk.iso{border-radius:8px;border-color:var(--blue)}.mk.crit{border-color:#dc2626;background:#fee2e2}.mk.on{outline:4px solid #facc15}
+.ap{position:absolute;border:2px solid #298FC2;background:#298FC222;cursor:pointer;border-radius:3px}.ap.on{border-color:#facc15;background:#facc1555;border-width:3px}.ap.dep{border-color:#dc2626;background:#dc262633}
+.zbar{display:flex;gap:8px;margin:8px 0}.zbar button{min-width:44px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:6px}
 .stat{border-radius:var(--r);padding:12px 6px;color:#fff;text-align:center}
 .stat b{display:block;font-size:30px;line-height:1.1}.stat small{color:#fffd;font-size:12px}
@@ -203,10 +209,10 @@ const DEF_AVISAR = ['El jefe de sección de mantenimiento', 'Encargado de produc
 const DEF_EQUIPO = [{n:'Señalización de la zona de intervención', d:'Señales, 2 candados y elementos de consignación'}, {n:'EPI', d:'Protector de oídos, gafas y calzado de seguridad'}];
 const DEF_RIESGOS = {electrica:{n:'Eléctrico', d:'Contacto con partes vivas desnudas, cortocircuito, arco eléctrico, quemaduras, electrificación, electrocución, etc.'}, neumatica:{n:'Fuga de fluido (aire comprimido)', d:'Aire comprimido.'}, hidraulica:{n:'Fuga de fluido (hidráulico)', d:'Fluido hidráulico a presión.'}, termica:{n:'Quemaduras', d:'Superficies o fluidos calientes.'}, gravedad:{n:'Caída o movimiento por gravedad', d:'Piezas o cargas suspendidas.'}, quimica:{n:'Químico', d:'Contacto con productos químicos.'}};
 const DEF_MOV = {n:'Movimiento inesperado', d:'Por accionamiento normal (eléctrico, neumático, etc.).'};
-const FICHA_STEPS = [['energias','1 · Energías'], ['avisos','2 · Avisos y riesgos'], ['puntos','3 · Puntos'], ['eventos','4 · Eventos'], ['cabecera','5 · Cabecera'], ['revisar','6 · Revisar']];
+const FICHA_STEPS = [['energias','1 · Energías'], ['avisos','2 · Avisos y riesgos'], ['puntos','3 · Puntos'], ['eventos','4 · Eventos'], ['dibujos','5 · Dibujos'], ['cabecera','6 · Cabecera'], ['revisar','7 · Revisar']];
 const PT_PHOTOS = ['foto','antes','despues','bloqFoto','disipFoto','verifFoto'];
 const emptyFicha = () => ({energias:{}, avisar:[...DEF_AVISAR], riesgos:[], equipo:DEF_EQUIPO.map(x => ({...x})), E:[], eventos:[], excepciones:['Sin excepciones'], redactor:'', verificador:'', aprobador:'', fecha:'', registro:'FC-SE-', edicion:1});
-const fichaPaths = d => !d ? [] : (d.E || []).flatMap(e => PT_PHOTOS.map(k => e[k]).filter(Boolean));
+const fichaPaths = d => !d ? [] : [...(d.E || []).flatMap(e => PT_PHOTOS.map(k => e[k]).filter(Boolean)), ...(d.vistas || []).map(v => v.img).filter(Boolean), ...(d.cuadro && d.cuadro.img ? [d.cuadro.img] : [])];
 const lines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
 const nd = t => { const i = t.indexOf(':'); return i < 0 ? {n:t.trim(), d:''} : {n:t.slice(0, i).trim(), d:t.slice(i + 1).trim()}; };
 const fichaBadge = f => !f ? '<span class="pill gray">Sin ficha</span>' : f.status === 'completa' ? '<span class="pill green">Completa</span>' : '<span class="pill amber">Borrador</span>';
@@ -646,8 +652,8 @@ async function route() {
     else if (a === 'nuevo') await vNew(p[1], p[2]);
     else if (a === 'p') await vPermit(p[1]);
     else if (a === 'permisos') await vHistory();
-    else if (a === 'guia') { if (p[1] === 'm') await vFichaView(p[2]); else location.replace('#/'); }
-    else if (a === 'ficha') await vFichaView(p[1]);
+    else if (a === 'guia') { if (p[1] === 'm') await vFichaView(p[2], p[3]); else location.replace('#/'); }
+    else if (a === 'ficha') await vFichaView(p[1], p[2]);
     else if (a === 'parte') await vParte(p[1]);
     else if (a === 'etiquetas') vLabels();
     else if (a === 'admin') await vAdmin(p[1] || 'fichas', p[2], p[3]);
@@ -1043,14 +1049,63 @@ async function vHistory() {
 }
 
 /* ===================== FICHA: VISOR (técnicos y responsables) ===================== */
-function vFichaView(mid) {
+const fichaTabs = (mid, d, on) => {
+  const t = [['', '📄 Procedimiento']]; if ((d.vistas || []).some(v => v.img)) t.push(['maquina', '🏭 Máquina']); if (d.cuadro && d.cuadro.img) t.push(['cuadro', '🔌 Cuadro']);
+  return t.length < 2 ? '' : `<div class="tabs noprint">${t.map(([k, l]) => `<a href="#/ficha/${mid}${k ? '/' + k : ''}" class="${k === on ? 'on' : ''}">${l}</a>`).join('')}</div>`;
+};
+let VW = null;
+function stageHtml(img, inner) {
+  return `<div class="zbar noprint"><button class="btn ghost sm" data-act="zs" data-z="-1">−</button><button class="btn ghost sm" data-act="zs" data-z="0">1×</button><button class="btn ghost sm" data-act="zs" data-z="1">＋</button><small class="mut" style="align-self:center">Pellizca o usa ＋ − para ampliar</small></div>
+  <div class="stage" id="stg"><div class="sin" id="sin"><img src="${esc(urlOf(img))}" alt="">${inner}</div></div><div id="info" class="card" style="margin-top:10px"><small class="mut">Toca un punto para ver el detalle.</small></div>`;
+}
+function stageInit() {
+  const st = $('#stg'), sin = $('#sin'); if (!st) return;
+  let z = 1, d0 = 0, z0 = 1; const set = v => { z = Math.min(5, Math.max(1, v)); sin.style.width = z * 100 + '%'; }; VW.set = set; VW.get = () => z;
+  st.addEventListener('touchstart', e => { if (e.touches.length === 2) { d0 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); z0 = z; } }, {passive:true});
+  st.addEventListener('touchmove', e => { if (e.touches.length === 2 && d0) { e.preventDefault(); set(z0 * Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY) / d0); } }, {passive:false});
+  st.addEventListener('touchend', () => { d0 = 0; });
+}
+ACTIONS.zs = d => { const z = Number(d.z); VW.set(z === 0 ? 1 : VW.get() + z * 0.5); };
+ACTIONS.pickPt = d => {
+  const v = VW.f.vistas[0], p = v.puntos[Number(d.i)], all = v.puntos, iso = p.aisla ? all.find(x => x.id === p.aisla) : null;
+  const ico = p.tipo === 'peligro' ? ENERGY[p.energia] || '⚠️' : '🔒 Punto de aislamiento';
+  $('#info').innerHTML = `<h3 style="margin:0 0 6px">${esc(p.codigo || '')} · ${esc(p.nombre)}</h3><p style="margin:4px 0"><b>${esc(ico)}</b>${p.critico ? ' · <b style="color:#dc2626">Riesgo crítico</b>' : ''}</p>`
+    + (iso ? `<p style="margin:4px 0"><b>Se aísla en:</b> ${esc(iso.codigo || '')} · ${esc(iso.nombre)}</p>` : '')
+    + (p.disipar ? `<p style="margin:4px 0"><b>${p.tipo === 'peligro' ? 'Cómo eliminar la energía' : 'Cómo se aísla'}:</b> ${esc(p.disipar)}</p>` : '') + (p.comprobar ? `<p style="margin:4px 0"><b>Cómo comprobarlo:</b> ${esc(p.comprobar)}</p>` : '')
+    + (p.cap && VW.f.cuadro && VW.f.cuadro.img ? `<a class="btn ghost sm" href="#/ficha/${VW.mid}/cuadro?ap=${encodeURIComponent(p.cap)}">🔌 Ver en el cuadro (${esc(p.cap)})</a>` : '');
+  document.querySelectorAll('.mk').forEach(x => x.classList.toggle('on', x.dataset.i === d.i));
+};
+ACTIONS.pickAp = d => {
+  const c = VW.f.cuadro, a = c.aparatos.find(x => x.id === d.id), deps = ((VW.f.vistas || [])[0] || {puntos:[]}).puntos.filter(p => p.cap === a.id);
+  $('#info').innerHTML = `<h3 style="margin:0 0 6px">${esc(a.cod || '')} · ${esc(a.nombre)}</h3><p style="margin:4px 0"><b>Tipo:</b> ${esc(a.tipo || '—')}${a.corte ? ' · <b>Se corta:</b> ' + esc(a.corte) : ''}</p>${a.nota ? `<p style="margin:4px 0">${esc(a.nota)}</p>` : ''}`
+    + (deps.length ? `<p style="margin:4px 0"><b>Puntos de la máquina que dependen de él:</b></p><ul>${deps.map(p => `<li>${esc(p.codigo || '')} · ${esc(p.nombre)}</li>`).join('')}</ul>` : '');
+  document.querySelectorAll('.ap').forEach(x => x.classList.toggle('on', x.dataset.id === d.id));
+};
+function vFichaDibujo(mid, tab) {
+  const m = machine(mid), f = S.fichas[mid], d = f.data || {}; VW = {f:d, mid};
+  const head = `<p><a href="#/m/${mid}">← ${esc(m.name)}</a></p><h1 style="margin-bottom:4px">${esc(m.name)}</h1>${fichaTabs(mid, d, tab)}`;
+  if (tab === 'maquina') {
+    const v = (d.vistas || [])[0]; if (!v || !v.img) return render(head + '<div class="banner amber">Esta ficha no tiene dibujo de la máquina.</div>');
+    const mk = v.puntos.map((p, i) => `<button class="mk ${p.tipo === 'aislamiento' ? 'iso' : ''} ${p.critico ? 'crit' : ''}" data-act="pickPt" data-i="${i}" style="left:${p.x * 100}%;top:${p.y * 100}%" title="${esc(p.nombre)}">${p.tipo === 'aislamiento' ? '🔒' : (ENERGY[p.energia] || '⚠️').split(' ')[0]}</button>`).join('');
+    const leg = ['electrica', 'neumatica', 'hidraulica', 'termica', 'gravedad', 'quimica', 'otra'].filter(k => v.puntos.some(p => p.energia === k)).map(k => `<span style="margin-right:12px">${ENERGY[k]}</span>`).join('') + (v.puntos.some(p => p.tipo === 'aislamiento') ? '<span>🔒 Aislamiento</span>' : '');
+    render(head + `<h3 style="margin:6px 0">${esc(v.titulo || 'Vista')}</h3><p class="mut" style="margin:0 0 6px">${leg}</p>` + stageHtml(v.img, mk));
+  } else {
+    const c = d.cuadro; if (!c || !c.img) return render(head + '<div class="banner amber">Esta ficha no tiene dibujo del cuadro.</div>');
+    const ap = c.aparatos.map(a => `<div class="ap" data-act="pickAp" data-id="${esc(a.id)}" style="left:${a.b[0] / c.w * 100}%;top:${a.b[1] / c.h * 100}%;width:${(a.b[2] - a.b[0]) / c.w * 100}%;height:${(a.b[3] - a.b[1]) / c.h * 100}%" title="${esc(a.cod || a.nombre)}"></div>`).join('');
+    render(head + '<p class="mut" style="margin:0 0 6px">Toca un aparato del cuadro para ver qué es y qué se corta.</p>' + stageHtml(c.img, ap));
+    const q = new URLSearchParams((location.hash.split('?')[1] || '')).get('ap'); if (q && c.aparatos.some(a => a.id === q)) ACTIONS.pickAp({id:q});
+  }
+  stageInit();
+}
+function vFichaView(mid, tab) {
+  if (tab && tab.split('?')[0] !== '' && S.fichas[mid]) return vFichaDibujo(mid, tab.split('?')[0]);
   const m = machine(mid); if (!m) return render('<h1>Máquina no encontrada</h1>');
   const f = S.fichas[mid]; if (!f) return render(`<h1>${esc(m.name)}</h1><div class="banner amber">Esta máquina todavía no tiene ficha.</div><div class="btns"><a class="btn ghost" href="#/m/${mid}">Volver</a>${canAdmin() ? `<a class="btn" href="#/admin/ficha/${mid}">Completar ficha</a>` : ''}</div>`);
   const d = f.data || emptyFicha(), E = d.E || [], pres = FE_ORDER.filter(k => (d.energias || {})[k] && d.energias[k].presente);
   const ph = (p, w) => p ? `<img class="zoomable" data-act="zoom" data-src="${esc(urlOf(p))}" src="${esc(urlOf(p))}" style="height:${w || 96}px;border-radius:8px;margin:4px 6px 0 0" alt="">` : '';
   const sec = (t, body) => `<h2>${t}</h2>${body}`;
   const ul = a => a.length ? '<ul>' + a.map(x => `<li>${typeof x === 'string' ? esc(x) : `<b>${esc(x.n)}</b>${x.d ? ' — ' + esc(x.d) : ''}`}</li>`).join('') + '</ul>' : '<p class="mut">—</p>';
-  let h = `<div class="noprint btns"><button class="btn" onclick="window.print()">🖨️ Imprimir / guardar PDF</button><a class="btn ghost" href="javascript:history.back()">Volver</a></div>
+  let h = `<div class="noprint btns"><button class="btn" onclick="window.print()">🖨️ Imprimir / guardar PDF</button><a class="btn ghost" href="javascript:history.back()">Volver</a></div>${fichaTabs(mid, d, '')}
   <div class="guide"><div class="rephead"><img src="logo-newell.png" alt="newell BRANDS"><div class="rt"><b>Ficha de consignación</b>${esc(d.registro || 'FC-SE')} · Ed. ${esc(d.edicion || f.edition || 1)}<br>Planta de Sagunto</div></div>
     <h1 style="margin-top:0">${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${f.status === 'completa' ? 'Ficha completa' : '⚠️ Borrador'}${d.fecha ? ' · ' + esc(d.fecha) : ''}</p>
     <div class="callout"><b>Si no se puede realizar o verificar el bloqueo de las fuentes de energía, NO CONTINÚE.</b> Notifique inmediatamente a su supervisor.</div>`;
@@ -1100,6 +1155,12 @@ async function vFichaEdit(mid, step) {
   } else if (step === 'eventos') {
     h += `<div class="card"><div class="fld"><label>Eventos que requieren consignación (LOTO) — uno por línea</label><textarea id="fev" rows="5" placeholder="Reparación de componentes eléctricos&#10;Mantenimiento preventivo">${esc((d.eventos || []).join('\n'))}</textarea></div>
       <div class="fld"><label>Excepciones para tareas de servicio menor — una por línea</label><textarea id="fex" rows="3">${esc((d.excepciones || []).join('\n'))}</textarea></div></div>` + save();
+  } else if (step === 'dibujos') {
+    const v = (d.vistas || [])[0], n = v ? v.puntos.length : 0, c = d.cuadro;
+    h += `<p class="mut">Dibujos opcionales para la guía: la máquina con sus puntos y el cuadro eléctrico con sus aparatos. Los dibujos se preparan fuera de la app y aquí se suben.</p>
+      <div class="card"><h3>🏭 Dibujo de la máquina</h3>${v && v.img ? plainImg(v.img, 'th') : '<p class="mut">Sin dibujo</p>'}<p class="mut">${n} puntos definidos</p><a href="#" class="btn ghost sm" data-act="fDraw" data-m="${mid}" data-w="maquina">${v && v.img ? 'Cambiar dibujo' : 'Subir dibujo'}</a></div>
+      <div class="card"><h3>🔌 Dibujo del cuadro</h3>${c && c.img ? plainImg(c.img, 'th') : '<p class="mut">Sin dibujo</p>'}<p class="mut">${c ? (c.aparatos || []).length : 0} aparatos definidos</p><a href="#" class="btn ghost sm" data-act="fDraw" data-m="${mid}" data-w="cuadro">${c && c.img ? 'Cambiar dibujo' : 'Subir dibujo'}</a></div>
+      <p class="mut">Los puntos y aparatos se cargan con el script de importación; el editor para colocarlos tocando el dibujo llegará en la siguiente fase.</p>` + save('Seguir →');
   } else if (step === 'cabecera') {
     const fld = (k, l, ty) => `<div class="fld"><label>${l}</label><input id="fc-${k}" type="${ty || 'text'}" value="${esc(d[k] ?? '')}"></div>`;
     h += `<div class="card">${fld('registro', 'Registro (ej. FC-SE-012)')}${fld('edicion', 'Edición', 'number')}${fld('fecha', 'Fecha de la edición')}${fld('redactor', 'Redacta')}${fld('verificador', 'Verifica')}${fld('aprobador', 'Aprueba')}</div>` + save();
@@ -1126,6 +1187,11 @@ ACTIONS.fSave = async d => {
   });
   toast('Guardado ✔');
   if (d.next) location.hash = `#/admin/ficha/${mid}/${d.next}`; else route();
+};
+ACTIONS.fDraw = async d => {
+  const r = await formModal({title:d.w === 'maquina' ? 'Dibujo de la máquina' : 'Dibujo del cuadro', values:{}, fields:[{k:'img', label:'Imagen (PNG o JPG)', type:'photo'}]}); if (!r || !r.img) return;
+  await saveF(d.m, x => { if (d.w === 'maquina') { x.vistas = x.vistas && x.vistas.length ? x.vistas : [{id:'v1', titulo:'Vista frontal', puntos:[]}]; x.vistas[0].img = r.img; } else { x.cuadro = x.cuadro || {w:0, h:0, aparatos:[]}; x.cuadro.img = r.img; } });
+  await ensureUrls([r.img]); toast('Dibujo guardado ✔'); route();
 };
 ACTIONS.fPoint = async d => {
   const f = getF(d.m), cur = d.id ? (f.data.E || []).find(e => e.id === d.id) : {k:d.k, verif:(VERIFY_SUG[d.k] || [''])[0] || ''};
