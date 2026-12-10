@@ -1,15 +1,14 @@
 /* =====================================================================
-   Capa de datos de la GUÍA (visor de máquinas, cuadro y procedimiento LOTO).
-   El visor original usa una base de documentos tipo Firestore (colecciones
-   «nodos» y «fichas») y un almacén de archivos. Aquí se implementan sobre
-   Supabase: tabla guia_docs (col, id, data) y bucket privado «fotos»
-   (carpeta guia/). Sin CONFIG.SUPABASE_URL funciona en local (pruebas).
-   Edita solo el administrador; los demás usuarios activos consultan.
+   Capa de datos de la GUÍA sobre Supabase: tabla guia_docs (col, id, data)
+   y bucket privado «fotos» (carpeta guia/). En modo local (demo) usa
+   localStorage. Edita solo el administrador; los demás usuarios consultan.
+   guiaDataMake({sb, uid, role, local, machines}) -> objeto tipo «claude»
    ===================================================================== */
-(function () {
-  const CFG = window.CONFIG || {}, LOCAL = !CFG.SUPABASE_URL || !window.supabase;
+function guiaDataMake(env) {
+  const LOCAL = !!env.local;
   const hex32 = () => (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '') : (Date.now().toString(16) + Math.random().toString(16).slice(2)).padEnd(32, '0').slice(0, 32));
-  let sb = null, uid = null, role = 'tecnico', ready = null;
+  const sb = env.sb || null, uid = env.uid || null, role = env.role || 'tecnico';
+  let lastErr = '';
   const mem = new Map(), signed = new Map();   // archivos en memoria (modo local) y URLs firmadas
 
   /* ---------- almacén de documentos ---------- */
@@ -87,35 +86,24 @@
       return {id};
     }
   };
-  window.__blobUrl = async id => {
+  const blobUrl = async id => {
     if (LOCAL) return mem.has(id) ? URL.createObjectURL(mem.get(id)) : null;
     const c = signed.get(id); if (c && Date.now() - c.t < 50 * 60e3) return c.u;
     const {data} = await sb.storage.from('fotos').createSignedUrl('guia/' + id, 3600);
     if (!data || !data.signedUrl) return null; signed.set(id, {u:data.signedUrl, t:Date.now()}); return data.signedUrl;
   };
-  window.__fetchPath = async path => {
+  const fetchPath = async path => {
     if (LOCAL) throw new Error('local');
     const {data, error} = await sb.storage.from('fotos').download(path);
     if (error || !data) throw new Error('falta'); return new Uint8Array(await data.arrayBuffer());
   };
-  window.__blobBytes = async id => {
+  const blobBytes = async id => {
     if (LOCAL) { const b = mem.get(id); if (!b) throw new Error('falta'); return new Uint8Array(await b.arrayBuffer()); }
     const {data, error} = await sb.storage.from('fotos').download('guia/' + id);
     if (error || !data) throw new Error('falta'); return new Uint8Array(await data.arrayBuffer());
   };
 
-  /* ---------- usuario y sesión ---------- */
-  async function init() {
-    if (LOCAL) { role = 'admin'; uid = 'local'; return; }
-    const key = ['sb-consig-gestor', 'sb-consig-tecnico'].find(k => localStorage.getItem(k)) || 'sb-consig-gestor';
-    sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {auth:{storageKey:key, persistSession:true, autoRefreshToken:true}});
-    const {data} = await sb.auth.getSession();
-    if (!data.session) throw new Error('nologin');
-    uid = data.session.user.id;
-    const {data: p} = await sb.from('profiles').select('role,active').eq('id', uid).maybeSingle();
-    if (!p || !p.active) throw new Error('inactive');
-    role = p.role;
-  }
+  /* ---------- usuario ---------- */
   const user = {
     async id() { return uid; },
     async canEdit() { return role === 'admin'; },
@@ -130,15 +118,24 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = filename; document.body.appendChild(a); a.click(); a.remove();
     }
   };
-  window.__guiaRole = () => role;
-  window.claude = {use: async name => {
-    ready = ready || init();
-    try { await ready; } catch (e) { window.__guiaErr = e.message; throw e; }
-    if (name === 'db') return db;
-    if (name === 'user') return user;
-    if (name === 'assets') return assets;
-    if (name === 'downloads') return dl;
-    throw new Error('no disponible');
-  }};
-  window.__guiaReady = () => (ready = ready || init());
-})();
+  // en modo local (demo) sin datos, el árbol sale de las máquinas de la app
+  if (LOCAL && env.machines && !Object.keys(loc().nodos || {}).length) {
+    const d = loc(), N = d.nodos = {}, P = 'planta'; N[P] = {codigo:'', nombre:'Planta Sagunto', tipo:'planta', padre:null, orden:0};
+    env.machines.forEach((m, i) => { const p = String(m.area || 'Otras').split('›').map(x => x.trim()); let par = P;
+      p.slice(0, 2).forEach((n, j) => { const id = 'n_' + p.slice(0, j + 1).join('_'); if (!N[id]) N[id] = {codigo:'', nombre:n, tipo:j ? 'grupo' : 'zona', padre:par, orden:i}; par = id; });
+      N[m.code || m.id] = {codigo:m.code || m.id, nombre:m.name, tipo:'maquina', padre:par, orden:i}; });
+    saveLoc(d);
+  }
+  return {
+    use: async name => {
+      if (!LOCAL && !uid) { lastErr = 'nologin'; throw new Error('nologin'); }
+      if (name === 'db') return db;
+      if (name === 'user') return user;
+      if (name === 'assets') return assets;
+      if (name === 'downloads') return dl;
+      throw new Error('no disponible');
+    },
+    blobUrl, blobBytes, fetchPath,
+    err: () => lastErr
+  };
+}
