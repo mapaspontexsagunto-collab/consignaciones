@@ -220,7 +220,7 @@ const DEF_AVISAR = ['El jefe de sección de mantenimiento', 'Encargado de produc
 const DEF_EQUIPO = [{n:'Señalización de la zona de intervención', d:'Señales, 2 candados y elementos de consignación'}, {n:'EPI', d:'Protector de oídos, gafas y calzado de seguridad'}];
 const DEF_RIESGOS = {electrica:{n:'Eléctrico', d:'Contacto con partes vivas desnudas, cortocircuito, arco eléctrico, quemaduras, electrificación, electrocución, etc.'}, neumatica:{n:'Fuga de fluido (aire comprimido)', d:'Aire comprimido.'}, hidraulica:{n:'Fuga de fluido (hidráulico)', d:'Fluido hidráulico a presión.'}, termica:{n:'Quemaduras', d:'Superficies o fluidos calientes.'}, gravedad:{n:'Caída o movimiento por gravedad', d:'Piezas o cargas suspendidas.'}, quimica:{n:'Químico', d:'Contacto con productos químicos.'}};
 const DEF_MOV = {n:'Movimiento inesperado', d:'Por accionamiento normal (eléctrico, neumático, etc.).'};
-const FICHA_STEPS = [['energias','1 · Energías'], ['avisos','2 · Avisos y riesgos'], ['puntos','3 · Puntos'], ['eventos','4 · Eventos'], ['dibujos','5 · Dibujos'], ['cabecera','6 · Cabecera'], ['revisar','7 · Revisar']];
+const FICHA_STEPS = [['energias','1 · Energías'], ['avisos','2 · Avisos y riesgos'], ['puntos','3 · Puntos'], ['eventos','4 · Eventos'], ['cabecera','5 · Cabecera'], ['revisar','6 · Revisar']];
 const PT_PHOTOS = ['foto','antes','despues','bloqFoto','disipFoto','verifFoto'];
 const emptyFicha = () => ({energias:{}, avisar:[...DEF_AVISAR], riesgos:[], equipo:DEF_EQUIPO.map(x => ({...x})), E:[], eventos:[], excepciones:['Sin excepciones'], redactor:'', verificador:'', aprobador:'', fecha:'', registro:'FC-SE-', edicion:1});
 const fichaPaths = d => !d ? [] : [...(d.excel && d.excel.path ? [d.excel.path] : []), ...((d.excelHist || []).map(x => x.path).filter(Boolean)), ...(d.E || []).flatMap(e => PT_PHOTOS.map(k => e[k]).filter(Boolean)), ...(d.vistas || []).map(v => v.img).filter(Boolean), ...(d.cuadro && d.cuadro.img ? [d.cuadro.img] : [])];
@@ -683,7 +683,7 @@ async function route() {
     else if (a === 'p') await vPermit(p[1]);
     else if (a === 'permisos') await vHistory();
     else if (a === 'guia') { if (p[1] === 'm') await vFichaView(p[2], p[3]); else location.replace('#/'); }
-    else if (a === 'ficha') await vFichaView(p[1], p[2]);
+    else if (a === 'ficha') { const mm = machine(p[1]); location.replace(mm && mm.code ? 'guia.html#' + encodeURIComponent(mm.code) : '#/'); }
     else if (a === 'parte') await vParte(p[1]);
     else if (a === 'etiquetas') vLabels();
     else if (a === 'admin') await vAdmin(p[1] || 'fichas', p[2], p[3]);
@@ -1316,6 +1316,7 @@ async function vFichaEdit(mid, step) {
     h += `<div class="card">${fld('registro', 'Registro (ej. FC-SE-012)')}${fld('edicion', 'Edición', 'number')}${fld('fecha', 'Fecha de la edición')}${fld('redactor', 'Redacta')}${fld('verificador', 'Verifica')}${fld('aprobador', 'Aprueba')}</div>` + save();
   } else {
     h += `<div class="card"><h3>Estado de la ficha</h3>${pr.miss.length ? `<p>Para poder marcarla como completa falta:</p><ul>${pr.miss.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p>✅ Todo lo necesario está relleno.</p>'}</div>
+      <div class="btns"><a href="#" class="btn big" data-act="fPublish" data-m="${mid}">📤 Publicar en la guía</a></div><p class="mut">Genera el Excel FC-SE con estos datos y lo carga en la guía de la máquina: la pestaña Consignación y el Excel se rellenan solos. Los dibujos de la máquina y del cuadro se suben y se editan en la guía.</p>
       <div class="btns">${S.fichas[mid] && S.fichas[mid].status === 'completa' ? `<a href="#" class="btn ghost" data-act="fDraft" data-m="${mid}">Volver a borrador</a>` : `<a href="#" class="btn big green" data-act="fComplete" data-m="${mid}" ${pr.miss.length ? 'style="opacity:.5"' : ''}>✔ Marcar ficha como completa</a>`}<a class="btn ghost" href="#/ficha/${mid}">📄 Ver la ficha</a></div>
       <p class="mut">Si editas una ficha completa, vuelve a borrador hasta que la marques de nuevo. Los permisos ya hechos conservan la edición con la que se hicieron.</p>`;
   }
@@ -1542,6 +1543,14 @@ ACTIONS.fExcel = async d => {
     toast('Excel generado ✔'); if (r.warn.length) alert('Avisos del Excel:\n\n' + [...new Set(r.warn)].join('\n'));
   } finally { if (btn) btn.textContent = '📊 Descargar Excel FC-SE'; }
 };
+ACTIONS.fPublish = async d => {
+  const m = machine(d.m); if (!m || !m.code) throw new Error('La máquina necesita código para publicarla en la guía');
+  if (DEMO) throw new Error('La guía solo está disponible con la base de datos real');
+  toast('Generando el Excel…'); await ensureUrls(fichaPaths((S.fichas[d.m] || {}).data));
+  const r = await buildExcel(d.m), path = await API.uploadDoc(r.blob);
+  if (r.warn.length) alert('Avisos del Excel:\n\n' + [...new Set(r.warn)].join('\n'));
+  location.href = `guia.html#${encodeURIComponent(m.code)}?import=${encodeURIComponent(path)}`;
+};
 ACTIONS.evAdd = () => { const f = getF(location.hash.split('/')[3]).data, pres = FE_ORDER.filter(k => (f.energias || {})[k] && f.energias[k].presente); $('#evrows').insertAdjacentHTML('beforeend', evRow('', [], pres)); };
 ACTIONS.evDel = (d, b) => { b.closest('.evr').remove(); };
 ACTIONS.dlDoc = async d => {
@@ -1650,7 +1659,11 @@ async function vWorkspace(tabsHtml, sel, vt) {
   const m = sel && machine(sel); if (!m) return;
   const r = rows.find(x => x.m.id === sel), f = r.f, d = (f && f.data) || {};
   window.RT = () => $('#wmain');
-  try { if (vt === 'maquina' || vt === 'cuadro') vFichaDibujo(sel, vt); else vFichaView(sel, ''); } finally { window.RT = null; }
+  window.RT = null;
+  const gu = `guia.html#${encodeURIComponent(m.code || '')}`;
+  $('#wmain').innerHTML = `<div class="card"><h3>${esc(m.name)}</h3><p class="mut" style="margin:0 0 12px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''}</p>
+    <p>La ficha visual de la máquina (dibujo, cuadro, consignación y Excel) está en la <b>Guía LOTO</b>. Aquí se rellenan los <b>datos</b> con el formulario y se publican en la guía.</p>
+    <div class="btns" style="flex-direction:column;align-items:stretch"><a class="btn big" href="${gu}">📖 Ver en la guía</a><a class="btn big green" href="#/admin/ficha/${sel}">✏️ ${f ? 'Rellenar / editar datos' : 'Rellenar datos de la máquina'}</a>${f ? `<a href="#" class="btn big ghost" data-act="fPublish" data-m="${sel}">📤 Publicar en la guía</a>` : ''}</div></div>`;
   const pts = (d.E || []).length, vp = ((d.vistas || [])[0] || {puntos:[]}).puntos.length, ap = ((d.cuadro || {}).aparatos || []).length;
   $('#wside').innerHTML = `<div class="card"><h3>${esc(m.name)}</h3><p class="mut" style="margin:0 0 8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''}</p>${fichaBadge(f)}${f ? `<div class="bar" style="margin:10px 0 4px"><i style="width:${r.pr.pct}%"></i></div><small>${r.pr.pct}% completada</small>` : ''}
     ${r.pr.miss && r.pr.miss.length ? `<p style="margin:10px 0 4px"><b>Falta:</b></p><ul style="margin:0;padding-left:18px">${r.pr.miss.slice(0, 6).map(x => `<li><small>${esc(x)}</small></li>`).join('')}</ul>` : ''}</div>

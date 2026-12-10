@@ -462,6 +462,11 @@ html.zvopen,html.zvopen body{overflow:hidden}
     const {data} = await sb.storage.from('fotos').createSignedUrl('guia/' + id, 3600);
     if (!data || !data.signedUrl) return null; signed.set(id, {u:data.signedUrl, t:Date.now()}); return data.signedUrl;
   };
+  window.__fetchPath = async path => {
+    if (LOCAL) throw new Error('local');
+    const {data, error} = await sb.storage.from('fotos').download(path);
+    if (error || !data) throw new Error('falta'); return new Uint8Array(await data.arrayBuffer());
+  };
   window.__blobBytes = async id => {
     if (LOCAL) { const b = mem.get(id); if (!b) throw new Error('falta'); return new Uint8Array(await b.arrayBuffer()); }
     const {data, error} = await sb.storage.from('fotos').download('guia/' + id);
@@ -1536,7 +1541,7 @@ async function saveImgCopy(file,id){}
     const m=Object.values(nn).filter(isMachine).length,f=Object.values(nn).filter(n=>n.ficha).length;
     $('#status').textContent=`${m} máquinas · ${f} con imágenes`;
     if(S.sel&&!nn[S.sel]){S.sel=null;}
-    if(!window.__deep){window.__deep=1;const h=decodeURIComponent((location.hash||'').slice(1));const k=Object.keys(nn).find(i=>i===h||String(nn[i].codigo)===h);if(k){let p=nn[k].padre;while(p&&nn[p]){S.open.add(p);p=nn[p].padre;}selectNode(k);}}
+    if(!window.__deep){window.__deep=1;const hh=decodeURIComponent((location.hash||'').slice(1)).split('?'),h=hh[0],imp=new URLSearchParams(hh[1]||'').get('import');const k=Object.keys(nn).find(i=>i===h||String(nn[i].codigo)===h);if(k){let p=nn[k].padre;while(p&&nn[p]){S.open.add(p);p=nn[p].padre;}selectNode(k);if(imp&&window.__fetchPath){history.replaceState(null,'','#'+h);setTimeout(async()=>{try{toast('Publicando el Excel generado…');const b=await window.__fetchPath(imp);await uploadXlsx(new File([b],'FC-SE_'+h+'_generado.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));}catch(e){toast('No se pudo publicar el Excel en la guía');}},900);}}}
     renderTree();renderMain();renderSide();
   },err=>{$('#status').textContent='No se pudo cargar el árbol';$('#tree').innerHTML='<div class="skel">No se pudo cargar el árbol. Recarga la página.</div>';});
 })();
