@@ -126,6 +126,11 @@ details.card summary{cursor:pointer;font-weight:700}
 .rephead img{height:46px;width:auto}
 .rephead .rt{text-align:right;font-size:12px;line-height:1.35}
 .rephead .rt b{display:block;color:var(--blue);text-transform:uppercase;font-size:13px}
+table.rh{width:100%;border:1.5px solid #000;border-collapse:collapse;margin:0 0 14px;table-layout:fixed}
+table.rh td{border:1px solid #000;padding:6px 8px;vertical-align:middle;color:#000;background:#fff}
+table.rh .rh1{width:24%;text-align:center;font-size:12px}table.rh .rh1 img{height:40px;width:auto;margin-bottom:6px}
+table.rh .rh2{text-align:center;font-size:15px;font-weight:700}table.rh .rh2 b{font-size:20px}
+table.rh .rh3{width:26%;font-size:11px;line-height:1.35}
 .guide{font-family:Arial,sans-serif;color:var(--ink)}
 .guide h1{color:var(--blue)} .guide h2{color:var(--blue);border-bottom:1px solid var(--line);padding-bottom:3px}
 .guide table th{background:var(--blue);color:#fff;border-color:var(--blue)}
@@ -3258,7 +3263,7 @@ async function vParte(id) {
   const yes = (list, vals) => list.map(([k, t]) => `${vals && vals[k] ? '☑' : '☐'} ${esc(t)}`).join('<br>');
   render(`<div class="noprint btns"><button class="btn" data-act="printDoc">🖨️ Imprimir / guardar PDF</button><a class="btn ghost" href="javascript:history.back()">Volver</a></div>
   <div class="guide">
-    <div class="rephead"><img src="logo-newell.png" alt="newell BRANDS"><div class="rt"><b>Consignación de energías peligrosas</b>Registro FPSEG-CTR 39/1 · Ed. 1<br>Planta de Sagunto</div></div>
+    <table class="rh"><tr><td class="rh1"><img src="logo-newell.png" alt="newell BRANDS"><br>PLANTA DE SAGUNTO</td><td class="rh2"><b>REGISTRO</b><br>CONSIGNACIÓN DE ENERGÍAS PELIGROSAS</td><td class="rh3">FPSEG-CTR39/1<br>Ed.: 1<br>FECHA: 22/09/2022<br>PAGINA: 1/1<br>Revisión: 27/01/2026</td></tr></table>
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h1 style="margin:0">Parte de consignación ${code(p)}</h1><b style="font-size:18px">${esc(p.machine_name)}</b><br><small>Estado: ${esc(STATUS[p.status][0])}</small></div><div style="text-align:right"><small>Impreso el ${new Date().toLocaleString('es-ES', {dateStyle:'short', timeStyle:'short'})}</small></div></div>
     <h2>Datos del trabajo</h2>
     <table><tr><th style="width:30%">Alcance</th><td>${esc(scopeText(p))}</td></tr>
