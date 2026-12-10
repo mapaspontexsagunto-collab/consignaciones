@@ -1758,6 +1758,26 @@ ACTIONS.fPublish = async d => {
     toast('Guía actualizada ✔'); route();
   } catch (e) { if (iv) clearInterval(iv); try { if (g) g.destroy(); } catch (x) {} if (host) host.remove(); pubOv(e.message || 'Error desconocido', true); }
 };
+const keepAvisos = x => { if ($('#fa')) { x.avisar = lines($('#fa').value); x.riesgos = lines($('#fr').value).map(nd); x.equipo = lines($('#fq').value).map(nd); } };
+ACTIONS.eqToggle = async (d, el) => {
+  await saveF(d.m, x => { keepAvisos(x); x.eqCat = x.eqCat || []; const i = x.eqCat.findIndex(q => q.id === d.id); if (el.checked && i < 0) x.eqCat.push({id:d.id}); else if (!el.checked && i >= 0) x.eqCat.splice(i, 1); });
+  route();
+};
+ACTIONS.eqCant = async d => {
+  await saveF(d.m, x => { keepAvisos(x); x.eqCat = x.eqCat || []; const i = x.eqCat.findIndex(q => q.id === d.id); if (i < 0) return; const n = (x.eqCat[i].q || 1) + Number(d.d); if (n < 1) x.eqCat.splice(i, 1); else x.eqCat[i].q = n; });
+  route();
+};
+ACTIONS.fAddEnergy = async d => {
+  await saveF(d.m, x => { x.energias = x.energias || {}; const v = x.energias[d.k] || {}; x.energias[d.k] = {presente:true, valor:v.valor || ''};
+    if (DEF_RIESGOS[d.k] && !(x.riesgos || []).some(r => r.n === DEF_RIESGOS[d.k].n)) (x.riesgos = x.riesgos || []).push({...DEF_RIESGOS[d.k]}); });
+  await ACTIONS.fPoint({m:d.m, k:d.k});
+};
+ACTIONS.eqFoto = async d => {
+  let foto = '';
+  if (!d.quitar) { const r = await formModal({title:'Foto del elemento', values:{}, fields:[{k:'foto', label:'Foto del elemento real', type:'photo'}]}); if (!r || !r.foto) return; foto = r.foto; }
+  await saveF(d.m, x => { keepAvisos(x); const q = (x.eqCat || []).find(q => q.id === d.id); if (q) { if (foto) q.foto = foto; else delete q.foto; } });
+  route();
+};
 ACTIONS.evAdd = () => { const f = getF(location.hash.split('/')[3]).data, pres = FE_ORDER.filter(k => (f.energias || {})[k] && f.energias[k].presente); $('#evrows').insertAdjacentHTML('beforeend', evRow('', [], pres)); };
 ACTIONS.evDel = (d, b) => { b.closest('.evr').remove(); };
 ACTIONS.dlDoc = async d => {
