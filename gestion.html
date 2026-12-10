@@ -223,7 +223,8 @@ const DEF_MOV = {n:'Movimiento inesperado', d:'Por accionamiento normal (eléctr
 const FICHA_STEPS = [['energias','1 · Energías'], ['avisos','2 · Avisos y riesgos'], ['puntos','3 · Puntos'], ['eventos','4 · Eventos'], ['dibujos','5 · Dibujos'], ['cabecera','6 · Cabecera'], ['revisar','7 · Revisar']];
 const PT_PHOTOS = ['foto','antes','despues','bloqFoto','disipFoto','verifFoto'];
 const emptyFicha = () => ({energias:{}, avisar:[...DEF_AVISAR], riesgos:[], equipo:DEF_EQUIPO.map(x => ({...x})), E:[], eventos:[], excepciones:['Sin excepciones'], redactor:'', verificador:'', aprobador:'', fecha:'', registro:'FC-SE-', edicion:1});
-const fichaPaths = d => !d ? [] : [...(d.E || []).flatMap(e => PT_PHOTOS.map(k => e[k]).filter(Boolean)), ...(d.vistas || []).map(v => v.img).filter(Boolean), ...(d.cuadro && d.cuadro.img ? [d.cuadro.img] : [])];
+const fichaPaths = d => !d ? [] : [...(d.excel && d.excel.path ? [d.excel.path] : []), ...((d.excelHist || []).map(x => x.path).filter(Boolean)), ...(d.E || []).flatMap(e => PT_PHOTOS.map(k => e[k]).filter(Boolean)), ...(d.vistas || []).map(v => v.img).filter(Boolean), ...(d.cuadro && d.cuadro.img ? [d.cuadro.img] : [])];
+const evRow = (txt, marks, pres) => `<div class="evr" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><input class="evt" style="flex:1;min-width:200px" value="${esc(txt)}" placeholder="Ej. Mantenimiento preventivo">${pres.map(k => `<label class="chk" style="white-space:nowrap"><input type="checkbox" class="evk" data-k="${k}" ${marks.includes(k) ? 'checked' : ''}> ${ENERGY[k]}</label>`).join('')}<a href="#" class="btn sm red" data-act="evDel">✕</a></div>`;
 const lines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
 const nd = t => { const i = t.indexOf(':'); return i < 0 ? {n:t.trim(), d:''} : {n:t.slice(0, i).trim(), d:t.slice(i + 1).trim()}; };
 const fichaBadge = f => !f ? '<span class="pill gray">Sin ficha</span>' : f.status === 'completa' ? '<span class="pill green">Completa</span>' : '<span class="pill amber">Borrador</span>';
@@ -372,6 +373,7 @@ function makeDemo() {
       db.photos.push({id:uid(), permit_id:pid, kind, point_id:pointId || null, url, taken_by:cur().id, taken_at:now()}); save();
     },
     async uploadCatalogPhoto(blob) { return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); }); },
+    async uploadDoc(blob) { return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); }); },
     async uploadSig(blob) { return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); }); },
     async saveFicha(mid, patch) { db.fichas = db.fichas || []; let f = db.fichas.find(x => x.machine_id === mid); if (!f) { f = {machine_id:mid, status:'borrador', edition:1, data:{}}; db.fichas.push(f); } Object.assign(f, clone(patch), {updated_at:now()}); save(); return clone(f); },
     async signUrls() { return {}; },
@@ -425,6 +427,12 @@ function makeSupabase() {
     async uploadSig(blob, pid) {
       const path = `firmas/${pid}-${Date.now()}.png`;
       const up = await sb.storage.from('fotos').upload(path, blob, {contentType:'image/png'});
+      if (up.error) throw new Error(up.error.message);
+      return path;
+    },
+    async uploadDoc(blob) {
+      const path = `docs/${uid()}.xlsx`;
+      const up = await sb.storage.from('fotos').upload(path, blob, {contentType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
       if (up.error) throw new Error(up.error.message);
       return path;
     },
@@ -1081,6 +1089,7 @@ async function vHistory() {
 }
 
 /* ===================== FICHA: VISOR (técnicos y responsables) ===================== */
+const evTable = (d, pres) => (d.eventos || []).length ? `<table><tr><th>Evento</th>${pres.map(k => `<th style="text-align:center">${ENERGY[k]}</th>`).join('')}</tr>${d.eventos.map((e, i) => `<tr><td>${esc(e)}</td>${pres.map(k => `<td style="text-align:center">${((d.evx || [])[i] || []).includes(k) ? '✔' : ''}</td>`).join('')}</tr>`).join('')}</table>` : '<p class="mut">—</p>';
 const fichaTabs = (mid, d, on) => {
   const t = [['', '📄 Procedimiento']]; if ((d.vistas || []).some(v => v.img)) t.push(['maquina', '🏭 Máquina']); if (d.cuadro && d.cuadro.img) t.push(['cuadro', '🔌 Cuadro']);
   const base = window.RT ? `#/admin/fichas/${mid}` : `#/ficha/${mid}`;
@@ -1089,7 +1098,7 @@ const fichaTabs = (mid, d, on) => {
 let VW = null;
 function stageHtml(img, inner) {
   return `<div class="zbar noprint"><button class="btn ghost sm" data-act="zs" data-z="-1">−</button><button class="btn ghost sm" data-act="zs" data-z="0">1×</button><button class="btn ghost sm" data-act="zs" data-z="1">＋</button><small class="mut" style="align-self:center">Pellizca o usa ＋ − para ampliar</small></div>
-  <div class="stage" id="stg"><div class="sin" id="sin"><img src="${esc(urlOf(img))}" alt="">${inner}</div></div><div id="info" class="card" style="margin-top:10px"><small class="mut">Toca un punto para ver el detalle.</small></div>`;
+  <div class="stage" id="stg"><div class="sin" id="sin"><img src="${esc(urlOf(img))}" alt="">${(VW && VW.edit) || !(VW && VW.f && VW.f.vistas && inner.includes('class="mk')) ? '' : '<svg id="lines" viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></svg>'}${inner}</div></div><div id="info" class="card" style="margin-top:10px"><small class="mut">Toca un punto para ver el detalle.</small></div>`;
 }
 function stageInit() {
   const st = $('#stg'), sin = $('#sin'); if (!st) return;
@@ -1100,12 +1109,18 @@ function stageInit() {
 }
 ACTIONS.zs = d => { const z = Number(d.z); VW.set(z === 0 ? 1 : VW.get() + z * 0.5); };
 ACTIONS.pickPt = d => {
-  const v = VW.f.vistas[0], p = v.puntos[Number(d.i)], all = v.puntos, iso = p.aisla ? all.find(x => x.id === p.aisla) : null;
+  const v = VW.f.vistas[0], i = Number(d.i), p = v.puntos[i], all = v.puntos, iso = p.aisla ? all.find(x => x.id === p.aisla) : null;
+  const deps = p.tipo === 'aislamiento' ? all.filter(x => x.aisla === p.id) : [], c = VW.f.cuadro, ap = c && c.img && p.cap ? (c.aparatos || []).find(a => a.id === p.cap) : null;
   const ico = p.tipo === 'peligro' ? ENERGY[p.energia] || '⚠️' : '🔒 Punto de aislamiento';
+  const ln = (a, b) => `<line x1="${a.x * 100}" y1="${a.y * 100}" x2="${b.x * 100}" y2="${b.y * 100}" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`;
+  const lines = p.tipo === 'aislamiento' ? deps.map(x => ln(p, x)).join('') : (iso ? ln(iso, p) : '');
+  const sv = $('#lines'); if (sv) sv.innerHTML = lines;
+  const crop = ap ? `<div style="position:relative;max-width:220px;margin:8px 0;line-height:0"><img src="${esc(urlOf(c.img))}" style="width:100%;border-radius:6px" alt=""><div style="position:absolute;left:${ap.b[0] / c.w * 100}%;top:${ap.b[1] / c.h * 100}%;width:${(ap.b[2] - ap.b[0]) / c.w * 100}%;height:${(ap.b[3] - ap.b[1]) / c.h * 100}%;border:3px solid #facc15;background:#facc1555;border-radius:3px"></div></div>` : '';
   $('#info').innerHTML = `<h3 style="margin:0 0 6px">${esc(p.codigo || '')} · ${esc(p.nombre)}</h3><p style="margin:4px 0"><b>${esc(ico)}</b>${p.critico ? ' · <b style="color:#dc2626">Riesgo crítico</b>' : ''}</p>`
     + (iso ? `<p style="margin:4px 0"><b>Se aísla en:</b> ${esc(iso.codigo || '')} · ${esc(iso.nombre)}</p>` : '')
-    + (p.disipar ? `<p style="margin:4px 0"><b>${p.tipo === 'peligro' ? 'Cómo eliminar la energía' : 'Cómo se aísla'}:</b> ${esc(p.disipar)}</p>` : '') + (p.comprobar ? `<p style="margin:4px 0"><b>Cómo comprobarlo:</b> ${esc(p.comprobar)}</p>` : '')
-    + (p.cap && VW.f.cuadro && VW.f.cuadro.img ? `<a class="btn ghost sm" href="#/ficha/${VW.mid}/cuadro?ap=${encodeURIComponent(p.cap)}">🔌 Ver en el cuadro (${esc(p.cap)})</a>` : '');
+    + (p.disipar ? `<p style="margin:4px 0"><b>${p.tipo === 'peligro' ? 'Cómo eliminar la energía' : 'Cómo se bloquea'}:</b> ${esc(p.disipar)}</p>` : '') + (p.comprobar ? `<p style="margin:4px 0"><b>Cómo comprobarlo:</b> ${esc(p.comprobar)}</p>` : '')
+    + (ap ? `<p style="margin:8px 0 0"><b>SU SITIO EN EL CUADRO</b> · ${esc(ap.cod || ap.id)} ${esc(ap.nombre)}</p>${crop}<a class="btn ghost sm" href="${VW.base}/cuadro?ap=${encodeURIComponent(p.cap)}">🔌 Ver en el cuadro</a>` : '')
+    + (deps.length ? `<p style="margin:10px 0 4px"><b>AL BLOQUEAR AQUÍ QUEDAN SIN ENERGÍA</b></p><ul style="margin:0;padding-left:18px">${deps.map(x => `<li>${esc(x.codigo || '')} · ${esc(x.nombre)}</li>`).join('')}</ul>` : '');
   document.querySelectorAll('.mk').forEach(x => x.classList.toggle('on', x.dataset.i === d.i));
 };
 ACTIONS.pickAp = d => {
@@ -1115,17 +1130,18 @@ ACTIONS.pickAp = d => {
   document.querySelectorAll('.ap').forEach(x => x.classList.toggle('on', x.dataset.id === d.id));
 };
 function vFichaDibujo(mid, tab) {
-  const m = machine(mid), f = S.fichas[mid], d = f.data || {}; VW = {f:d, mid};
+  const m = machine(mid), f = S.fichas[mid], d = f.data || {}; VW = {f:d, mid, base:window.RT ? `#/admin/fichas/${mid}` : `#/ficha/${mid}`};
   const head = (window.RT ? '' : `<p><a href="#/m/${mid}">← ${esc(m.name)}</a></p><h1 style="margin-bottom:4px">${esc(m.name)}</h1>`) + fichaTabs(mid, d, tab);
   if (tab === 'maquina') {
     const v = (d.vistas || [])[0]; if (!v || !v.img) return render(head + '<div class="banner amber">Esta ficha no tiene dibujo de la máquina.</div>');
     const mk = v.puntos.map((p, i) => `<button class="mk ${p.tipo === 'aislamiento' ? 'iso' : ''} ${p.critico ? 'crit' : ''}" data-act="pickPt" data-i="${i}" style="left:${p.x * 100}%;top:${p.y * 100}%" title="${esc(p.nombre)}">${p.tipo === 'aislamiento' ? '🔒' : (ENERGY[p.energia] || '⚠️').split(' ')[0]}</button>`).join('');
     const leg = ['electrica', 'neumatica', 'hidraulica', 'termica', 'gravedad', 'quimica', 'otra'].filter(k => v.puntos.some(p => p.energia === k)).map(k => `<span style="margin-right:12px">${ENERGY[k]}</span>`).join('') + (v.puntos.some(p => p.tipo === 'aislamiento') ? '<span>🔒 Aislamiento</span>' : '');
-    render(head + `<h3 style="margin:6px 0">${esc(v.titulo || 'Vista')}</h3><p class="mut" style="margin:0 0 6px">${leg}</p>` + stageHtml(v.img, mk));
+    const ed = canAdmin() ? `<div class="btns noprint" style="margin:6px 0"><a class="btn sm" href="#/admin/ficha/${mid}/editmaq">✏️ Editar puntos (añadir, mover o quitar)</a></div>` : '';
+    render(head + ed + `<h3 style="margin:6px 0">${esc(v.titulo || 'Vista')}</h3><p class="mut" style="margin:0 0 6px">${leg}</p>` + stageHtml(v.img, mk));
   } else {
     const c = d.cuadro; if (!c || !c.img) return render(head + '<div class="banner amber">Esta ficha no tiene dibujo del cuadro.</div>');
     const ap = c.aparatos.map(a => `<div class="ap" data-act="pickAp" data-id="${esc(a.id)}" style="left:${a.b[0] / c.w * 100}%;top:${a.b[1] / c.h * 100}%;width:${(a.b[2] - a.b[0]) / c.w * 100}%;height:${(a.b[3] - a.b[1]) / c.h * 100}%" title="${esc(a.cod || a.nombre)}"></div>`).join('');
-    render(head + '<p class="mut" style="margin:0 0 6px">Toca un aparato del cuadro para ver qué es y qué se corta.</p>' + stageHtml(c.img, ap));
+    render(head + (canAdmin() ? `<div class="btns noprint" style="margin:6px 0"><a class="btn sm" href="#/admin/ficha/${mid}/editcuadro">✏️ Editar aparatos</a></div>` : '') + '<p class="mut" style="margin:0 0 6px">Toca un aparato del cuadro para ver qué es y qué se corta.</p>' + stageHtml(c.img, ap));
     const q = new URLSearchParams((location.hash.split('?')[1] || '')).get('ap'); if (q && c.aparatos.some(a => a.id === q)) ACTIONS.pickAp({id:q});
   }
   stageInit();
@@ -1150,7 +1166,8 @@ function vFichaView(mid, tab) {
       <p><b>7 · Disipar:</b> ${esc(e.disipar || 'No aplica')}${e.espera ? ` · espera ${esc(e.espera)} min` : ''}<br>${ph(e.disipFoto, 80)}</p>
       <p><b>8 · Verificar ausencia de energía:</b> ${esc(e.verif || '—')}<br>${ph(e.verifFoto, 80)}</p></div>`).join('') || '<p class="mut">Sin puntos definidos</p>'}`).join(''));
   h += sec('Fase 3 · Desconsignación (etapa 9)', ul([{n:'Devolver el equipo a su condición inicial', d:'Retirar herramientas y elementos de mantenimiento; eliminar el material de consignación; retirar los carteles; asegurar que no hay nadie cerca en la puesta en marcha. Antes de dar corriente, informar de la finalización de los trabajos a las partes involucradas.'}, {n:'Probar el buen funcionamiento', d:'Asegurar que todos los dispositivos de seguridad funcionan y evaluar el estado de la máquina. Si no, empezar de nuevo con el procedimiento de consignación.'}]));
-  h += sec('Eventos que requieren consignación (LOTO)', ul(d.eventos || [])) + sec('Excepciones para tareas de servicio menor', ul(d.excepciones || []));
+  h += sec('Eventos que requieren consignación (LOTO)', evTable(d, pres)) + sec('Excepciones para tareas de servicio menor', ul(d.excepciones || []));
+  if (d.excel && d.excel.path) h += `<div class="card noprint" style="margin-top:14px"><b>📎 Documento oficial · Excel</b><br><small>${esc(d.excel.name)} · edición ${esc(d.excel.ed || '')} · subido ${esc(d.excel.fecha || '')}</small><div class="btns" style="margin:8px 0 0"><a href="#" class="btn sm ghost" data-act="dlDoc" data-p="${esc(d.excel.path)}" data-n="${esc(d.excel.name)}">⬇ Descargar Excel original</a></div>${(d.excelHist || []).length ? `<details style="margin-top:8px"><summary>Ediciones anteriores (${d.excelHist.length})</summary>${d.excelHist.map(x => `<p style="margin:4px 0"><small>${esc(x.name)} · ed. ${esc(x.ed || '')} · ${esc(x.fecha || '')} <a href="#" data-act="dlDoc" data-p="${esc(x.path)}" data-n="${esc(x.name)}">descargar</a></small></p>`).join('')}</details>` : ''}</div>`;
   h += `<div class="repfoot">Redacta: ${esc(d.redactor || '—')} · Verifica: ${esc(d.verificador || '—')} · Aprueba: ${esc(d.aprobador || '—')}. Newell Brands · Mapa Spontex Sagunto.</div></div>`;
   render(h);
 }
@@ -1285,8 +1302,10 @@ async function vFichaEdit(mid, step) {
     }
     h += `<div class="btns"><a class="btn big green" href="#/admin/ficha/${mid}/${next}">Seguir →</a></div>`;
   } else if (step === 'eventos') {
-    h += `<div class="card"><div class="fld"><label>Eventos que requieren consignación (LOTO) — uno por línea</label><textarea id="fev" rows="5" placeholder="Reparación de componentes eléctricos&#10;Mantenimiento preventivo">${esc((d.eventos || []).join('\n'))}</textarea></div>
-      <div class="fld"><label>Excepciones para tareas de servicio menor — una por línea</label><textarea id="fex" rows="3">${esc((d.excepciones || []).join('\n'))}</textarea></div></div>` + save();
+    const pres = FE_ORDER.filter(k => (d.energias || {})[k] && d.energias[k].presente);
+    h += `<div class="card"><label style="font-weight:700">Eventos que requieren consignación (LOTO)</label><p class="mut" style="margin:4px 0 10px">Escribe cada evento y marca la energía que hay que consignar en él. Las casillas sin marcar quedan en blanco en el Excel.</p><div id="evrows">${(d.eventos || []).map((e, i) => evRow(e, (d.evx || [])[i] || [], pres)).join('')}</div>
+      <a href="#" class="btn ghost sm" data-act="evAdd">+ Añadir evento</a>
+      <div class="fld" style="margin-top:14px"><label>Excepciones para tareas de servicio menor — una por línea</label><textarea id="fex" rows="3">${esc((d.excepciones || []).join('\n'))}</textarea></div></div>` + save();
   } else if (step === 'dibujos') {
     const v = (d.vistas || [])[0], n = v ? v.puntos.length : 0, c = d.cuadro;
     h += `<p class="mut">Dibujos opcionales para la guía: la máquina con sus puntos y el cuadro eléctrico con sus aparatos. Los dibujos se preparan fuera de la app y aquí se suben.</p>
@@ -1314,7 +1333,7 @@ ACTIONS.fSave = async d => {
       }
       if (FE_ORDER.some(k => x.energias[k].presente) && !(x.riesgos || []).some(r => r.n === DEF_MOV.n)) (x.riesgos = x.riesgos || []).push({...DEF_MOV});
     } else if (step === 'avisos') { x.avisar = lines($('#fa').value); x.riesgos = lines($('#fr').value).map(nd); x.equipo = lines($('#fq').value).map(nd); }
-    else if (step === 'eventos') { x.eventos = lines($('#fev').value); x.excepciones = lines($('#fex').value); }
+    else if (step === 'eventos') { const rs = [...$$('.evr')].map(r => ({n:r.querySelector('.evt').value.trim(), m:[...r.querySelectorAll('.evk:checked')].map(c => c.dataset.k)})).filter(r => r.n); x.eventos = rs.map(r => r.n); x.evx = rs.map(r => r.m); x.excepciones = lines($('#fex').value); }
     else if (step === 'cabecera') for (const k of ['registro', 'edicion', 'fecha', 'redactor', 'verificador', 'aprobador']) x[k] = $('#fc-' + k).value.trim();
   });
   toast('Guardado ✔');
@@ -1324,7 +1343,7 @@ const APTIPOS = ['proteccion', 'seccionador', 'control', 'maniobra', 'fuente', '
 const dstat = mid => (S.fichas[mid] || {}).status;
 async function vDrawEdit(mid, which) {
   const m = machine(mid), d = getF(mid).data; VW = {f:d, mid, edit:true, which};
-  const head = `<p><a href="#/admin/ficha/${mid}/dibujos">← Dibujos</a></p><h1 style="margin-bottom:4px">${esc(m.name)}</h1>`;
+  const head = `<p><a href="${wideOK() ? '#/admin/fichas/' + mid + '/' + which : '#/ficha/' + mid + '/' + which}">← Volver a la ficha</a></p><h1 style="margin-bottom:4px">${esc(m.name)}</h1>`;
   const v = (d.vistas || [])[0], c = d.cuadro;
   if (which === 'maquina') {
     if (!v || !v.img) return render(head + '<div class="banner amber">Primero sube el dibujo de la máquina.</div>');
@@ -1408,7 +1427,7 @@ async function importExcel(mid, file) {
   if (!L.E.length) throw new Error('No encuentro energías en la etapa 5. ¿Es la plantilla FC-SE?');
   const KM = {mecanica:'gravedad'}, kk = k => KM[k] || k, cache = new Map();
   const up = async im => { if (!im) return ''; if (!cache.has(im.path)) { const by = await X.z.bytes(im.path); if (!by) { cache.set(im.path, ''); } else { const ext = im.path.split('.').pop().toLowerCase(); const bl = await compress(new Blob([by], {type:MIMEX[ext] || 'image/png'}), DEMO ? 800 : 1280, DEMO ? 0.6 : 0.72); cache.set(im.path, await API.uploadCatalogPhoto(bl)); } } return cache.get(im.path); };
-  const E = [], busy = $('#xmsg');
+  const E = [], busy = $('#xmsg'), docPath = await API.uploadDoc(file);
   let n = 0; for (const x of L.E) { if (busy) busy.textContent = `Subiendo fotos… (${++n}/${L.E.length})`;
     E.push({id:uid(), k:kk(x.k), elem:x.elem, foto:await up(x.imgElem[0]), metodo:x.metodo, antes:await up(x.antes), despues:await up(x.despues), bloq:x.bloq, bloqFoto:await up(x.bloqImg[0]), disipar:x.disipar, espera:'', disipFoto:await up(x.disipImg[0]), verif:x.verif, verifFoto:await up(x.verifImg[0])}); }
   const warn = [...L.avisos];
@@ -1418,7 +1437,10 @@ async function importExcel(mid, file) {
     for (const x of E) if (!d.energias[x.k].presente) d.energias[x.k].presente = true;
     d.avisar = L.avisar.length ? L.avisar : d.avisar; d.riesgos = L.riesgos.length ? L.riesgos : d.riesgos; d.equipo = L.equipo.length ? L.equipo.map(q => ({n:q.n, d:q.d})) : d.equipo;
     d.E = E; d.eventos = (L.eventos.filas || []).map(f => f.n); d.excepciones = L.excepciones;
+    d.evx = (L.eventos.filas || []).map(f => (L.eventos.cols || []).filter((c, j) => f.marks[j] && c.k).map(c => kk(c.k)));
     for (const k of ['registro', 'edicion', 'fecha', 'redactor', 'verificador', 'aprobador']) if (L[k]) d[k] = L[k];
+    if (d.excel && d.excel.path) (d.excelHist = d.excelHist || []).unshift(d.excel);
+    d.excel = {path:docPath, name:file.name, ed:L.edicion || '', fecha:new Date().toISOString().slice(0, 10)};
   });
   return warn;
 }
@@ -1496,7 +1518,7 @@ async function buildExcel(mid) {
   // fuente de energía / tipo (3 filas) y eventos
   const src = sl.slice(0, 3); if (sl.length > 3) warn.push('Tabla de fuentes: la plantilla tiene 3 filas; sobran ' + (sl.length - 3) + ' puntos.');
   [62, 65, 68].forEach((r, i) => { const e = src[i]; set('B' + r, e ? `${e.elem} (${nm(e.k).toLowerCase()})` : ''); set('D' + r, e ? 'Según fotografía' : ''); set('F' + r, e ? [e.metodo, e.bloq].filter(Boolean).map(x => x.trim().replace(/\.$/, '')).join('. ') + '.' : ''); set('K' + r, e ? e.verif : ''); });
-  ['G', 'I', 'K', 'M'].forEach((c, i) => { const e = src[i]; set(c + '71', e ? `${e.elem} (${nm(e.k).toLowerCase()})` : ''); for (let r = 74; r <= 77; r++) set(c + r, e && (d.eventos || [])[r - 74] ? 'X' : ''); });
+  ['G', 'I', 'K', 'M'].forEach((c, i) => { const e = src[i]; set(c + '71', e ? `${e.elem} (${nm(e.k).toLowerCase()})` : ''); for (let r = 74; r <= 77; r++) set(c + r, e && (d.eventos || [])[r - 74] && ((d.evx || [])[r - 74] || []).includes(e.k) ? 'X' : ''); });
   for (let r = 74; r <= 77; r++) set('B' + r, (d.eventos || [])[r - 74] || '');
   if ((d.eventos || []).length > 4) warn.push('Eventos: la plantilla tiene 4 filas; sobran ' + (d.eventos.length - 4) + '.');
   set('B80', (d.excepciones || []).join('; ') || 'Sin excepciones'); set('B82', String(d.edicion || f.edition || 1)); set('C82', d.fecha || ''); set('D82', 'Edición inicial');
@@ -1520,6 +1542,12 @@ ACTIONS.fExcel = async d => {
     a.href = URL.createObjectURL(r.blob); a.download = `FC-SE_${(m.code || m.name).replace(/[^\w-]+/g, '_')}_Ed${ed}.xlsx`; document.body.appendChild(a); a.click(); a.remove();
     toast('Excel generado ✔'); if (r.warn.length) alert('Avisos del Excel:\n\n' + [...new Set(r.warn)].join('\n'));
   } finally { if (btn) btn.textContent = '📊 Descargar Excel FC-SE'; }
+};
+ACTIONS.evAdd = () => { const f = getF(location.hash.split('/')[3]).data, pres = FE_ORDER.filter(k => (f.energias || {})[k] && f.energias[k].presente); $('#evrows').insertAdjacentHTML('beforeend', evRow('', [], pres)); };
+ACTIONS.evDel = (d, b) => { b.closest('.evr').remove(); };
+ACTIONS.dlDoc = async d => {
+  await ensureUrls([d.p]); const u = urlOf(d.p); if (!u) throw new Error('No se puede abrir el documento');
+  const a = document.createElement('a'); a.href = u; a.download = d.n || 'FC-SE.xlsx'; document.body.appendChild(a); a.click(); a.remove();
 };
 ACTIONS.fDraw = async d => {
   const r = await formModal({title:d.w === 'maquina' ? 'Dibujo de la máquina' : 'Dibujo del cuadro', values:{}, fields:[{k:'img', label:'Imagen (PNG o JPG)', type:'photo'}]}); if (!r || !r.img) return;
