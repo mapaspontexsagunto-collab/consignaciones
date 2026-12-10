@@ -93,14 +93,11 @@
     const {data} = await sb.storage.from('fotos').createSignedUrl('guia/' + id, 3600);
     if (!data || !data.signedUrl) return null; signed.set(id, {u:data.signedUrl, t:Date.now()}); return data.signedUrl;
   };
-<<<<<<< HEAD
   window.__fetchPath = async path => {
     if (LOCAL) throw new Error('local');
     const {data, error} = await sb.storage.from('fotos').download(path);
     if (error || !data) throw new Error('falta'); return new Uint8Array(await data.arrayBuffer());
   };
-=======
->>>>>>> origin/main
   window.__blobBytes = async id => {
     if (LOCAL) { const b = mem.get(id); if (!b) throw new Error('falta'); return new Uint8Array(await b.arrayBuffer()); }
     const {data, error} = await sb.storage.from('fotos').download('guia/' + id);
