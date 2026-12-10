@@ -1540,26 +1540,33 @@ async function buildExcel(mid) {
   const eqs = (d.eqCat || []).map(x => ({...x, c:EQCAT.find(c => c.id === x.id)})).filter(x => x.c);
   if (eqs.length) { set('B34', 'a) Señalización y bloqueo de la zona'); set('I34', eqs.map(x => x.c.n + ((x.q || 1) > 1 ? ' ×' + x.q : '')).join(', ')); const nr4 = Math.ceil(eqs.length / 3), h4 = Math.max(46, nr4 * 29 + 8); sh = sh.replace(/(<row r="34"[^>]*?)ht="46"/, `$1ht="${h4}"`); }
   files.set('xl/worksheets/sheet1.xml', new TextEncoder().encode(sh));
-  // fotos: se sustituyen por posición las del ejemplo
-  const slots = {
-    'image8.png':[0, 'foto'], 'image9.jpeg':[null], 'image10.png':[0, 'antes'], 'image12.png':[0, 'despues'], 'image13.jpeg':[1, 'foto'], 'image14.jpeg':[1, 'antes'], 'image15.jpeg':[1, 'despues'],
-    'image16.jpeg':[0, 'bloqFoto'], 'image17.jpeg':[1, 'bloqFoto'], 'image18.jpeg':[0, 'verifFoto'], 'image19.jpeg':[null], 'image20.jpeg':[1, 'verifFoto']};
-  for (const [name, sp] of Object.entries(slots)) {
-    const path = 'xl/media/' + name, fmt = name.endsWith('png') ? 'png' : 'jpeg'; if (!files.has(path)) continue;
-    const e = sp[0] == null ? null : first[sp[0]], ph = e && e[sp[1]];
-    if (ph) { try { files.set(path, await imgBlob(urlOf(ph), fmt)); } catch (x) { warn.push('Una foto no se pudo incluir.'); } }
+  // dibujos: se añaden fotos (fase 2) y elementos de consignación (etapa 4) sobre la plantilla vacía
+  let dx = new TextDecoder().decode(files.get('xl/drawings/drawing1.xml')), rl = new TextDecoder().decode(files.get('xl/drawings/_rels/drawing1.xml.rels')), add = '', np = 0;
+  const addPic = (bytes, ext, fr, to, name) => {
+    np++; const rid = 'rIdP' + np, fn = `xl/media/p${np}.${ext}`; files.set(fn, bytes);
+    rl = rl.replace('</Relationships>', `<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/p${np}.${ext}"/></Relationships>`);
+    const pt = (t, p) => `<xdr:${t}><xdr:col>${p[0]}</xdr:col><xdr:colOff>${p[1]}</xdr:colOff><xdr:row>${p[2]}</xdr:row><xdr:rowOff>${p[3]}</xdr:rowOff></xdr:${t}>`;
+    add += `<xdr:twoCellAnchor editAs="oneCell">${pt('from', fr)}${pt('to', to)}<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${900 + np}" name="${name}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="500000" cy="500000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:twoCellAnchor>`;
+  };
+  // [energía (0/1), campo de la ficha, desde, hasta]
+  const PH = [
+    [0, 'foto', [6, 19050, 39, 38100], [6, 542925, 39, 1028700]], [0, 'antes', [11, 209550, 39, 38100], [12, 523875, 39, 1028700]], [0, 'despues', [14, 28575, 39, 52388], [14, 1019175, 39, 1020762]],
+    [1, 'foto', [6, 28575, 40, 257175], [7, 581025, 40, 809625]], [1, 'antes', [11, 28575, 40, 76200], [12, 704850, 40, 990600]], [1, 'despues', [14, 28575, 40, 123825], [14, 1019175, 40, 942975]],
+    [0, 'bloqFoto', [7, 28575, 43, 257175], [8, 581025, 43, 809625]], [1, 'bloqFoto', [13, 466725, 43, 38100], [14, 581025, 43, 1028700]],
+    [0, 'verifFoto', [6, 38100, 49, 247650], [7, 161925, 49, 819150]], [1, 'verifFoto', [13, 466725, 49, 38100], [14, 581025, 49, 1028700]]];
+  for (const [i, k, fr, to] of PH) {
+    const e = first[i], ph = e && e[k]; if (!ph) continue;
+    try { addPic(await imgBlob(urlOf(ph), 'jpeg'), 'jpeg', fr, to, `Foto ${k} ${i + 1}`); } catch (x) { warn.push('Una foto no se pudo incluir.'); }
   }
-  // elementos de consignación (dibujo o foto) en la etapa 4a
-  if (eqs.length) {
-    let dx = new TextDecoder().decode(files.get('xl/drawings/drawing1.xml')), rl = new TextDecoder().decode(files.get('xl/drawings/_rels/drawing1.xml.rels')), add = '';
-    const pos = [[12, 120000], [13, 120000], [14, 200000]];
-    for (let i = 0; i < eqs.length; i++) {
-      try {
-        const bytes = await imgBlob(eqUrl(eqs[i]), 'png', 220); files.set(`xl/media/eq${i + 1}.png`, bytes);
-        rl = rl.replace('</Relationships>', `<Relationship Id="rIdEq${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/eq${i + 1}.png"/></Relationships>`);
-        add += `<xdr:oneCellAnchor><xdr:from><xdr:col>${pos[i % 3][0]}</xdr:col><xdr:colOff>${pos[i % 3][1]}</xdr:colOff><xdr:row>33</xdr:row><xdr:rowOff>${60000 + Math.floor(i / 3) * 368000}</xdr:rowOff></xdr:from><xdr:ext cx="343000" cy="343000"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${950 + i}" name="Elemento ${i + 1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rIdEq${i + 1}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="343000" cy="343000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`;
-      } catch (x) { warn.push('Un elemento de consignación no se pudo incluir.'); }
-    }
+  // elementos de consignación (dibujo o foto) en la etapa 4a, en cuadrícula
+  const pos = [[12, 120000], [13, 120000], [14, 200000]];
+  for (let i = 0; i < eqs.length; i++) {
+    try {
+      const col = pos[i % 3][0], co = pos[i % 3][1], ro = 60000 + Math.floor(i / 3) * 368000;
+      addPic(await imgBlob(eqUrl(eqs[i]), 'png', 220), 'png', [col, co, 33, ro], [col, co + 343000, 33, ro + 343000], `Elemento ${i + 1}`);
+    } catch (x) { warn.push('Un elemento de consignación no se pudo incluir.'); }
+  }
+  if (add) {
     dx = dx.replace('</xdr:wsDr>', add + '</xdr:wsDr>');
     files.set('xl/drawings/drawing1.xml', new TextEncoder().encode(dx)); files.set('xl/drawings/_rels/drawing1.xml.rels', new TextEncoder().encode(rl));
   }
