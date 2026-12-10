@@ -3110,6 +3110,42 @@ const imgBlob = async (url, fmt, max = 900) => {
   const g = c.getContext('2d'); if (fmt !== 'png') { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); } g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
   const out = new Uint8Array(await new Promise(ok => c.toBlob(ok, fmt === 'png' ? 'image/png' : 'image/jpeg', 0.82)).then(x => x.arrayBuffer())); out.w = c.width; out.h = c.height; return out;
 };
+/* reorganiza la hoja: duplica filas de la plantilla (con sus combinaciones, dibujos y saltos) cuando hay más datos que filas */
+function relayoutSheet(sh, dx, ops) {
+  ops = ops.filter(o => o.times > 0);
+  const len = o => o.to - o.from + 1, cnt = o => len(o) * o.times;
+  const mp = r => r + ops.reduce((a, o) => a + (o.after < r ? cnt(o) : 0), 0);
+  const endOf = r => mp(r) + ops.reduce((a, o) => a + (o.after === r ? cnt(o) : 0), 0);
+  const i0 = sh.indexOf('<sheetData>') + 11, i1 = sh.indexOf('</sheetData>');
+  const rows = [...sh.slice(i0, i1).matchAll(/<row r="(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g)].map(x => ({r:+x[1], xml:x[0]}));
+  const byR = Object.fromEntries(rows.map(x => [x.r, x.xml]));
+  const reR = (xml, a, b) => xml.replace(new RegExp('(<row r=")' + a + '"'), `$1${b}"`).replace(new RegExp('(<c r="[A-Z]+)' + a + '"', 'g'), `$1${b}"`);
+  let out = '';
+  for (const x of rows) {
+    out += reR(x.xml, x.r, mp(x.r));
+    for (const o of ops) if (o.after === x.r) for (let j = 0; j < o.times; j++) for (let k = o.from; k <= o.to; k++) out += reR(byR[k], k, mp(o.after) + 1 + j * len(o) + (k - o.from));
+  }
+  let res = sh.slice(0, i0) + out + sh.slice(i1);
+  const mm = /<mergeCells[^>]*>([\s\S]*?)<\/mergeCells>/.exec(res);
+  const merges = [...mm[1].matchAll(/<mergeCell ref="([A-Z]+)(\d+):([A-Z]+)(\d+)"/g)].map(x => [x[1], +x[2], x[3], +x[4]]);
+  const nm = merges.map(([c1, r1, c2, r2]) => [c1, mp(r1), c2, mp(r2)]);
+  for (const o of ops) for (let j = 0; j < o.times; j++) merges.forEach(([c1, r1, c2, r2]) => { if (r1 >= o.from && r2 <= o.to) { const dl = mp(o.after) + 1 + j * len(o) - o.from; nm.push([c1, r1 + dl, c2, r2 + dl]); } });
+  res = res.replace(mm[0], `<mergeCells count="${nm.length}">${nm.map(([c1, r1, c2, r2]) => `<mergeCell ref="${c1}${r1}:${c2}${r2}"/>`).join('')}</mergeCells>`);
+  const last = rows[rows.length - 1].r, end = endOf(last);
+  res = res.replace(/<dimension ref="([A-Z]+\d+):([A-Z]+)\d+"\/>/, `<dimension ref="$1:$2${end}"/>`).replace(/<brk id="(\d+)"/g, (m, v) => `<brk id="${endOf(+v)}"`);
+  let nid = 5000;
+  const anc = [...dx.matchAll(/<xdr:twoCellAnchor[\s\S]*?<\/xdr:twoCellAnchor>/g)].map(x => x[0]);
+  const reRow = /<xdr:row>(\d+)<\/xdr:row>/g;
+  let nd = dx.slice(0, dx.indexOf('<xdr:twoCellAnchor'));
+  for (const a of anc) {
+    const rr = [...a.matchAll(reRow)].map(x => +x[1] + 1);
+    nd += a.replace(reRow, (m, v) => `<xdr:row>${mp(+v + 1) - 1}</xdr:row>`);
+    for (const o of ops) if (o.anchors && rr[0] >= o.from && rr[rr.length - 1] <= o.to) for (let j = 0; j < o.times; j++)
+      nd += a.replace(reRow, (m, v) => `<xdr:row>${mp(o.after) + j * len(o) + (+v + 1 - o.from)}</xdr:row>`).replace(/(<xdr:cNvPr id=")\d+"/, `$1${nid++}"`);
+  }
+  nd += '</xdr:wsDr>';
+  return {sh:res, dx:nd, mp, end};
+}
 async function buildExcel(mid) {
   const m = machine(mid), f = S.fichas[mid]; if (!f) throw new Error('La máquina no tiene ficha');
   const d = f.data, E = d.E || [], warn = [];
@@ -3122,42 +3158,55 @@ async function buildExcel(mid) {
   const nm = k => ENERGY[k].replace(/^\S+\s/, '').split(' / ')[0];
   const MASC = {electrica:'Eléctrico', neumatica:'Neumático', hidraulica:'Hidráulico', termica:'Térmico', gravedad:'Mecánico', quimica:'Químico', otra:'Otro'}, nr = k => MASC[k] || nm(k);
   const sl = E.filter(e => e.elem).sort((a, b) => FE_ORDER.indexOf(a.k) - FE_ORDER.indexOf(b.k));
-  const kinds = [...new Set(sl.map(e => e.k))];
-  if (kinds.length > 2) warn.push('La plantilla solo tiene columnas para 2 energías en las etapas 5 a 8; se incluyen: ' + kinds.slice(0, 2).map(nm).join(' y ') + '. No caben: ' + kinds.slice(2).map(nm).join(', ') + '.');
-  const sel = kinds.slice(0, 2).map(k => sl.filter(e => e.k === k));
-  const first = sel.map(a => a[0]); if (sel.some(a => a.length > 1)) warn.push('Hay varios puntos por energía; la plantilla solo recoge el primero en las etapas 5 a 8.');
+  const U = sl, nU = U.length, nS = sl.length, LT = i => String.fromCharCode(97 + i);
+  const rows1 = [...ord]; for (const k of ['electrica', 'neumatica', 'quimica']) if (rows1.length < 3 && !rows1.includes(k)) rows1.push(k);
+  const n12 = Math.max(3, rows1.length, (d.avisar || []).length), n3 = Math.max(3, (d.riesgos || []).length), n4 = Math.max(3, (d.equipo || []).length);
+  const n5 = Math.max(2, nU), nP = Math.max(1, Math.ceil(nU / 2)), nB = Math.max(1, Math.ceil(nS / 4)), nF = Math.max(3, nS);
+  // la plantilla crece con los datos: se duplican filas en vez de recortar
+  const RL = relayoutSheet(sh, new TextDecoder().decode(files.get('xl/drawings/drawing1.xml')), [
+    {after:25, from:25, to:25, times:n12 - 3}, {after:30, from:30, to:30, times:n3 - 3}, {after:35, from:35, to:35, times:n4 - 3},
+    {after:40, from:40, to:40, times:n5 - 2, anchors:true},
+    {after:45, from:43, to:45, times:nP - 1}, {after:51, from:49, to:51, times:nP - 1},
+    {after:67, from:65, to:67, times:nF - 3}, {after:78, from:71, to:78, times:nB - 1}]);
+  sh = RL.sh; const mp = RL.mp; files.set('xl/drawings/drawing1.xml', new TextEncoder().encode(RL.dx));
+  { const wbn = 'xl/workbook.xml'; if (files.has(wbn)) files.set(wbn, new TextEncoder().encode(new TextDecoder().decode(files.get(wbn)).replace(/(Print_Area[^<]*?\$O\$)82</, `$1${RL.end}<`))); }
+  const repN = k => sl.filter(x => x.k === k).length, hdr = e => nm(e.k).toUpperCase() + (repN(e.k) > 1 ? ' (' + e.elem + ')' : '');
   // cabecera
   set('B1', 'FECHA: ' + (d.fecha || '')); set('G1', 'Edición: ' + (d.edicion || f.edition || 1)); set('N1', d.registro || ''); set('E3', (m.name || '').toUpperCase());
   set('B6', 'Redactor : ' + (d.redactor || '')); set('E6', 'Verificador : ' + (d.verificador || '')); set('I6', 'Aprobador : ' + (d.aprobador || ''));
-  // etapa 1 (3 filas)
-  const L = 'abc'; const rows1 = [...ord, ...FE_ORDER.filter(k => !ord.includes(k) && ['electrica', 'neumatica', 'quimica'].includes(k))].slice(0, 3);
-  if (ord.length > 3) warn.push('Etapa 1: la plantilla tiene 3 filas de energías; sobran ' + (ord.length - 3) + '.');
-  for (let i = 0; i < 3; i++) { const k = rows1[i], p = k && ord.includes(k); set('B' + (24 + i), k ? `${L[i]}) ${nr(k)}` : ''); set('F' + (24 + i), k ? (p ? (d.energias[k].valor || 'Sí') : '-') : ''); set('I' + (24 + i), (d.avisar || [])[i] ? `${L[i]}) ${d.avisar[i]}` : ''); }
-  if ((d.avisar || []).length > 3) warn.push('Etapa 2: la plantilla tiene 3 filas; sobran ' + (d.avisar.length - 3) + ' avisos.');
-  for (let i = 0; i < 3; i++) { const r = (d.riesgos || [])[i], q = (d.equipo || [])[i]; set('B' + (29 + i), r ? `${L[i]}) Riesgo ${r.n.toLowerCase()}` : ''); set('I' + (29 + i), r ? r.d : ''); set('B' + (34 + i), q ? `${L[i]}) ${q.n}` : ''); set('I' + (34 + i), q ? q.d : ''); }
-  if ((d.riesgos || []).length > 3 || (d.equipo || []).length > 3) warn.push('Etapas 3 y 4: la plantilla tiene 3 filas; sobran riesgos o material.');
-  // etapas 5-8
-  for (let i = 0; i < 2; i++) { const e = first[i], r5 = 40 + i; set('B' + r5, e ? `${L[i]}) ${nr(e.k)}` : ''); set('E' + r5, e ? e.elem : ''); set('I' + r5, e ? e.metodo : ''); }
-  const c6 = ['E', 'J'], c8 = ['E', 'J'];
-  for (let i = 0; i < 2; i++) { const e = first[i]; set(c6[i] + '43', e ? nm(e.k).toUpperCase() : ''); set(c6[i] + '44', e ? e.bloq : ''); set(c8[i] + '49', e ? nm(e.k).toUpperCase() : ''); set(c8[i] + '50', e ? e.verif : ''); }
-  set('B44', 'Material de consignación');
-  const dis = first.filter(e => e && e.disipar); set('I46', dis.map(e => nm(e.k).toUpperCase()).join(' / ')); set('I47', dis.map(e => e.disipar + (e.espera ? ` (esperar ${e.espera} min)` : '')).join(' '));
-  // fuente de energía / tipo (3 filas) y eventos
-  const src = sl.slice(0, 3); if (sl.length > 3) warn.push('Tabla de fuentes: la plantilla tiene 3 filas; sobran ' + (sl.length - 3) + ' puntos.');
-  [62, 65, 68].forEach((r, i) => { const e = src[i]; set('B' + r, e ? `${e.elem} (${nm(e.k).toLowerCase()})` : ''); set('D' + r, e ? 'Según fotografía' : ''); set('F' + r, e ? [e.metodo, e.bloq].filter(Boolean).map(x => x.trim().replace(/\.$/, '')).join('. ') + '.' : ''); set('K' + r, e ? e.verif : ''); });
-  ['G', 'I', 'K', 'M'].forEach((c, i) => { const e = src[i]; set(c + '71', e ? `${e.elem} (${nm(e.k).toLowerCase()})` : ''); for (let r = 74; r <= 77; r++) set(c + r, e && (d.eventos || [])[r - 74] && ((d.evx || [])[r - 74] || []).includes(e.k) ? 'X' : ''); });
-  for (let r = 74; r <= 77; r++) set('B' + r, (d.eventos || [])[r - 74] || '');
+  const r12 = mp(24), r3 = mp(29), r4 = mp(34), r5 = mp(40);
+  for (let i = 0; i < n12; i++) { const k = rows1[i]; set('B' + (r12 + i), k ? `${LT(i)}) ${nr(k)}` : ''); set('F' + (r12 + i), k ? (ord.includes(k) ? (d.energias[k].valor || 'Sí') : '-') : ''); set('I' + (r12 + i), (d.avisar || [])[i] ? `${LT(i)}) ${d.avisar[i]}` : ''); }
+  for (let i = 0; i < n3; i++) { const r = (d.riesgos || [])[i]; set('B' + (r3 + i), r ? `${LT(i)}) Riesgo ${r.n.toLowerCase()}` : ''); set('I' + (r3 + i), r ? r.d : ''); }
+  for (let i = 0; i < n4; i++) { const q = (d.equipo || [])[i]; set('B' + (r4 + i), q ? `${LT(i)}) ${q.n}` : ''); set('I' + (r4 + i), q ? q.d : ''); }
+  // etapa 5: una fila por punto de consignación
+  for (let i = 0; i < n5; i++) { const e = U[i]; set('B' + (r5 + i), e ? `${LT(i)}) ${nr(e.k)}` : ''); set('E' + (r5 + i), e ? e.elem : ''); set('I' + (r5 + i), e ? e.metodo : ''); }
+  // etapas 6 y 8: dos puntos por bloque; se añaden bloques si hay más
+  for (let b = 0; b < nP; b++) {
+    const r6 = mp(43) + 3 * b, r8 = mp(49) + 3 * b;
+    set('B' + (r6 + 1), 'Material de consignación'); if (b) set('B' + (r8 + 1), 'Cómo verificar la ausencia de energía');
+    ['E', 'J'].forEach((c, s) => { const e = U[2 * b + s]; set(c + r6, e ? hdr(e) : ''); set(c + (r6 + 1), e ? e.bloq : ''); set(c + r8, e ? hdr(e) : ''); set(c + (r8 + 1), e ? e.verif : ''); });
+  }
+  const dis = U.filter(e => e.disipar); set('I' + mp(46), dis.map(e => hdr(e)).join(' / ')); set('I' + mp(47), dis.map(e => e.disipar + (e.espera ? ` (esperar ${e.espera} min)` : '')).join(' '));
+  // fuentes de energía (3 filas de 3 y las que hagan falta)
+  for (let i = 0; i < nF; i++) { const e = sl[i], r = mp(62) + 3 * i; set('B' + r, e ? `${e.elem} (${nm(e.k).toLowerCase()})` : ''); set('D' + r, e ? 'Según fotografía' : ''); set('F' + r, e ? [e.metodo, e.bloq].filter(Boolean).map(x => x.trim().replace(/\.$/, '')).join('. ') + '.' : ''); set('K' + r, e ? e.verif : ''); }
+  // eventos que requieren consignación: 4 fuentes por bloque
+  const ymarks = [];
+  for (let b = 0; b < nB; b++) {
+    const top = mp(71) + 8 * b;
+    ['G', 'I', 'K', 'M'].forEach((c, i) => { const e = sl[4 * b + i]; set(c + top, e ? `${e.elem} (${nm(e.k).toLowerCase()})` : ''); for (let k = 0; k < 5; k++) { const on = !!(e && (d.eventos || [])[k] && ((d.evx || [])[k] || []).includes(e.k)); set(c + (top + 3 + k), on ? 'X' : ''); if (on) ymarks.push([c, top + 3 + k]); } });
+    for (let k = 0; k < 5; k++) set('B' + (top + 3 + k), (d.eventos || [])[k] || '');
+  }
   let st = new TextDecoder().decode(files.get('xl/styles.xml')); const ycache = {};
   const yel = n => { if (ycache[n] != null) return ycache[n]; const m = /<cellXfs count="(\d+)">([\s\S]*?)<\/cellXfs>/.exec(st), it = m[2].match(/<xf [^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g);
     let x = it[n].replace(/fillId="\d+"/, 'fillId="5"').replace(/<alignment[^>]*\/>/, '').replace(/ applyFill="1"| applyAlignment="1"/g, '').replace(/^<xf /, '<xf applyFill="1" applyAlignment="1" ');
     x = x.endsWith('/>') ? x.replace(/\/>$/, '><alignment horizontal="center" vertical="center"/></xf>') : x.replace(/<\/xf>$/, '<alignment horizontal="center" vertical="center"/></xf>');
     st = st.replace(m[0], `<cellXfs count="${+m[1] + 1}">${m[2]}${x}</cellXfs>`); return ycache[n] = +m[1]; };
-  ['G', 'I', 'K', 'M'].forEach((c, i) => { const e = src[i]; for (let r = 74; r <= 77; r++) if (e && (d.eventos || [])[r - 74] && ((d.evx || [])[r - 74] || []).includes(e.k)) sh = sh.replace(new RegExp('<c r="' + c + r + '"([^>]*?) s="(\\d+)"'), (a, pre, sn) => `<c r="${c}${r}"${pre} s="${yel(+sn)}"`); });
+  ymarks.forEach(([c, r]) => { sh = sh.replace(new RegExp('<c r="' + c + r + '"([^>]*?) s="(\\d+)"'), (a, pre, sn) => `<c r="${c}${r}"${pre} s="${yel(+sn)}"`); });
   files.set('xl/styles.xml', new TextEncoder().encode(st));
-  if ((d.eventos || []).length > 4) warn.push('Eventos: la plantilla tiene 4 filas; sobran ' + (d.eventos.length - 4) + '.');
-  set('B80', (d.excepciones || []).join('; ') || 'Sin excepciones'); set('B82', String(d.edicion || f.edition || 1)); set('C82', d.fecha || ''); set('D82', 'Edición inicial');
+  if ((d.eventos || []).length > 5) warn.push('Eventos: la plantilla admite 5 filas; sobran ' + (d.eventos.length - 5) + '.');
+  set('B' + mp(80), (d.excepciones || []).join('; ') || 'Sin excepciones'); set('B' + mp(82), String(d.edicion || f.edition || 1)); set('C' + mp(82), d.fecha || ''); set('D' + mp(82), 'Edición inicial');
   const eqs = (d.eqCat || []).map(x => ({...x, c:EQCAT.find(c => c.id === x.id)})).filter(x => x.c);
-  if (eqs.length) { set('B34', 'a) Señalización y bloqueo de la zona'); set('I34', eqs.map(x => x.c.n + ((x.q || 1) > 1 ? ' ×' + x.q : '')).join(', ')); const nr4 = Math.ceil(eqs.reduce((n, x) => n + (x.q || 1), 0) / 3), h4 = Math.max(46, nr4 * 29 + 8); sh = sh.replace(/(<row r="34"[^>]*?)ht="46"/, `$1ht="${h4}"`); }
+  if (eqs.length) { set('B' + r4, 'a) Señalización y bloqueo de la zona'); set('I' + r4, eqs.map(x => x.c.n + ((x.q || 1) > 1 ? ' ×' + x.q : '')).join(', ')); const nr4 = Math.ceil(eqs.reduce((n, x) => n + (x.q || 1), 0) / 3), h4 = Math.max(46, nr4 * 29 + 8); sh = sh.replace(new RegExp('(<row r="' + r4 + '"[^>]*?)ht="46"'), `$1ht="${h4}"`); }
   files.set('xl/worksheets/sheet1.xml', new TextEncoder().encode(sh));
   // dibujos: se añaden fotos (fase 2) y elementos de consignación (etapa 4) sobre la plantilla vacía
   let dx = new TextDecoder().decode(files.get('xl/drawings/drawing1.xml')), rl = new TextDecoder().decode(files.get('xl/drawings/_rels/drawing1.xml.rels')), add = '', np = 0;
@@ -3174,18 +3223,26 @@ async function buildExcel(mid) {
     const pt = (t, p) => `<xdr:${t}><xdr:col>${p[0]}</xdr:col><xdr:colOff>${p[1]}</xdr:colOff><xdr:row>${p[2]}</xdr:row><xdr:rowOff>${p[3]}</xdr:rowOff></xdr:${t}>`;
     add += `<xdr:twoCellAnchor editAs="oneCell">${pt('from', fr)}${pt('to', to)}<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${900 + np}" name="${name}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="500000" cy="500000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:twoCellAnchor>`;
   };
-  // [energía (0/1), campo de la ficha, desde, hasta]: la casilla se reparte entre todas las fotos del campo
+  // fotos de cada punto: etapa 5 (fila propia), etapas 6 y 8 (dos por bloque)
   const PH = [
     [0, 'foto', [6, 19050, 39, 38100], [7, 600075, 39, 1028700]], [0, 'antes', [11, 209550, 39, 38100], [12, 523875, 39, 1028700]], [0, 'despues', [14, 28575, 39, 52388], [14, 1019175, 39, 1020762]],
     [1, 'foto', [6, 28575, 40, 257175], [7, 581025, 40, 809625]], [1, 'antes', [11, 28575, 40, 76200], [12, 704850, 40, 990600]], [1, 'despues', [14, 28575, 40, 123825], [14, 1019175, 40, 942975]],
     [0, 'bloqFoto', [7, 28575, 43, 257175], [8, 581025, 43, 809625]], [1, 'bloqFoto', [13, 466725, 43, 38100], [14, 581025, 43, 1028700]],
     [0, 'verifFoto', [6, 38100, 49, 247650], [8, 571500, 49, 819150]], [1, 'verifFoto', [13, 466725, 49, 38100], [14, 581025, 49, 1028700]]];
-  for (const [i, k, fr, to] of PH) {
-    const e = first[i], list = e ? phs(e, k) : []; if (!list.length) continue;
+  const jobs = [];
+  U.forEach((e, i) => {
+    const b = i >> 1, s = i & 1;
+    for (const k of ['foto', 'antes', 'despues']) { const p = PH.find(x => x[0] === Math.min(i, 1) && x[1] === k); jobs.push([i, e, k, p[2], p[3], mp(40) + i - 1]); }
+    { const p = PH.find(x => x[0] === s && x[1] === 'bloqFoto'); jobs.push([i, e, 'bloqFoto', p[2], p[3], mp(43) + 3 * b]); }
+    { const p = PH.find(x => x[0] === s && x[1] === 'verifFoto'); jobs.push([i, e, 'verifFoto', p[2], p[3], mp(49) + 3 * b]); }
+  });
+  for (const [i, e, k, fr0, to0, row] of jobs) {
+    const list = phs(e, k); if (!list.length) continue;
+    const fr = [fr0[0], fr0[1], row, fr0[3]], to = [to0[0], to0[1], row, to0[3]];
     const x0 = absX(fr[0], fr[1]), x1 = absX(to[0], to[1]), gap = list.length > 1 ? 40000 : 0, seg = (x1 - x0 - gap * (list.length - 1)) / list.length;
     for (let j = 0; j < list.length; j++) {
-      const a = toCol(x0 + j * (seg + gap)), b = toCol(x0 + j * (seg + gap) + seg);
-      try { addPic(await imgBlob(urlOf(list[j]), 'jpeg'), 'jpeg', [a[0], a[1], fr[2], fr[3]], [b[0], b[1], to[2], to[3]], `Foto ${k} ${i + 1}.${j + 1}`); } catch (x) { warn.push('Una foto no se pudo incluir.'); }
+      const a = toCol(x0 + j * (seg + gap)), bb = toCol(x0 + j * (seg + gap) + seg);
+      try { addPic(await imgBlob(urlOf(list[j]), 'jpeg'), 'jpeg', [a[0], a[1], fr[2], fr[3]], [bb[0], bb[1], to[2], to[3]], `Foto ${k} ${i + 1}.${j + 1}`); } catch (x) { warn.push('Una foto no se pudo incluir.'); }
     }
   }
   // elementos de consignación (dibujo o foto) en la etapa 4a, en cuadrícula
@@ -3195,7 +3252,7 @@ async function buildExcel(mid) {
     try {
       if (!eqBytes.has(eqAll[i].id)) eqBytes.set(eqAll[i].id, await imgBlob(eqUrl(eqAll[i]), 'png', 220));
       const col = pos[i % 3][0], co = pos[i % 3][1], ro = 60000 + Math.floor(i / 3) * 368000;
-      addPic(eqBytes.get(eqAll[i].id), 'png', [col, co, 33, ro], [col, co + 343000, 33, ro + 343000], `Elemento ${i + 1}`);
+      addPic(eqBytes.get(eqAll[i].id), 'png', [col, co, mp(34) - 1, ro], [col, co + 343000, mp(34) - 1, ro + 343000], `Elemento ${i + 1}`);
     } catch (x) { warn.push('Un elemento de consignación no se pudo incluir.'); }
   }
   if (add) {
