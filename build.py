@@ -20,3 +20,9 @@ for fn, v in VARIANTES.items():
         out = out.replace('__%s__' % k, val)
     (D / fn).write_text(out, encoding='utf-8')
     print('generado', fn)
+
+# ---- Guía (visor de máquinas del compañero) -> guia.html ----
+g = (D / 'guia-src.html').read_text(encoding='utf-8')
+g = g.replace('__CONFIG__', '<script src="config.js"></script>').replace('__SHIM__', (D / 'guia-shim.js').read_text(encoding='utf-8'))
+(D / 'guia.html').write_text(g, encoding='utf-8')
+print('generado guia.html')

@@ -820,7 +820,7 @@ async function vMachine(id) {
   h += S.fichasErr ? `<div class="banner amber" style="font-size:15px;text-align:left">⚠️ Las fichas no están disponibles todavía (falta ejecutar migracion_v5.sql).</div>` : '';
   h += `<div class="card"><h3>📋 Ficha de consignación ${fichaBadge(f)}</h3>${pres.length ? `<div>${pres.map(k => `<span class="chip">${ENERGY[k]} · ${E.filter(e => e.k === k).length}</span>`).join('')}</div><small>${E.length} punto(s) de consignación · edición ${f.edition || 1}</small>` : '<small>Esta máquina todavía no tiene puntos de consignación definidos.</small>'}</div>`;
   if (!G()) h += pres.length ? `<a class="btn big red" href="#/nuevo/${id}">🔒 Solicitar consignación</a>` : `<div class="banner amber" style="font-size:15px">No se puede solicitar hasta que un administrador complete la ficha.</div>`;
-  h += `<div class="btns"><a class="btn ${G() ? '' : 'ghost'}" href="#/ficha/${id}">📄 Ver ficha</a>${canAdmin() ? `<a class="btn ghost" href="#/admin/ficha/${id}">✏️ ${f ? 'Editar' : 'Completar'} ficha</a><a class="btn ghost" href="#/admin/maquina/${id}">⚙️ Máquina</a>` : ''}</div>`;
+  h += `<div class="btns"><a class="btn" href="guia.html#${encodeURIComponent(m.code || '')}">📖 Guía LOTO (máquina, cuadro y Excel)</a><a class="btn ghost" href="#/ficha/${id}">📄 Ver ficha</a>${canAdmin() ? `<a class="btn ghost" href="#/admin/ficha/${id}">✏️ ${f ? 'Editar' : 'Completar'} ficha</a><a class="btn ghost" href="#/admin/maquina/${id}">⚙️ Máquina</a>` : ''}</div>`;
   render(h);
 }
 
