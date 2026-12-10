@@ -670,7 +670,7 @@ async function doExport(){if(!window.XLSX){toast('No se pudo preparar el Excel')
   try{await dl.save({filename:'Arbol_maquinas_Sagunto.xlsx',data:new Uint8Array(buf)});}catch(e){if(e&&e.code!=='declined')toast('No se pudo guardar el archivo');}}
 
 /* ================= MACHINE ================= */
-function selectNode(id){if(!S.nodes[id])return;S.sel=id;S.el=null;S.draft=null;S.dDel=null;S.confirmApprove=false;S.pt=null;S.cap=null;S.ptEdit=false;S.vdraft=null;S.vi=0;S.vErr='';path(id).forEach(n=>S.open.add(n.id));renderTree();
+function selectNode(id){if(!S.nodes[id])return;S.sel=id;try{if(parent!==window)parent.postMessage({guiaSel:S.nodes[id].codigo},location.origin);}catch(e){}S.el=null;S.draft=null;S.dDel=null;S.confirmApprove=false;S.pt=null;S.cap=null;S.ptEdit=false;S.vdraft=null;S.vi=0;S.vErr='';path(id).forEach(n=>S.open.add(n.id));renderTree();
   const n=S.nodes[id];
   if(unFicha){unFicha();unFicha=null;}
   S.ficha=null;S.fichaId=null;
