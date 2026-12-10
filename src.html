@@ -765,7 +765,7 @@ const guiaData = () => GD || (GD = guiaDataMake({sb:DEMO ? null : API.sbc, uid:M
 const loadSheetJS = () => window.XLSX ? Promise.resolve() : new Promise(r => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = r; sc.onerror = r; document.head.appendChild(sc); });
 async function guiaShow(code, onSelect, view) {
   await loadSheetJS();
-  GI = guiaMount($('#guia'), {data:guiaData(), code, onSelect, view});
+  GI = guiaMount($('#guia'), {data:guiaData(), code, onSelect, view, solo:!onSelect});
   return GI;
 }
 function vGuia(mid, view) {

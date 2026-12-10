@@ -1286,6 +1286,7 @@ function setTree(show,save){$('#grid').classList.toggle('notree',!show);const b=
   if(save){try{localStorage.setItem('loto-arbol',show?'1':'0');}catch(e){}}}
 $('#treeBtn').addEventListener('click',()=>{const show=$('#grid').classList.contains('notree');setTree(show,true);if(show)$('#q').focus();});
 try{if(localStorage.getItem('loto-arbol')==='0')setTree(false,false);}catch(e){}
+if(opts.solo){setTree(false,false);$('#treeBtn').style.display='none';}
 /* ================= UNIÓN MÁQUINA ↔ CUADRO ================= */
 S.capEdit=false;S.capErr='';
 function fichaActions(){return '';}
@@ -2300,7 +2301,7 @@ const guiaData = () => GD || (GD = guiaDataMake({sb:DEMO ? null : API.sbc, uid:M
 const loadSheetJS = () => window.XLSX ? Promise.resolve() : new Promise(r => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = r; sc.onerror = r; document.head.appendChild(sc); });
 async function guiaShow(code, onSelect, view) {
   await loadSheetJS();
-  GI = guiaMount($('#guia'), {data:guiaData(), code, onSelect, view});
+  GI = guiaMount($('#guia'), {data:guiaData(), code, onSelect, view, solo:!onSelect});
   return GI;
 }
 function vGuia(mid, view) {

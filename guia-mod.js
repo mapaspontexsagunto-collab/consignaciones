@@ -638,6 +638,7 @@ function setTree(show,save){$('#grid').classList.toggle('notree',!show);const b=
   if(save){try{localStorage.setItem('loto-arbol',show?'1':'0');}catch(e){}}}
 $('#treeBtn').addEventListener('click',()=>{const show=$('#grid').classList.contains('notree');setTree(show,true);if(show)$('#q').focus();});
 try{if(localStorage.getItem('loto-arbol')==='0')setTree(false,false);}catch(e){}
+if(opts.solo){setTree(false,false);$('#treeBtn').style.display='none';}
 /* ================= UNIÓN MÁQUINA ↔ CUADRO ================= */
 S.capEdit=false;S.capErr='';
 function fichaActions(){return '';}
