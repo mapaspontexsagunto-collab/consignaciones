@@ -1684,7 +1684,7 @@ async function saveImgCopy(file,id){}
     const m=Object.values(nn).filter(isMachine).length,f=Object.values(nn).filter(n=>n.ficha).length;
     $('#status').textContent=`${m} máquinas · ${f} con imágenes`;
     if(S.sel&&!nn[S.sel]){S.sel=null;}
-    if(!deepDone&&opts.code){deepDone=true;const k=Object.keys(nn).find(i=>i===opts.code||String(nn[i].codigo)===opts.code);if(k){let p=nn[k].padre;while(p&&nn[p]){S.open.add(p);p=nn[p].padre;}selectNode(k);}}
+    if(!deepDone&&opts.code){deepDone=true;const k=Object.keys(nn).find(i=>i===opts.code||String(nn[i].codigo)===opts.code);if(k){let p=nn[k].padre;while(p&&nn[p]){S.open.add(p);p=nn[p].padre;}selectNode(k);if(opts.view)S.view=opts.view;}}
     renderTree();renderMain();renderSide();resolveReady();
   },err=>{resolveReady();$('#status').textContent='No se pudo cargar el árbol';$('#tree').innerHTML='<div class="skel">No se pudo cargar el árbol. Recarga la página.</div>';});
 })();
@@ -2243,7 +2243,7 @@ async function route() {
     else if (a === 'nuevo') await vNew(p[1], p[2]);
     else if (a === 'p') await vPermit(p[1]);
     else if (a === 'permisos') await vHistory();
-    else if (a === 'guia') await vGuia(p[1] === 'm' ? p[2] : p[1]);
+    else if (a === 'guia') await vGuia(p[1] === 'm' ? p[2] : p[1], p[1] === 'm' ? p[3] : p[2]);
     else if (a === 'ficha') await vFichaView(p[1], p[2]);
     else if (a === 'parte') await vParte(p[1]);
     else if (a === 'etiquetas') vLabels();
@@ -2299,16 +2299,16 @@ const permCard = (p, hl) => `<a class="mc ${hl ? 'amber' : STATUS[p.status][1]}"
 let GD = null, GI = null;
 const guiaData = () => GD || (GD = guiaDataMake({sb:DEMO ? null : API.sbc, uid:ME && ME.id, role:ME && ME.role, local:DEMO, machines:S.machines}));
 const loadSheetJS = () => window.XLSX ? Promise.resolve() : new Promise(r => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = r; sc.onerror = r; document.head.appendChild(sc); });
-async function guiaShow(code, onSelect) {
+async function guiaShow(code, onSelect, view) {
   await loadSheetJS();
-  GI = guiaMount($('#guia'), {data:guiaData(), code, onSelect});
+  GI = guiaMount($('#guia'), {data:guiaData(), code, onSelect, view});
   return GI;
 }
-function vGuia(mid) {
+function vGuia(mid, view) {
   const m = machine(mid); if (!m) return render('<h1>Máquina no encontrada</h1>');
   document.body.classList.add('wide');
-  render(`<p><a href="#/m/${mid}">← ${esc(m.name)}</a></p><div id="guia"></div>`);
-  guiaShow(m.code || '');
+  render(`<p><a href="#/m/${mid}">← ${esc(m.name)}</a> &nbsp;·&nbsp; <a href="#/ficha/${mid}">📄 Procedimiento</a></p><div id="guia"></div>`);
+  guiaShow(m.code || '', null, view);
 }
 const pubOv = (msg, err) => { let o = $('#pubov'); if (!o) { o = document.createElement('div'); o.id = 'pubov'; o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,40,70,.78);display:flex;align-items:center;justify-content:center;padding:20px'; document.body.appendChild(o); }
   o.innerHTML = `<div style="background:#fff;border-radius:16px;padding:22px;max-width:420px;text-align:center"><b style="font-size:18px">${err ? '⚠️ No se pudo actualizar la guía' : 'Actualizando la guía…'}</b><p style="margin:10px 0 0">${esc(msg)}</p>${err ? '<p style="margin:14px 0 0"><button class="btn" id="pubclose">Cerrar</button></p>' : '<p class="mut" style="margin:10px 0 0;font-size:13px">No cierres esta pantalla</p>'}</div>`;
@@ -2705,6 +2705,7 @@ const evTable = (d, pres) => (d.eventos || []).length ? `<table><tr><th>Evento</
 const fichaTabs = (mid, d, on) => {
   const t = [['', '📄 Procedimiento']]; if ((d.vistas || []).some(v => v.img)) t.push(['maquina', '🏭 Máquina']); if (d.cuadro && d.cuadro.img) t.push(['cuadro', '🔌 Cuadro']);
   const base = window.RT ? `#/admin/fichas/${mid}` : `#/ficha/${mid}`;
+  if (!window.RT) return `<div class="tabs noprint"><a href="#/ficha/${mid}" class="${on === '' ? 'on' : ''}">📄 Procedimiento</a><a href="#/guia/${mid}/dibujo">🏭 Máquina</a><a href="#/guia/${mid}/cuadro">🔌 Cuadro</a><a href="#/guia/${mid}/loto">🔒 Consignación</a></div>`;
   return t.length < 2 ? '' : `<div class="tabs noprint">${t.map(([k, l]) => `<a href="${base}${k ? '/' + k : ''}" class="${k === on ? 'on' : ''}">${l}</a>`).join('')}</div>`;
 };
 let VW = null;

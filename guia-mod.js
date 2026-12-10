@@ -1036,7 +1036,7 @@ async function saveImgCopy(file,id){}
     const m=Object.values(nn).filter(isMachine).length,f=Object.values(nn).filter(n=>n.ficha).length;
     $('#status').textContent=`${m} máquinas · ${f} con imágenes`;
     if(S.sel&&!nn[S.sel]){S.sel=null;}
-    if(!deepDone&&opts.code){deepDone=true;const k=Object.keys(nn).find(i=>i===opts.code||String(nn[i].codigo)===opts.code);if(k){let p=nn[k].padre;while(p&&nn[p]){S.open.add(p);p=nn[p].padre;}selectNode(k);}}
+    if(!deepDone&&opts.code){deepDone=true;const k=Object.keys(nn).find(i=>i===opts.code||String(nn[i].codigo)===opts.code);if(k){let p=nn[k].padre;while(p&&nn[p]){S.open.add(p);p=nn[p].padre;}selectNode(k);if(opts.view)S.view=opts.view;}}
     renderTree();renderMain();renderSide();resolveReady();
   },err=>{resolveReady();$('#status').textContent='No se pudo cargar el árbol';$('#tree').innerHTML='<div class="skel">No se pudo cargar el árbol. Recarga la página.</div>';});
 })();
