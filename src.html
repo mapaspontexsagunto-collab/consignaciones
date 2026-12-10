@@ -30,7 +30,7 @@ body.wide main{max-width:none;padding:14px 18px}
 .ws{display:grid;grid-template-columns:330px minmax(0,1fr) 310px;gap:16px;align-items:start;zoom:var(--zs,1)}
 .ws .col{max-height:calc(100vh - 150px);overflow:auto;min-width:0}
 .ws .tr{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:8px;color:inherit;text-decoration:none;font-size:14px}.ws .tr:hover{background:#e8ecf1}.ws .tr.on{background:var(--navy);color:#fff}.ws .tr small{color:inherit;opacity:.7}
-.dot{width:10px;height:10px;border-radius:50%;background:#9ca3af;flex:none}.dot.completa{background:#16a34a}.dot.borrador{background:#f59e0b}
+.dot:not(#guia *){width:10px;height:10px;border-radius:50%;background:#9ca3af;flex:none}.dot.completa{background:#16a34a}.dot.borrador{background:#f59e0b}
 .ws details{margin-left:4px}.ws summary{cursor:pointer;padding:6px 4px;font-weight:700;color:var(--blue);font-size:14px}.ws details details{margin-left:12px}.ws details details summary{color:var(--ink);font-weight:600}
 .ws .btns .btn{flex:none;min-height:0}
 .wtop{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.wtop h1{margin:0}
@@ -61,23 +61,23 @@ input[type=checkbox],input[type=radio]{width:24px;height:24px;flex:none}
 label{font-size:14px;color:var(--mut);display:block;margin-bottom:4px}
 label.chk{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-size:17px;padding:9px 0}
 .fld{margin-bottom:12px}
-.seg{display:flex;gap:8px;margin-bottom:10px}
+.seg:not(#guia *){display:flex;gap:8px;margin-bottom:10px}
 .segb{flex:1;display:flex!important;gap:8px;align-items:center;background:#fff;border:1.5px solid #cfd5dd;border-radius:12px;padding:12px;color:var(--ink)!important;font-size:16px!important;margin:0!important}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .tabs a{padding:9px 14px;border-radius:999px;background:#e8ecf1;color:var(--ink);text-decoration:none;font-size:15px;font-weight:600}
 .tabs a.on{background:var(--navy);color:#fff}
-.pt{border-top:1px solid var(--line);padding:11px 0;display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
-.pt:first-child{border-top:0}.pt .in{flex:1}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
-.lab{border:2px solid #000;border-radius:8px;padding:10px;text-align:center;background:#fff;break-inside:avoid}
-.lab .qr{display:flex;justify-content:center;margin:6px 0}
+.pt:not(#guia *){border-top:1px solid var(--line);padding:11px 0;display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.pt:not(#guia *):first-child{border-top:0}.pt .in{flex:1}
+.grid:not(#guia *){display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.lab:not(#guia *){border:2px solid #000;border-radius:8px;padding:10px;text-align:center;background:#fff;break-inside:avoid}
+.lab:not(#guia *) .qr{display:flex;justify-content:center;margin:6px 0}
 .shots{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
 .ev{font-size:14px;padding:4px 0 4px 10px;border-left:3px solid var(--line);margin-left:4px}
 .th{width:56px;height:56px;object-fit:cover;border-radius:10px;flex:none;background:#e8ecf1}
 .hphoto{width:100%;max-height:240px;object-fit:cover;border-radius:var(--r);margin-bottom:12px;display:block}
 .pimg{width:100%;max-height:260px;object-fit:cover;border-radius:12px;margin:8px 0;display:block}
 .zoomable{cursor:zoom-in}
-.stage{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:12px;background:#f3f4f6;touch-action:pan-x pan-y}
+.stage:not(#guia *){overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:12px;background:#f3f4f6;touch-action:pan-x pan-y}
 .sin{position:relative;line-height:0}.sin img{width:100%;display:block;user-select:none;-webkit-user-drag:none}
 .mk{position:absolute;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;background:#fff;border:3px solid #b45309;font-size:18px;line-height:28px;text-align:center;padding:0;cursor:pointer;box-shadow:0 1px 4px #0006}
 .mk.iso{border-radius:8px;border-color:var(--blue)}.mk.crit{border-color:#dc2626;background:#fee2e2}.mk.on{outline:4px solid #facc15}
@@ -87,8 +87,8 @@ label.chk{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-siz
 .stat{border-radius:var(--r);padding:12px 6px;color:#fff;text-align:center}
 .stat b{display:block;font-size:30px;line-height:1.1}.stat small{color:#fffd;font-size:12px}
 .stat{text-decoration:none;display:block}.stat.amber{background:var(--amber)}.stat.red{background:var(--red)}.stat.blue{background:var(--blue)}
-.bar{height:7px;background:#e3e3e2;border-radius:5px;margin-top:6px;overflow:hidden}
-.bar i{display:block;height:100%;background:var(--blue);border-radius:5px}
+.bar:not(#guia *){height:7px;background:#e3e3e2;border-radius:5px;margin-top:6px;overflow:hidden}
+.bar:not(#guia *) i{display:block;height:100%;background:var(--blue);border-radius:5px}
 .sigcv{width:100%;height:auto;aspect-ratio:600/220;border:2px dashed var(--blue);border-radius:12px;background:#fff;touch-action:none;display:block;margin-bottom:10px}
 .sigimg{height:46px;background:#fff;border:1px solid var(--line);border-radius:6px;vertical-align:middle}
 .stepper{display:flex;justify-content:space-between;margin:4px 0 16px}
@@ -139,6 +139,9 @@ details.card summary{cursor:pointer;font-weight:700}
   .guide{padding:0}
 }
 </style>
+<style id="guia-css">
+__GUIA_CSS__
+</style>
 </head>
 <body>
 <header id="top"></header>
@@ -152,6 +155,8 @@ __CONFIG__
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script>
+__GUIA_DATA__
+__GUIA_JS__
 /* La configuración (Supabase y direcciones) está en config.js, común a las páginas. */
 const CFG = window.CONFIG || {};
 const MODE = '__MODE__';                       // 'gestor' | 'tecnico' | 'demo' (demo = las dos vistas en una página)
@@ -395,6 +400,7 @@ function makeSupabase() {
   const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {auth:{storageKey:'sb-consig-' + VIEW, persistSession:true}});
   const ok = ({data, error}) => { if (error) throw new Error(error.message); return data; };
   return {
+    sbc: sb,
     async me() {
       const {data:{session}} = await sb.auth.getSession();
       if (!session) return null;
@@ -663,11 +669,12 @@ function renderTop() {
   $('#bnav').innerHTML = nav; $('#bnav').style.display = nav ? 'flex' : 'none';
   document.title = G() ? 'Consignaciones · Gestión' : 'Consignaciones';
 }
-ACTIONS.logout = async () => { await API.logout(); ME = null; lastTodo = -1; location.hash = '#/'; route(); };
+ACTIONS.logout = async () => { await API.logout(); GD = null; ME = null; lastTodo = -1; location.hash = '#/'; route(); };
 ACTIONS.switchView = () => { VIEW = G() ? 'tecnico' : 'gestor'; localStorage.setItem('consig_demo_view', VIEW); lastTodo = -1; location.hash = '#/'; route(); };
 
 async function route() {
   stopScan(); document.body.classList.toggle('wide', false); window.RT = null;
+  if (GI) { try { GI.destroy(); } catch (e) {} GI = null; }
   await run(async () => {
     ME = await API.me(); renderTop();
     if (!ME) { if (location.hash.length > 2) pendingHash = location.hash; return vLogin(); }
@@ -685,7 +692,7 @@ async function route() {
     else if (a === 'nuevo') await vNew(p[1], p[2]);
     else if (a === 'p') await vPermit(p[1]);
     else if (a === 'permisos') await vHistory();
-    else if (a === 'guia') { if (p[1] === 'm') await vFichaView(p[2], p[3]); else location.replace('#/'); }
+    else if (a === 'guia') await vGuia(p[1] === 'm' ? p[2] : p[1]);
     else if (a === 'ficha') await vFichaView(p[1], p[2]);
     else if (a === 'parte') await vParte(p[1]);
     else if (a === 'etiquetas') vLabels();
@@ -736,16 +743,35 @@ const nextText = p => ({
 const who = p => `👷 ${esc(p.requested_name)}${p.requested_kind === 'externo' ? ' (' + esc(p.requested_company || 'externo') + ')' : ''} · ${fmt(p.requested_at)}<br>✅ ${p.auth_name ? esc(p.auth_name) + ' · ' + fmt(p.auth_at) : 'Pendiente: ' + esc(p.authorizer_name || '—')}`;
 const permCard = (p, hl) => `<a class="mc ${hl ? 'amber' : STATUS[p.status][1]}" href="#/p/${p.id}"><span class="ico">${hl ? '👉' : '📋'}</span><div class="in"><b>${code(p)} · ${esc(p.machine_name)}</b><small>${esc(scopeText(p))}<br>${who(p)}<br><b>${esc(nextText(p))}</b></small></div></a>`;
 
+
+/* ===================== GUÍA LOTO (módulo integrado) ===================== */
+let GD = null, GI = null;
+const guiaData = () => GD || (GD = guiaDataMake({sb:DEMO ? null : API.sbc, uid:ME && ME.id, role:ME && ME.role, local:DEMO, machines:S.machines}));
+const loadSheetJS = () => window.XLSX ? Promise.resolve() : new Promise(r => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = r; sc.onerror = r; document.head.appendChild(sc); });
+async function guiaShow(code, onSelect) {
+  await loadSheetJS();
+  GI = guiaMount($('#guia'), {data:guiaData(), code, onSelect});
+  return GI;
+}
+function vGuia(mid) {
+  const m = machine(mid); if (!m) return render('<h1>Máquina no encontrada</h1>');
+  document.body.classList.add('wide');
+  render(`<p><a href="#/m/${mid}">← ${esc(m.name)}</a></p><div id="guia"></div>`);
+  guiaShow(m.code || '');
+}
+const pubOv = (msg, err) => { let o = $('#pubov'); if (!o) { o = document.createElement('div'); o.id = 'pubov'; o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,40,70,.78);display:flex;align-items:center;justify-content:center;padding:20px'; document.body.appendChild(o); }
+  o.innerHTML = `<div style="background:#fff;border-radius:16px;padding:22px;max-width:420px;text-align:center"><b style="font-size:18px">${err ? '⚠️ No se pudo actualizar la guía' : 'Actualizando la guía…'}</b><p style="margin:10px 0 0">${esc(msg)}</p>${err ? '<p style="margin:14px 0 0"><button class="btn" id="pubclose">Cerrar</button></p>' : '<p class="mut" style="margin:10px 0 0;font-size:13px">No cierres esta pantalla</p>'}</div>`;
+  const b = $('#pubclose'); if (b) b.onclick = () => o.remove(); };
 function vAdminGuia(tabsHtml, sel) {
   document.body.classList.add('wide');
-  const code = id => { const m = id && machine(id); return m && m.code ? encodeURIComponent(m.code) : ''; };
-  render(`${tabsHtml}<div id="gbar" class="card" style="margin:8px 0"></div><iframe id="gfr" title="Guía LOTO" src="guia.html${code(sel) ? '#' + code(sel) : ''}" style="width:100%;height:calc(100dvh - 300px);min-height:520px;border:0;border-radius:14px;background:#fff"></iframe>`);
+  const code = id => { const m = id && machine(id); return m && m.code ? m.code : ''; };
+  render(`${tabsHtml}<div id="gbar" class="card" style="margin:8px 0"></div><div id="guia"></div>`);
   let cur = sel || null;
   const bar = () => { const m = cur && machine(cur), f = m && S.fichas[m.id];
-    $('#gbar').innerHTML = !m ? '<p class="mut" style="margin:0">Elige una máquina en el árbol de la guía para rellenar sus datos y actualizar la guía.</p>'
+    $('#gbar').innerHTML = !m ? '<p class="mut" style="margin:0">Elige una máquina en el árbol para rellenar sus datos y actualizar la guía.</p>'
       : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b>${esc(m.name)}</b><small class="mut">${esc(m.code || '')}</small>${fichaBadge(f)}<span style="flex:1"></span><a class="btn sm green" href="#/admin/ficha/${m.id}">✏️ ${f ? 'Rellenar / editar datos' : 'Rellenar datos'}</a>${f ? `<a href="#" class="btn sm ghost" data-act="fPublish" data-m="${m.id}">📤 Actualizar guía</a>` : ''}</div>${f ? guiaBanner(m.id) : ''}`; };
   bar();
-  window.onmessage = e => { if (e.origin !== location.origin || !e.data || !e.data.guiaSel) return; const m = S.machines.find(x => x.code === e.data.guiaSel); cur = m ? m.id : null; bar(); };
+  guiaShow(code(sel), c => { const m = S.machines.find(x => x.code === c); cur = m ? m.id : null; bar(); });
 }
 const groupedMachines = (ms, mrow, lockedFn) => {
   const T = {};
@@ -843,7 +869,7 @@ async function vMachine(id) {
   h += S.fichasErr ? `<div class="banner amber" style="font-size:15px;text-align:left">⚠️ Las fichas no están disponibles todavía (falta ejecutar migracion_v5.sql).</div>` : '';
   h += `<div class="card"><h3>📋 Ficha de consignación ${fichaBadge(f)}</h3>${pres.length ? `<div>${pres.map(k => `<span class="chip">${ENERGY[k]} · ${E.filter(e => e.k === k).length}</span>`).join('')}</div><small>${E.length} punto(s) de consignación · edición ${f.edition || 1}</small>` : '<small>Esta máquina todavía no tiene puntos de consignación definidos.</small>'}</div>`;
   if (!G()) h += pres.length ? `<a class="btn big red" href="#/nuevo/${id}">🔒 Solicitar consignación</a>` : `<div class="banner amber" style="font-size:15px">No se puede solicitar hasta que un administrador complete la ficha.</div>`;
-  h += `<div class="btns"><a class="btn" href="guia.html#${encodeURIComponent(m.code || '')}">📖 Guía LOTO (máquina, cuadro y Excel)</a><a class="btn ghost" href="#/ficha/${id}">📄 Ver ficha</a>${canAdmin() ? `<a class="btn ghost" href="#/admin/ficha/${id}">✏️ ${f ? 'Editar' : 'Completar'} ficha</a><a class="btn ghost" href="#/admin/maquina/${id}">⚙️ Máquina</a>` : ''}</div>`;
+  h += `<div class="btns"><a class="btn" href="#/guia/${id}">📖 Guía LOTO (máquina, cuadro y Excel)</a><a class="btn ghost" href="#/ficha/${id}">📄 Ver ficha</a>${canAdmin() ? `<a class="btn ghost" href="#/admin/ficha/${id}">✏️ ${f ? 'Editar' : 'Completar'} ficha</a><a class="btn ghost" href="#/admin/maquina/${id}">⚙️ Máquina</a>` : ''}</div>`;
   render(h);
 }
 
@@ -1629,33 +1655,23 @@ ACTIONS.fExcel = async d => {
 };
 ACTIONS.fPublish = async d => {
   const m = machine(d.m); if (!m || !m.code) throw new Error('La máquina necesita código para publicarla en la guía');
-  if (DEMO) throw new Error('La guía solo está disponible con la base de datos real');
-  toast('Generando el Excel…'); await ensureUrls(fichaPaths((S.fichas[d.m] || {}).data));
-  const r = await buildExcel(d.m), path = await API.uploadDoc(r.blob);
-  if (r.warn.length) alert('Avisos del Excel:\n\n' + [...new Set(r.warn)].join('\n'));
-  const dd = clone(S.fichas[d.m].data); dd.pubHash = pubHashOf(dd); dd.pubAt = new Date().toISOString();
-  S.fichas[d.m] = await API.saveFicha(d.m, {data:dd});
-  location.href = `guia.html#${encodeURIComponent(m.code)}?import=${encodeURIComponent(path)}`;
-};
-const keepAvisos = x => { if ($('#fa')) { x.avisar = lines($('#fa').value); x.riesgos = lines($('#fr').value).map(nd); x.equipo = lines($('#fq').value).map(nd); } };
-ACTIONS.eqToggle = async (d, el) => {
-  await saveF(d.m, x => { keepAvisos(x); x.eqCat = x.eqCat || []; const i = x.eqCat.findIndex(q => q.id === d.id); if (el.checked && i < 0) x.eqCat.push({id:d.id}); else if (!el.checked && i >= 0) x.eqCat.splice(i, 1); });
-  route();
-};
-ACTIONS.eqCant = async d => {
-  await saveF(d.m, x => { keepAvisos(x); x.eqCat = x.eqCat || []; const i = x.eqCat.findIndex(q => q.id === d.id); if (i < 0) return; const n = (x.eqCat[i].q || 1) + Number(d.d); if (n < 1) x.eqCat.splice(i, 1); else x.eqCat[i].q = n; });
-  route();
-};
-ACTIONS.fAddEnergy = async d => {
-  await saveF(d.m, x => { x.energias = x.energias || {}; const v = x.energias[d.k] || {}; x.energias[d.k] = {presente:true, valor:v.valor || ''};
-    if (DEF_RIESGOS[d.k] && !(x.riesgos || []).some(r => r.n === DEF_RIESGOS[d.k].n)) (x.riesgos = x.riesgos || []).push({...DEF_RIESGOS[d.k]}); });
-  await ACTIONS.fPoint({m:d.m, k:d.k});
-};
-ACTIONS.eqFoto = async d => {
-  let foto = '';
-  if (!d.quitar) { const r = await formModal({title:'Foto del elemento', values:{}, fields:[{k:'foto', label:'Foto del elemento real', type:'photo'}]}); if (!r || !r.foto) return; foto = r.foto; }
-  await saveF(d.m, x => { keepAvisos(x); const q = (x.eqCat || []).find(q => q.id === d.id); if (q) { if (foto) q.foto = foto; else delete q.foto; } });
-  route();
+  pubOv('Generando el Excel…');
+  let host = null, g = null, iv = null;
+  try {
+    await ensureUrls(fichaPaths((S.fichas[d.m] || {}).data));
+    const r = await buildExcel(d.m); if (r.warn.length) alert('Avisos del Excel:\n\n' + [...new Set(r.warn)].join('\n'));
+    const bytes = new Uint8Array(await r.blob.arrayBuffer());
+    pubOv('Preparando la guía…'); await loadSheetJS();
+    host = document.createElement('div'); host.style.display = 'none'; document.body.appendChild(host);
+    g = guiaMount(host, {data:guiaData()}); await g.ready;
+    if (!g.select(m.code)) throw new Error('No encuentro la máquina «' + m.code + '» en la guía. ¿Se ejecutó importar_guia.sql?');
+    iv = setInterval(() => { if (g.busy()) pubOv(g.busy()); }, 300);
+    await g.importXlsx(bytes, 'FC-SE_' + m.code + '_generado.xlsx');
+    const dd = clone(S.fichas[d.m].data); dd.pubHash = pubHashOf(dd); dd.pubAt = new Date().toISOString();
+    S.fichas[d.m] = await API.saveFicha(d.m, {data:dd});
+    clearInterval(iv); g.destroy(); host.remove(); const o = $('#pubov'); if (o) o.remove();
+    toast('Guía actualizada ✔'); route();
+  } catch (e) { if (iv) clearInterval(iv); try { if (g) g.destroy(); } catch (x) {} if (host) host.remove(); pubOv(e.message || 'Error desconocido', true); }
 };
 ACTIONS.evAdd = () => { const f = getF(location.hash.split('/')[3]).data, pres = FE_ORDER.filter(k => (f.energias || {})[k] && f.energias[k].presente); $('#evrows').insertAdjacentHTML('beforeend', evRow('', [], pres)); };
 ACTIONS.evDel = (d, b) => { b.closest('.evr').remove(); };
