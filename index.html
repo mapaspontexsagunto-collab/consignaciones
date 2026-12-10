@@ -68,9 +68,12 @@ label.chk{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-siz
 .tabs a.on{background:var(--navy);color:#fff}
 .pt:not(#guia *){border-top:1px solid var(--line);padding:11px 0;display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
 .pt:not(#guia *):first-child{border-top:0}.pt .in{flex:1}
-.grid:not(#guia *){display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
-.lab:not(#guia *){border:2px solid #000;border-radius:8px;padding:10px;text-align:center;background:#fff;break-inside:avoid}
-.lab:not(#guia *) .qr{display:flex;justify-content:center;margin:6px 0}
+.grid:not(#guia *){display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.lab:not(#guia *){border:2px solid #d4141c;outline:1px solid #d4141c;outline-offset:-7px;padding:16px 14px 14px;text-align:center;background:#fff;break-inside:avoid;color:#000;aspect-ratio:3/4.4;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+.lab:not(#guia *) .qr{display:flex;justify-content:center;margin:4px 0}
+.lab:not(#guia *) .ln{width:88%;border:2px solid #d4141c;padding:8px 4px;font-size:20px;font-weight:700;line-height:1.1;word-break:break-word}
+.lab:not(#guia *) .ls{font-size:10px;color:#444;margin-top:3px;font-weight:400;letter-spacing:.3px}
+.lab:not(#guia *) .li{width:100%;background:#d4141c;border:2px solid #000;color:#fff;font-weight:800;font-size:15px;line-height:1.15;padding:10px 6px;text-transform:uppercase}
 .shots{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
 .ev{font-size:14px;padding:4px 0 4px 10px;border-left:3px solid var(--line);margin-left:4px}
 .th{width:56px;height:56px;object-fit:cover;border-radius:10px;flex:none;background:#e8ecf1}
@@ -3303,8 +3306,8 @@ function vLabels() {
   render(`<div class="noprint btns"><button class="btn" data-act="printDoc">🖨️ Imprimir etiquetas</button><a class="btn ghost" href="#/admin/maquinas">Volver</a></div>
     ${bad ? `<div class="banner amber noprint" style="font-size:15px;text-align:left">⚠️ Estás abriendo la app como archivo local: los QR apuntarían a tu ordenador y no funcionarían en otros móviles. Aloja las páginas en una dirección web y escribe la de técnicos en config.js.</div>` : ''}
     <p class="noprint mut">QR de <b>máquina</b>, <b>zona</b> y <b>equipo</b>. El de equipo abre directamente la solicitud de consignación de ese equipo.</p>
-    <div class="grid">${items.map((it, i) => `<div class="lab"><b>${esc(it.t)}</b><div class="qr" id="q${i}"></div><small>${esc(it.s)}</small><div style="font-size:11px;font-weight:700">ESCANEAR ANTES DE INTERVENIR</div></div>`).join('')}</div>`);
-  items.forEach((it, i) => { if (typeof QRCode !== 'undefined') new QRCode($('#q' + i), {text:techBase() + it.u, width:130, height:130}); else $('#q' + i).textContent = techBase() + it.u; });
+    <div class="grid">${items.map((it, i) => `<div class="lab"><div class="qr" id="q${i}"></div><div class="ln">${esc(it.t)}<div class="ls">${esc(it.s)}</div></div><div class="li">Instrucciones consignación de energías peligrosas</div></div>`).join('')}</div>`);
+  items.forEach((it, i) => { if (typeof QRCode !== 'undefined') new QRCode($('#q' + i), {text:techBase() + it.u, width:150, height:150}); else $('#q' + i).textContent = techBase() + it.u; });
 }
 
 /* ===================== ADMIN ===================== */
