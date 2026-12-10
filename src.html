@@ -1535,7 +1535,7 @@ async function buildExcel(mid) {
   if ((d.eventos || []).length > 4) warn.push('Eventos: la plantilla tiene 4 filas; sobran ' + (d.eventos.length - 4) + '.');
   set('B80', (d.excepciones || []).join('; ') || 'Sin excepciones'); set('B82', String(d.edicion || f.edition || 1)); set('C82', d.fecha || ''); set('D82', 'Edición inicial');
   const eqs = (d.eqCat || []).map(x => ({...x, c:EQCAT.find(c => c.id === x.id)})).filter(x => x.c);
-  if (eqs.length) { set('B34', 'a) Señalización y bloqueo de la zona'); set('I34', eqs.map(x => x.c.n).join(', ')); if (eqs.length > 3) warn.push('Etapa 4: solo caben 3 elementos con dibujo en el Excel; el resto va en el texto.'); }
+  if (eqs.length) { set('B34', 'a) Señalización y bloqueo de la zona'); set('I34', eqs.map(x => x.c.n).join(', ')); const nr4 = Math.ceil(eqs.length / 3), h4 = Math.max(46, nr4 * 29 + 8); sh = sh.replace(/(<row r="34"[^>]*?)ht="46"/, `$1ht="${h4}"`); }
   files.set('xl/worksheets/sheet1.xml', new TextEncoder().encode(sh));
   // fotos: se sustituyen por posición las del ejemplo
   const slots = {
@@ -1549,12 +1549,12 @@ async function buildExcel(mid) {
   // elementos de consignación (dibujo o foto) en la etapa 4a
   if (eqs.length) {
     let dx = new TextDecoder().decode(files.get('xl/drawings/drawing1.xml')), rl = new TextDecoder().decode(files.get('xl/drawings/_rels/drawing1.xml.rels')), add = '';
-    const pos = [[12, 60000], [13, 60000], [14, 100000]];
-    for (let i = 0; i < Math.min(3, eqs.length); i++) {
+    const pos = [[12, 120000], [13, 120000], [14, 200000]];
+    for (let i = 0; i < eqs.length; i++) {
       try {
         const bytes = await imgBlob(eqUrl(eqs[i]), 'png', 220); files.set(`xl/media/eq${i + 1}.png`, bytes);
         rl = rl.replace('</Relationships>', `<Relationship Id="rIdEq${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/eq${i + 1}.png"/></Relationships>`);
-        add += `<xdr:oneCellAnchor><xdr:from><xdr:col>${pos[i][0]}</xdr:col><xdr:colOff>${pos[i][1]}</xdr:colOff><xdr:row>33</xdr:row><xdr:rowOff>90000</xdr:rowOff></xdr:from><xdr:ext cx="400000" cy="400000"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${950 + i}" name="Elemento ${i + 1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rIdEq${i + 1}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="400000" cy="400000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`;
+        add += `<xdr:oneCellAnchor><xdr:from><xdr:col>${pos[i % 3][0]}</xdr:col><xdr:colOff>${pos[i % 3][1]}</xdr:colOff><xdr:row>33</xdr:row><xdr:rowOff>${60000 + Math.floor(i / 3) * 368000}</xdr:rowOff></xdr:from><xdr:ext cx="343000" cy="343000"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${950 + i}" name="Elemento ${i + 1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rIdEq${i + 1}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="343000" cy="343000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`;
       } catch (x) { warn.push('Un elemento de consignación no se pudo incluir.'); }
     }
     dx = dx.replace('</xdr:wsDr>', add + '</xdr:wsDr>');
