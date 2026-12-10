@@ -1301,9 +1301,9 @@ async function vFichaEdit(mid, step) {
     h += `<div class="card"><div class="fld"><label>Etapa 2 · A quién avisar (una persona o cargo por línea)</label><textarea id="fa" rows="4">${esc((d.avisar || []).join('\n'))}</textarea></div>
       <div class="fld"><label>Etapa 3 · Riesgos (una línea por riesgo: «Nombre: descripción»)</label><textarea id="fr" rows="6">${esc((d.riesgos || []).map(r => r.n + (r.d ? ': ' + r.d : '')).join('\n'))}</textarea></div>
       <div class="fld"><label>Etapa 4 · Material y equipamiento («Nombre: descripción»)</label><textarea id="fq" rows="4">${esc((d.equipo || []).map(r => r.n + (r.d ? ': ' + r.d : '')).join('\n'))}</textarea></div></div>
-      <div class="card"><h3>Etapa 4 · Elementos de consignación</h3><p class="mut" style="margin:0 0 10px">Marca el material que se usa en esta máquina. Se verá con su dibujo; si quieres, sustituye el dibujo por una foto del elemento real.</p>
+      <div class="card"><h3>Etapa 4 · Elementos de consignación</h3><p class="mut" style="margin:0 0 10px">Marca el material que se usa en esta máquina y ajusta la cantidad con − y ＋ (por ejemplo, varios candados o carteles). Se verá con su dibujo; si quieres, sustituye el dibujo por una foto del elemento real.</p>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">${EQCAT.map(c => { const x = (d.eqCat || []).find(q => q.id === c.id);
-        return `<div style="border:2px solid ${x ? '#2b8ec3' : '#dde5ea'};border-radius:12px;padding:8px;text-align:center"><img src="${esc(eqUrl(x || {id:c.id}))}" alt="" style="width:100%;height:90px;object-fit:contain;border-radius:8px;background:#fff"><label class="chk" style="justify-content:center;margin-top:4px"><input type="checkbox" ${x ? 'checked' : ''} data-act-change="eqToggle" data-m="${mid}" data-id="${c.id}"><b style="font-size:14px">${esc(c.n)}</b></label>${x ? `<a href="#" class="btn ghost sm" data-act="eqFoto" data-m="${mid}" data-id="${c.id}">📷 ${x.foto ? 'Cambiar foto' : 'Foto propia'}</a>${x.foto ? `<a href="#" class="btn ghost sm" data-act="eqFoto" data-m="${mid}" data-id="${c.id}" data-quitar="1">Usar dibujo</a>` : ''}` : ''}</div>`; }).join('')}</div></div>` + save();
+        return `<div style="border:2px solid ${x ? '#2b8ec3' : '#dde5ea'};border-radius:12px;padding:8px;text-align:center"><img src="${esc(eqUrl(x || {id:c.id}))}" alt="" style="width:100%;height:90px;object-fit:contain;border-radius:8px;background:#fff"><label class="chk" style="justify-content:center;margin-top:4px"><input type="checkbox" ${x ? 'checked' : ''} data-act-change="eqToggle" data-m="${mid}" data-id="${c.id}"><b style="font-size:14px">${esc(c.n)}</b></label>${x ? `<div style="display:flex;justify-content:center;align-items:center;gap:10px;margin:6px 0"><a href="#" class="btn ghost sm" data-act="eqCant" data-m="${mid}" data-id="${c.id}" data-d="-1">−</a><b style="font-size:18px">${x.q || 1}</b><a href="#" class="btn ghost sm" data-act="eqCant" data-m="${mid}" data-id="${c.id}" data-d="1">＋</a></div><a href="#" class="btn ghost sm" data-act="eqFoto" data-m="${mid}" data-id="${c.id}">📷 ${x.foto ? 'Cambiar foto' : 'Foto propia'}</a>${x.foto ? `<a href="#" class="btn ghost sm" data-act="eqFoto" data-m="${mid}" data-id="${c.id}" data-quitar="1">Usar dibujo</a>` : ''}` : ''}</div>`; }).join('')}</div></div>` + save();
   } else if (step === 'puntos') {
     const pres = FE_ORDER.filter(k => (d.energias || {})[k] && d.energias[k].presente);
     h += pres.length ? `<p class="mut">Por cada energía, añade los elementos que se separan y bloquean (etapas 5 a 8), cada uno con su foto de referencia. Pueden ser varios.</p>` : '<div class="banner amber" style="font-size:15px">Primero marca las energías en el paso 1.</div>';
@@ -1312,6 +1312,8 @@ async function vFichaEdit(mid, step) {
       h += `<h2>${ENERGY[k]}${d.energias[k].valor ? ' · ' + esc(d.energias[k].valor) : ''}</h2>` + els.map(e => { const ok = e.elem && e.foto && e.metodo && e.bloq && e.verif; return `<div class="mc ${ok ? 'green' : 'amber'}" style="box-shadow:none">${e.foto ? plainImg(e.foto, 'th') : '<span class="ico">📷</span>'}<div class="in"><b>${esc(e.elem || 'Sin nombre')}</b><small>${ok ? 'Completo' : 'Faltan datos o foto'}</small></div><a href="#" class="btn sm ghost" data-act="fPoint" data-m="${mid}" data-id="${e.id}" data-k="${k}">Editar</a><a href="#" class="btn sm red" data-act="fDelPoint" data-m="${mid}" data-id="${e.id}">✕</a></div>`; }).join('')
         + `<a href="#" class="btn big" data-act="fPoint" data-m="${mid}" data-k="${k}">+ Añadir punto de ${ENERGY[k].replace(/^\S+\s/, '').toLowerCase()}</a>`;
     }
+    const otras = FE_ORDER.filter(k => !pres.includes(k));
+    h += `<div class="card"><h3>¿Otra energía en esta máquina?</h3><p class="mut" style="margin:0 0 8px">Solo si hace falta consignarla. Al añadir el punto se activa esa energía en la ficha.</p><div class="btns" style="margin:0">${otras.map(k => `<a href="#" class="btn ghost" data-act="fAddEnergy" data-m="${mid}" data-k="${k}">+ ${ENERGY[k]}</a>`).join('')}</div></div>`;
     h += `<div class="btns"><a class="btn big green" href="#/admin/ficha/${mid}/${next}">Seguir →</a></div>`;
   } else if (step === 'eventos') {
     const pres = FE_ORDER.filter(k => (d.energias || {})[k] && d.energias[k].presente);
@@ -1536,7 +1538,7 @@ async function buildExcel(mid) {
   if ((d.eventos || []).length > 4) warn.push('Eventos: la plantilla tiene 4 filas; sobran ' + (d.eventos.length - 4) + '.');
   set('B80', (d.excepciones || []).join('; ') || 'Sin excepciones'); set('B82', String(d.edicion || f.edition || 1)); set('C82', d.fecha || ''); set('D82', 'Edición inicial');
   const eqs = (d.eqCat || []).map(x => ({...x, c:EQCAT.find(c => c.id === x.id)})).filter(x => x.c);
-  if (eqs.length) { set('B34', 'a) Señalización y bloqueo de la zona'); set('I34', eqs.map(x => x.c.n).join(', ')); const nr4 = Math.ceil(eqs.length / 3), h4 = Math.max(46, nr4 * 29 + 8); sh = sh.replace(/(<row r="34"[^>]*?)ht="46"/, `$1ht="${h4}"`); }
+  if (eqs.length) { set('B34', 'a) Señalización y bloqueo de la zona'); set('I34', eqs.map(x => x.c.n + ((x.q || 1) > 1 ? ' ×' + x.q : '')).join(', ')); const nr4 = Math.ceil(eqs.length / 3), h4 = Math.max(46, nr4 * 29 + 8); sh = sh.replace(/(<row r="34"[^>]*?)ht="46"/, `$1ht="${h4}"`); }
   files.set('xl/worksheets/sheet1.xml', new TextEncoder().encode(sh));
   // fotos: se sustituyen por posición las del ejemplo
   const slots = {
@@ -1586,6 +1588,15 @@ const keepAvisos = x => { if ($('#fa')) { x.avisar = lines($('#fa').value); x.ri
 ACTIONS.eqToggle = async (d, el) => {
   await saveF(d.m, x => { keepAvisos(x); x.eqCat = x.eqCat || []; const i = x.eqCat.findIndex(q => q.id === d.id); if (el.checked && i < 0) x.eqCat.push({id:d.id}); else if (!el.checked && i >= 0) x.eqCat.splice(i, 1); });
   route();
+};
+ACTIONS.eqCant = async d => {
+  await saveF(d.m, x => { keepAvisos(x); x.eqCat = x.eqCat || []; const i = x.eqCat.findIndex(q => q.id === d.id); if (i < 0) return; const n = (x.eqCat[i].q || 1) + Number(d.d); if (n < 1) x.eqCat.splice(i, 1); else x.eqCat[i].q = n; });
+  route();
+};
+ACTIONS.fAddEnergy = async d => {
+  await saveF(d.m, x => { x.energias = x.energias || {}; const v = x.energias[d.k] || {}; x.energias[d.k] = {presente:true, valor:v.valor || ''};
+    if (DEF_RIESGOS[d.k] && !(x.riesgos || []).some(r => r.n === DEF_RIESGOS[d.k].n)) (x.riesgos = x.riesgos || []).push({...DEF_RIESGOS[d.k]}); });
+  await ACTIONS.fPoint({m:d.m, k:d.k});
 };
 ACTIONS.eqFoto = async d => {
   let foto = '';

@@ -462,14 +462,11 @@ html.zvopen,html.zvopen body{overflow:hidden}
     const {data} = await sb.storage.from('fotos').createSignedUrl('guia/' + id, 3600);
     if (!data || !data.signedUrl) return null; signed.set(id, {u:data.signedUrl, t:Date.now()}); return data.signedUrl;
   };
-<<<<<<< HEAD
   window.__fetchPath = async path => {
     if (LOCAL) throw new Error('local');
     const {data, error} = await sb.storage.from('fotos').download(path);
     if (error || !data) throw new Error('falta'); return new Uint8Array(await data.arrayBuffer());
   };
-=======
->>>>>>> origin/main
   window.__blobBytes = async id => {
     if (LOCAL) { const b = mem.get(id); if (!b) throw new Error('falta'); return new Uint8Array(await b.arrayBuffer()); }
     const {data, error} = await sb.storage.from('fotos').download('guia/' + id);
@@ -1324,7 +1321,22 @@ function parseLoto(X){const C=X.cells;const g=(r,c)=>clean(C[r+','+c]);const avi
   L.avisos=avisos;return L;}
 /* ---- subir: lee, sube fotos y guarda ---- */
 const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s);};
-async function uploadXlsx(f){const id=S.sel;if(!f||!id||!db)return;if(!/\.xlsx$/i.test(f.name)){toast('Sube el procedimiento en formato .xlsx');return;}
+
+function pubOv(msg,err){let o=document.getElementById('pubov');if(!o){o=document.createElement('div');o.id='pubov';o.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,40,70,.78);display:flex;align-items:center;justify-content:center;padding:20px';document.body.appendChild(o);}
+  o.innerHTML='<div style="background:#fff;border-radius:16px;padding:22px;max-width:420px;text-align:center;font:16px/1.4 Arial,sans-serif;color:#12303f"><b style="font-size:18px">'+(err?'⚠️ No se pudo publicar':'Publicando en la guía…')+'</b><p style="margin:10px 0 0">'+msg+'</p>'+(err?'<p style="margin:14px 0 0"><button class="btn" onclick="document.getElementById(\'pubov\').remove()">Cerrar</button></p>':'<p style="margin:10px 0 0;color:#6b7c88;font-size:13px">No cierres esta pantalla</p>')+'</div>';}
+async function pubImport(path,code){
+  pubOv('Descargando el Excel generado…');
+  const iv=setInterval(()=>{if(S.xlsBusy)pubOv(S.xlsBusy);},400);
+  try{
+    if(!S.sel)throw new Error('No encuentro la máquina «'+code+'» en la guía.');
+    const b=await Promise.race([window.__fetchPath(path),new Promise((_,r)=>setTimeout(()=>r(new Error('No se pudo descargar el Excel (tiempo agotado).')),45000))]);
+    S.xlsErr='';
+    await uploadXlsx(new File([b],'FC-SE_'+code+'_generado.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),true);
+    if(S.xlsErr)throw new Error(S.xlsErr);
+    clearInterval(iv);pubOv('Listo ✔');setTimeout(()=>{const o=document.getElementById('pubov');if(o)o.remove();},900);
+  }catch(e){clearInterval(iv);pubOv((e&&e.message)||'Error desconocido',true);}
+}
+async function uploadXlsx(f,strict){const id=S.sel;if(!f||!id||!db){if(strict)S.xlsErr='La guía aún no está lista. Recarga e inténtalo de nuevo.';return;}if(!/\.xlsx$/i.test(f.name)){toast('Sube el procedimiento en formato .xlsx');return;}
   if(f.size>20*1024*1024){toast('El Excel pesa más de 20 MB. Reduce las fotos y vuelve a intentarlo.');return;}
   S.xlsBusy='Leyendo el Excel…';renderMain();renderSide();
   try{const buf=await f.arrayBuffer();const X=await readXlsx(buf);const L=parseLoto(X);
@@ -1344,7 +1356,7 @@ async function uploadXlsx(f){const id=S.sel;if(!f||!id||!db)return;if(!/\.xlsx$/
     const hist=[...(S.ficha.historial||[]),{u:me,t:L.excel.t,a:`Subió el procedimiento ${f.name}${L.edicion?' (edición '+L.edicion+')':''}`}].slice(-200);
     await db.doc('fichas/'+id).update({loto:L,historial:hist});S.view='loto';
     toast(L.avisos.length?`Procedimiento cargado con ${L.avisos.length} aviso(s). Revísalos a la derecha.`:'Procedimiento cargado');}
-  catch(e){toast(e&&e.message&&!/^[a-z_]+$/.test(e.message)?e.message:'No se pudo leer o guardar el Excel. Comprueba tu permiso de edición.');}
+  catch(e){S.xlsErr=e&&e.message&&!/^[a-z_]+$/.test(e.message)?e.message:'No se pudo leer o guardar el Excel. Comprueba que tu usuario es administrador.';toast(S.xlsErr);}
   S.xlsBusy=false;renderMain();renderSide();}
 async function downloadXlsx(){const L=S.ficha&&S.ficha.loto;if(!L||!L.excel||!dl)return;
   try{const u8=await window.__blobBytes(L.excel.blob);
@@ -1544,11 +1556,7 @@ async function saveImgCopy(file,id){}
     const m=Object.values(nn).filter(isMachine).length,f=Object.values(nn).filter(n=>n.ficha).length;
     $('#status').textContent=`${m} máquinas · ${f} con imágenes`;
     if(S.sel&&!nn[S.sel]){S.sel=null;}
-<<<<<<< HEAD
-    if(!window.__deep){window.__deep=1;const hh=decodeURIComponent((location.hash||'').slice(1)).split('?'),h=hh[0],imp=new URLSearchParams(hh[1]||'').get('import');const k=Object.keys(nn).find(i=>i===h||String(nn[i].codigo)===h);if(k){let p=nn[k].padre;while(p&&nn[p]){S.open.add(p);p=nn[p].padre;}selectNode(k);if(imp&&window.__fetchPath){history.replaceState(null,'','#'+h);setTimeout(async()=>{try{toast('Publicando el Excel generado…');const b=await window.__fetchPath(imp);await uploadXlsx(new File([b],'FC-SE_'+h+'_generado.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));}catch(e){toast('No se pudo publicar el Excel en la guía');}},900);}}}
-=======
-    if(!window.__deep){window.__deep=1;const h=decodeURIComponent((location.hash||'').slice(1));const k=Object.keys(nn).find(i=>i===h||String(nn[i].codigo)===h);if(k){let p=nn[k].padre;while(p&&nn[p]){S.open.add(p);p=nn[p].padre;}selectNode(k);}}
->>>>>>> origin/main
+    if(!window.__deep){window.__deep=1;const hh=decodeURIComponent((location.hash||'').slice(1)).split('?'),h=hh[0],imp=new URLSearchParams(hh[1]||'').get('import');const k=Object.keys(nn).find(i=>i===h||String(nn[i].codigo)===h);if(k){let p=nn[k].padre;while(p&&nn[p]){S.open.add(p);p=nn[p].padre;}selectNode(k);if(imp&&window.__fetchPath){history.replaceState(null,'','#'+h);setTimeout(()=>pubImport(imp,h),900);}}}
     renderTree();renderMain();renderSide();
   },err=>{$('#status').textContent='No se pudo cargar el árbol';$('#tree').innerHTML='<div class="skel">No se pudo cargar el árbol. Recarga la página.</div>';});
 })();
