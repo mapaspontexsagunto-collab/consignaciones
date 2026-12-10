@@ -1778,6 +1778,8 @@ const fichaPaths = d => !d ? [] : [...(d.eqCat || []).map(x => x.foto).filter(Bo
 const evRow = (txt, marks, pres) => `<div class="evr" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><input class="evt" style="flex:1;min-width:200px" value="${esc(txt)}" placeholder="Ej. Mantenimiento preventivo">${pres.map(k => `<label class="chk" style="white-space:nowrap"><input type="checkbox" class="evk" data-k="${k}" ${marks.includes(k) ? 'checked' : ''}> ${ENERGY[k]}</label>`).join('')}<a href="#" class="btn sm red" data-act="evDel">✕</a></div>`;
 const lines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
 const nd = t => { const i = t.indexOf(':'); return i < 0 ? {n:t.trim(), d:''} : {n:t.slice(0, i).trim(), d:t.slice(i + 1).trim()}; };
+const fichaTxt = (f, col) => !f ? (col ? '<span style="color:var(--red)">sin ficha</span>' : 'sin ficha') : f.status === 'completa' ? 'ficha completa' : (col ? '<span style="color:var(--amber)">ficha en borrador</span>' : 'ficha en borrador');
+const guiaTxt = m => (S.guiaOk && m.code && S.guiaOk.has(m.code)) ? ' · <span style="color:var(--green)">guía LOTO ✔</span>' : '';
 const fichaBadge = f => !f ? '<span class="pill gray">Sin ficha</span>' : f.status === 'completa' ? '<span class="pill green">Completa</span>' : '<span class="pill amber">Borrador</span>';
 function fichaProgress(f) {
   const d = f && f.data, miss = []; let total = 0, ok = 0;
@@ -2049,6 +2051,11 @@ async function loadCatalog() {
   S.resps = await API.responsables();
   S.machines.sort(byOrd);
   try { S.fichas = Object.fromEntries((await API.list('fichas')).map(f => [f.machine_id, f])); S.fichasErr = ''; } catch (e) { S.fichas = {}; S.fichasErr = e.message; }
+  S.guiaOk = new Set();
+  try {
+    if (DEMO) { const l = JSON.parse(localStorage.getItem('guia_local_v1') || '{}'); Object.entries(l.fichas || {}).forEach(([k, v]) => { if (v && v.loto) S.guiaOk.add(k); }); }
+    else { const r = await API.sbc.from('guia_docs').select('id,data').eq('col', 'fichas'); (r.data || []).forEach(x => { if (x.data && x.data.loto) S.guiaOk.add(x.id); }); }
+  } catch (e) {}
   await ensureUrls([...[...S.machines, ...S.zones, ...S.equipments, ...S.isolation_points].map(x => x.photo), ...Object.values(S.fichas).flatMap(f => fichaPaths(f.data))]);
 }
 const machine = id => S.machines.find(m => m.id === id);
@@ -2345,7 +2352,7 @@ async function vHome() {
     const rest = act.filter(p => !todoIds.has(p.id)); if (rest.length) h += `<h2>Consignaciones en curso</h2>${rest.map(p => permCard(p)).join('')}`;
   }
   const mrow = m => { const a = mActive(permits, m.id), lk = a.some(p => LOCKED.includes(p.status)), fc = S.fichas[m.id] && S.fichas[m.id].status === 'completa';
-    return `<a class="mc ${lk ? 'red' : a.length ? 'amber' : 'green'} mrow" href="#/m/${m.id}" data-s="${esc((m.name + ' ' + (m.code || '') + ' ' + (m.area || '')).toLowerCase())}">${m.photo ? plainImg(m.photo, 'th') : `<span class="ico">${lk ? '🔴' : '🟢'}</span>`}<div class="in"><b>${esc(m.name)}</b><small>${esc(m.code || '')}${fc ? '' : ' · <span style="color:var(--red)">sin ficha</span>'}</small></div><span class="pill ${lk ? 'red' : a.length ? 'amber' : 'green'}">${lk ? 'Consignada' : a.length ? 'En curso' : 'Libre'}</span></a>`; };
+    return `<a class="mc ${lk ? 'red' : a.length ? 'amber' : 'green'} mrow" href="#/m/${m.id}" data-s="${esc((m.name + ' ' + (m.code || '') + ' ' + (m.area || '')).toLowerCase())}">${m.photo ? plainImg(m.photo, 'th') : `<span class="ico">${lk ? '🔴' : '🟢'}</span>`}<div class="in"><b>${esc(m.name)}</b><small>${esc(m.code || '')}${fc ? '' : ' · ' + fichaTxt(S.fichas[m.id], true)}${guiaTxt(m)}</small></div><span class="pill ${lk ? 'red' : a.length ? 'amber' : 'green'}">${lk ? 'Consignada' : a.length ? 'En curso' : 'Libre'}</span></a>`; };
   const T = {};
   for (const m of S.machines.slice().sort(byOrd)) { const p = String(m.area || 'Otras').split('›').map(x => x.trim()), z = (T[p[0]] = T[p[0]] || {}); (z[p[1] || ''] = z[p[1] || ''] || []).push(m); }
   const grp = (title, ms) => { const lk = ms.filter(m => mActive(permits, m.id).some(p => LOCKED.includes(p.status))).length; return `<details class="mg"><summary><b>${esc(title)}</b> <small>(${ms.length})</small>${lk ? ` <span class="pill red">🔴 ${lk}</span>` : ''}</summary>${ms.map(mrow).join('')}</details>`; };
@@ -3224,6 +3231,7 @@ ACTIONS.fPublish = async d => {
     await g.importXlsx(bytes, 'FC-SE_' + m.code + '_generado.xlsx');
     const dd = clone(S.fichas[d.m].data); dd.pubHash = pubHashOf(dd); dd.pubAt = new Date().toISOString();
     S.fichas[d.m] = await API.saveFicha(d.m, {data:dd});
+    if (S.guiaOk) S.guiaOk.add(m.code);
     clearInterval(iv); g.destroy(); host.remove(); const o = $('#pubov'); if (o) o.remove();
     toast('Guía actualizada ✔'); route();
   } catch (e) { if (iv) clearInterval(iv); try { if (g) g.destroy(); } catch (x) {} if (host) host.remove(); pubOv(e.message || 'Error desconocido', true); }
@@ -3367,7 +3375,7 @@ async function vAdmin(tab, id, step) {
       <div class="fld"><select id="fstat"><option value="">Todas</option><option value="vacia">Sin ficha</option><option value="borrador">En borrador</option><option value="completa">Completas</option></select></div>
       <div id="fl">${rows.map(r => `<a class="mc ${r.st === 'completa' ? 'green' : r.st === 'borrador' ? 'amber' : ''} mrow" data-st="${r.st}" data-s="${esc((r.m.name + ' ' + (r.m.code || '') + ' ' + (r.m.area || '')).toLowerCase())}" href="#/admin/ficha/${r.m.id}"><div class="in"><b>${esc(r.m.name)}</b><small>${esc(r.m.code || '')}${r.m.area ? ' · ' + esc(r.m.area) : ''}</small>${r.f ? `<div class="bar"><i style="width:${r.pr.pct}%"></i></div>` : ''}</div>${r.f ? `<small>${r.pr.pct}%</small>` : ''}${fichaBadge(r.f)}</a>`).join('')}</div>`;
   }
-  if (tab === 'maquinas') h += `<a class="btn big" href="#" data-act="newMachine">+ Nueva máquina</a>` + `<input id="msearch" type="search" placeholder="🔎 Buscar máquina, código o zona…" style="margin-bottom:10px">` + `<div id="madm">${groupedMachines(S.machines, m => { const n = equipsOfMachine(m.id).length; return `<a class="mc ${n ? 'green' : 'amber'} mrow" data-s="${esc((m.name + ' ' + (m.code || '') + ' ' + (m.area || '')).toLowerCase())}" href="#/admin/maquina/${m.id}">${m.photo ? plainImg(m.photo, 'th') : ''}<div class="in"><b>${esc(m.name)}</b><small>${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${zonesOf(m.id).length} zona(s) · ${n} equipo(s)</small></div>›</a>`; })}</div>`;
+  if (tab === 'maquinas') h += `<a class="btn big" href="#" data-act="newMachine">+ Nueva máquina</a>` + `<input id="msearch" type="search" placeholder="🔎 Buscar máquina, código o zona…" style="margin-bottom:10px">` + `<div id="madm">${groupedMachines(S.machines, m => { const n = equipsOfMachine(m.id).length, nz = zonesOf(m.id).length, f = S.fichas[m.id], gk = guiaTxt(m); return `<a class="mc ${f && f.status === 'completa' ? 'green' : 'amber'} mrow" data-s="${esc((m.name + ' ' + (m.code || '') + ' ' + (m.area || '')).toLowerCase())}" href="#/admin/maquina/${m.id}">${m.photo ? plainImg(m.photo, 'th') : ''}<div class="in"><b>${esc(m.name)}</b><small>${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''}${nz ? ' · ' + nz + ' zona(s)' : ''}${n ? ' · ' + n + ' equipo(s)' : ''} · ${fichaTxt(f)}${gk}</small></div>›</a>`; })}</div>`;
   if (tab === 'personas') h += `<p class="mut">Lista de técnicos para elegir al consignar. Quien no esté en la lista se puede escribir en el momento (“Otro”).</p><a class="btn big" href="#" data-act="editPerson">+ Añadir persona</a>` + S.people.slice().sort((a, b) => (a.kind || '').localeCompare(b.kind) || byFull(a, b)).map(p => `<div class="mc ${p.kind === 'externo' ? 'amber' : 'green'}"><div class="in"><b>${esc(p.full_name)}</b><small>${p.kind === 'externo' ? 'Externo · ' + esc(p.company || '') : 'Interno'}${p.active === false ? ' · (baja)' : ''}</small></div><div style="display:flex;gap:6px"><a class="btn sm ghost" href="#" data-act="editPerson" data-id="${p.id}">Editar</a><a class="btn sm red" href="#" data-act="delPerson" data-id="${p.id}">✕</a></div></div>`).join('');
   if (tab === 'firmantes') {
     const fs = await API.list('firmantes');
