@@ -1183,7 +1183,7 @@ function vFichaView(mid, tab) {
     <h1 style="margin-top:0">${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${f.status === 'completa' ? 'Ficha completa' : '⚠️ Borrador'}${d.fecha ? ' · ' + esc(d.fecha) : ''}</p>
     <div class="callout"><b>Si no se puede realizar o verificar el bloqueo de las fuentes de energía, NO CONTINÚE.</b> Notifique inmediatamente a su supervisor.</div>`;
   h += sec('Fase 1 · Antes de consignar', `<h3>Etapa 1 · Identificar energías</h3><table><tr><th>Energía</th><th>Valor</th></tr>${pres.map(k => `<tr><td>${ENERGY[k]}</td><td>${esc(d.energias[k].valor || '')}</td></tr>`).join('') || '<tr><td colspan="2">—</td></tr>'}</table>
-    <h3>Etapa 2 · Avisar a las personas interesadas</h3>${ul(d.avisar || [])}<h3>Etapa 3 · Identificar riesgos</h3>${ul(d.riesgos || [])}<h3>Etapa 4 · Material y equipamiento</h3>${ul(d.equipo || [])}`);
+    <h3>Etapa 2 · Avisar a las personas interesadas</h3>${ul(d.avisar || [])}<h3>Etapa 3 · Identificar riesgos</h3>${ul(d.riesgos || [])}<h3>Etapa 4 · Material y equipamiento</h3>${ul(d.equipo || [])}${(d.eqCat || []).length ? `<p>${(d.eqCat || []).map(x => { const c = EQCAT.find(q => q.id === x.id); return c ? Array.from({length:x.q || 1}, () => `<img src="${esc(eqUrl(x))}" alt="${esc(c.n)}" title="${esc(c.n)}" style="height:56px;margin:0 6px 6px 0;border-radius:8px;border:1px solid #dde5ea;vertical-align:middle">`).join('') : ''; }).join('')}<br><small>${(d.eqCat || []).map(x => { const c = EQCAT.find(q => q.id === x.id); return c ? esc(c.n) + ((x.q || 1) > 1 ? ' ×' + x.q : '') : ''; }).join(' · ')}</small></p>` : ''}`);
   h += sec('Fase 2 · Consignación (etapas 5 a 8)', pres.map(k => `<h3>${ENERGY[k]}</h3>${E.filter(e => e.k === k).map(e => `<div class="card" style="break-inside:avoid"><b>${esc(e.elem)}</b><div>${phs(e, 'foto').map(p => ph(p)).join('')}</div>
       <p><b>5 · Separar:</b> ${esc(e.metodo || '—')}<br>${phs(e, 'antes').map(p => ph(p, 80)).join('')}${phs(e, 'despues').map(p => ph(p, 80)).join('')}</p>
       <p><b>6 · Bloquear:</b> ${esc(e.bloq || '—')}<br>${phs(e, 'bloqFoto').map(p => ph(p, 80)).join('')}</p>
@@ -1559,10 +1559,17 @@ async function buildExcel(mid) {
   [62, 65, 68].forEach((r, i) => { const e = src[i]; set('B' + r, e ? `${e.elem} (${nm(e.k).toLowerCase()})` : ''); set('D' + r, e ? 'Según fotografía' : ''); set('F' + r, e ? [e.metodo, e.bloq].filter(Boolean).map(x => x.trim().replace(/\.$/, '')).join('. ') + '.' : ''); set('K' + r, e ? e.verif : ''); });
   ['G', 'I', 'K', 'M'].forEach((c, i) => { const e = src[i]; set(c + '71', e ? `${e.elem} (${nm(e.k).toLowerCase()})` : ''); for (let r = 74; r <= 77; r++) set(c + r, e && (d.eventos || [])[r - 74] && ((d.evx || [])[r - 74] || []).includes(e.k) ? 'X' : ''); });
   for (let r = 74; r <= 77; r++) set('B' + r, (d.eventos || [])[r - 74] || '');
+  let st = new TextDecoder().decode(files.get('xl/styles.xml')); const ycache = {};
+  const yel = n => { if (ycache[n] != null) return ycache[n]; const m = /<cellXfs count="(\d+)">([\s\S]*?)<\/cellXfs>/.exec(st), it = m[2].match(/<xf [^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g);
+    let x = it[n].replace(/fillId="\d+"/, 'fillId="5"').replace(/<alignment[^>]*\/>/, '').replace(/ applyFill="1"| applyAlignment="1"/g, '').replace(/^<xf /, '<xf applyFill="1" applyAlignment="1" ');
+    x = x.endsWith('/>') ? x.replace(/\/>$/, '><alignment horizontal="center" vertical="center"/></xf>') : x.replace(/<\/xf>$/, '<alignment horizontal="center" vertical="center"/></xf>');
+    st = st.replace(m[0], `<cellXfs count="${+m[1] + 1}">${m[2]}${x}</cellXfs>`); return ycache[n] = +m[1]; };
+  ['G', 'I', 'K', 'M'].forEach((c, i) => { const e = src[i]; for (let r = 74; r <= 77; r++) if (e && (d.eventos || [])[r - 74] && ((d.evx || [])[r - 74] || []).includes(e.k)) sh = sh.replace(new RegExp('<c r="' + c + r + '"([^>]*?) s="(\\d+)"'), (a, pre, sn) => `<c r="${c}${r}"${pre} s="${yel(+sn)}"`); });
+  files.set('xl/styles.xml', new TextEncoder().encode(st));
   if ((d.eventos || []).length > 4) warn.push('Eventos: la plantilla tiene 4 filas; sobran ' + (d.eventos.length - 4) + '.');
   set('B80', (d.excepciones || []).join('; ') || 'Sin excepciones'); set('B82', String(d.edicion || f.edition || 1)); set('C82', d.fecha || ''); set('D82', 'Edición inicial');
   const eqs = (d.eqCat || []).map(x => ({...x, c:EQCAT.find(c => c.id === x.id)})).filter(x => x.c);
-  if (eqs.length) { set('B34', 'a) Señalización y bloqueo de la zona'); set('I34', eqs.map(x => x.c.n + ((x.q || 1) > 1 ? ' ×' + x.q : '')).join(', ')); const nr4 = Math.ceil(eqs.length / 3), h4 = Math.max(46, nr4 * 29 + 8); sh = sh.replace(/(<row r="34"[^>]*?)ht="46"/, `$1ht="${h4}"`); }
+  if (eqs.length) { set('B34', 'a) Señalización y bloqueo de la zona'); set('I34', eqs.map(x => x.c.n + ((x.q || 1) > 1 ? ' ×' + x.q : '')).join(', ')); const nr4 = Math.ceil(eqs.reduce((n, x) => n + (x.q || 1), 0) / 3), h4 = Math.max(46, nr4 * 29 + 8); sh = sh.replace(/(<row r="34"[^>]*?)ht="46"/, `$1ht="${h4}"`); }
   files.set('xl/worksheets/sheet1.xml', new TextEncoder().encode(sh));
   // dibujos: se añaden fotos (fase 2) y elementos de consignación (etapa 4) sobre la plantilla vacía
   let dx = new TextDecoder().decode(files.get('xl/drawings/drawing1.xml')), rl = new TextDecoder().decode(files.get('xl/drawings/_rels/drawing1.xml.rels')), add = '', np = 0;
@@ -1595,10 +1602,12 @@ async function buildExcel(mid) {
   }
   // elementos de consignación (dibujo o foto) en la etapa 4a, en cuadrícula
   const pos = [[12, 120000], [13, 120000], [14, 200000]];
-  for (let i = 0; i < eqs.length; i++) {
+  const eqAll = eqs.flatMap(x => Array.from({length:x.q || 1}, () => x)), eqBytes = new Map();
+  for (let i = 0; i < eqAll.length; i++) {
     try {
+      if (!eqBytes.has(eqAll[i].id)) eqBytes.set(eqAll[i].id, await imgBlob(eqUrl(eqAll[i]), 'png', 220));
       const col = pos[i % 3][0], co = pos[i % 3][1], ro = 60000 + Math.floor(i / 3) * 368000;
-      addPic(await imgBlob(eqUrl(eqs[i]), 'png', 220), 'png', [col, co, 33, ro], [col, co + 343000, 33, ro + 343000], `Elemento ${i + 1}`);
+      addPic(eqBytes.get(eqAll[i].id), 'png', [col, co, 33, ro], [col, co + 343000, 33, ro + 343000], `Elemento ${i + 1}`);
     } catch (x) { warn.push('Un elemento de consignación no se pudo incluir.'); }
   }
   if (add) {
