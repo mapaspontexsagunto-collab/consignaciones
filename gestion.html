@@ -1271,6 +1271,12 @@ function parseLoto(X){const C=X.cells;const g=(r,c)=>clean(C[r+','+c]);const avi
 return {readXlsx, parseLoto, unzip};
 })();
 const getF = mid => S.fichas[mid] && S.fichas[mid].data ? S.fichas[mid] : {machine_id:mid, status:'vacia', edition:1, data:emptyFicha()};
+const pubHashOf = d => { const x = {...d}; delete x.pubHash; delete x.pubAt; const j = JSON.stringify(x); let h = 5381; for (let i = 0; i < j.length; i++) h = ((h << 5) + h + j.charCodeAt(i)) | 0; return String(h); };
+const guiaBanner = mid => {
+  const f = S.fichas[mid]; if (!f || DEMO) return ''; const d = f.data || {};
+  if (d.pubHash && d.pubHash === pubHashOf(d)) return `<div class="banner green" style="font-size:15px;text-align:left">✅ La guía está actualizada${d.pubAt ? ' · ' + new Date(d.pubAt).toLocaleString('es-ES', {dateStyle:'short', timeStyle:'short'}) : ''}</div>`;
+  return `<div class="banner amber" style="font-size:15px;text-align:left">⚠️ <b>La guía NO está actualizada</b> ${d.pubHash ? 'con los últimos cambios de esta ficha' : '(esta ficha aún no se ha publicado)'}. <a href="#" class="btn sm" data-act="fPublish" data-m="${mid}" style="margin-left:6px">📤 Actualizar guía</a></div>`;
+};
 async function saveF(mid, mut, status) {
   const f = getF(mid), data = clone(f.data); mut(data);
   S.fichas[mid] = await API.saveFicha(mid, {data, status:status || 'borrador', edition:Number(data.edicion) || 1});
@@ -1281,7 +1287,7 @@ async function vFichaEdit(mid, step) {
   if (step === 'editmaq' || step === 'editcuadro') return vDrawEdit(mid, step === 'editmaq' ? 'maquina' : 'cuadro');
   const f = getF(mid), d = f.data, pr = fichaProgress(S.fichas[mid]);
   const next = (FICHA_STEPS[FICHA_STEPS.findIndex(x => x[0] === step) + 1] || [])[0];
-  let h = `<p><a href="#/admin/fichas">← Fichas</a></p><h1>${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${fichaBadge(S.fichas[mid])} · ${pr.pct}%</p><div class="bar"><i style="width:${pr.pct}%"></i></div>
+  let h = `<p><a href="#/admin/fichas">← Fichas</a></p><h1>${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${fichaBadge(S.fichas[mid])} · ${pr.pct}%</p>${guiaBanner(mid)}<div class="bar"><i style="width:${pr.pct}%"></i></div>
     <div class="card" style="margin-top:10px"><label class="btn ghost sm">📥 Importar desde Excel FC-SE<input type="file" accept=".xlsx" class="hidfile" id="xin" data-act-change="fImport" data-m="${mid}"></label> <small class="mut">Rellena la ficha leyendo el Excel oficial ya hecho, con sus fotos.</small><div id="xmsg" class="mut"></div></div>
     <div class="tabs" style="margin-top:12px">${FICHA_STEPS.map(([k, t]) => `<a href="#/admin/ficha/${mid}/${k}" class="${k === step ? 'on' : ''}">${t}</a>`).join('')}</div>`;
   h += S.fichasErr ? `<div class="banner amber" style="font-size:15px;text-align:left">⚠️ Falta ejecutar <b>migracion_v5.sql</b> en Supabase (${esc(S.fichasErr)})</div>` : '';
@@ -1550,6 +1556,8 @@ ACTIONS.fPublish = async d => {
   toast('Generando el Excel…'); await ensureUrls(fichaPaths((S.fichas[d.m] || {}).data));
   const r = await buildExcel(d.m), path = await API.uploadDoc(r.blob);
   if (r.warn.length) alert('Avisos del Excel:\n\n' + [...new Set(r.warn)].join('\n'));
+  const dd = clone(S.fichas[d.m].data); dd.pubHash = pubHashOf(dd); dd.pubAt = new Date().toISOString();
+  S.fichas[d.m] = await API.saveFicha(d.m, {data:dd});
   location.href = `guia.html#${encodeURIComponent(m.code)}?import=${encodeURIComponent(path)}`;
 };
 ACTIONS.evAdd = () => { const f = getF(location.hash.split('/')[3]).data, pres = FE_ORDER.filter(k => (f.energias || {})[k] && f.energias[k].presente); $('#evrows').insertAdjacentHTML('beforeend', evRow('', [], pres)); };
@@ -1663,7 +1671,7 @@ async function vWorkspace(tabsHtml, sel, vt) {
   window.RT = null;
   const gu = `guia.html#${encodeURIComponent(m.code || '')}`;
   $('#wmain').innerHTML = `<div class="card"><h3>${esc(m.name)}</h3><p class="mut" style="margin:0 0 12px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''}</p>
-    <p>La ficha visual de la máquina (dibujo, cuadro, consignación y Excel) está en la <b>Guía LOTO</b>. Aquí se rellenan los <b>datos</b> con el formulario y se publican en la guía.</p>
+    ${guiaBanner(sel)}<p>La ficha visual de la máquina (dibujo, cuadro, consignación y Excel) está en la <b>Guía LOTO</b>. Aquí se rellenan los <b>datos</b> con el formulario y se publican en la guía.</p>
     <div class="btns" style="flex-direction:column;align-items:stretch"><a class="btn big" href="${gu}">📖 Ver en la guía</a><a class="btn big green" href="#/admin/ficha/${sel}">✏️ ${f ? 'Rellenar / editar datos' : 'Rellenar datos de la máquina'}</a>${f ? `<a href="#" class="btn big ghost" data-act="fPublish" data-m="${sel}">📤 Publicar en la guía</a>` : ''}</div></div>`;
   const pts = (d.E || []).length, vp = ((d.vistas || [])[0] || {puntos:[]}).puntos.length, ap = ((d.cuadro || {}).aparatos || []).length;
   $('#wside').innerHTML = `<div class="card"><h3>${esc(m.name)}</h3><p class="mut" style="margin:0 0 8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''}</p>${fichaBadge(f)}${f ? `<div class="bar" style="margin:10px 0 4px"><i style="width:${r.pr.pct}%"></i></div><small>${r.pr.pct}% completada</small>` : ''}
