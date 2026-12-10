@@ -995,8 +995,8 @@ async function vPermit(id) {
 
   // personas
   if (!['rechazada','cancelada'].includes(st)) {
-    h += `<div class="card"><h3>👷 Personas en la consignación</h3>${parts.map(x => `<div class="pt"><div class="in"><b>${esc(x.name)}</b> <small>${x.kind === 'externo' ? 'Externo · ' + esc(x.company || '') : 'Interno'}</small><br>${editLock ? `<input class="pl" data-pid="${x.id}" placeholder="Nº de candado *" value="${esc(x.lock_ref || '')}" style="margin-top:6px">` : `<small>🔒 candado ${esc(x.lock_ref || '—')}${x.joined_at ? ' · entra ' + fmt(x.joined_at) : ''}${x.left_at ? ' · retira ' + fmt(x.left_at) : ''}</small>`}</div>${st === 'consignada' && tech && !x.left_at ? `<a class="btn sm" href="#" data-act="leave" data-id="${id}" data-pid="${x.id}">Retira su candado</a>` : ''}</div>`).join('')}
-      ${['autorizada','consignada'].includes(st) && tech ? `<details class="card" style="margin:10px 0 0;box-shadow:none;background:#f7f8fa"><summary>➕ Incorporar persona (relevo)</summary><div style="height:10px"></div>${personFields('jp')}<input id="jp-lock" placeholder="Nº de candado *" style="margin-top:8px"><div class="btns"><a class="btn" href="#" data-act="addPerson" data-id="${id}">Añadir a la consignación</a></div></details>` : ''}</div>`;
+    h += `<div class="card"><h3>👷 Personas en la consignación</h3>${parts.map(x => `<div class="pt"><div class="in"><b>${esc(x.name)}</b> <small>${x.kind === 'externo' ? 'Externo · ' + esc(x.company || '') : 'Interno'}</small><br>${editLock ? lockBox(x.id, x.lock_ref) : `<small>🔒 candado ${esc(x.lock_ref || '—')}${x.joined_at ? ' · entra ' + fmt(x.joined_at) : ''}${x.left_at ? ' · retira ' + fmt(x.left_at) : ''}</small>`}</div>${st === 'consignada' && tech && !x.left_at ? `<a class="btn sm" href="#" data-act="leave" data-id="${id}" data-pid="${x.id}">Retira su candado</a>` : ''}</div>`).join('')}
+      ${['autorizada','consignada'].includes(st) && tech ? `<details class="card" style="margin:10px 0 0;box-shadow:none;background:#f7f8fa"><summary>➕ Incorporar persona (relevo)</summary><div style="height:10px"></div>${personFields('jp')}${lockBox('jp', '')}<div class="btns"><a class="btn" href="#" data-act="addPerson" data-id="${id}">Añadir a la consignación</a></div></details>` : ''}</div>`;
   }
 
   // puntos por energía
@@ -1034,7 +1034,7 @@ async function vPermit(id) {
   h += a.join('');
   h += `<h2>Historial</h2><div class="card">${events.map(e => `<div class="ev"><b>${e.to_status ? esc(STATUS[e.to_status][0]) : '•'}</b> ${e.note ? '· ' + esc(e.note) : ''}<br><small>${esc(e.by_name || '')} · ${fmt(e.at)}</small></div>`).join('')}</div>`;
   render(h);
-  if ($('#jp-lock')) wirePerson('jp');
+  if ($('.lkw[data-pid="jp"]')) wirePerson('jp');
 }
 const getPermit = async id => (await API.permits()).find(p => p.id === id);
 const setStatus = async (id, patch) => { await API.patchPermit(id, patch); route(); };
@@ -1063,13 +1063,19 @@ ACTIONS.shiftChange = async d => {
 };
 ACTIONS.cancelPermit = async d => { if (confirm('¿Cancelar este permiso?')) await setStatus(d.id, {status:'cancelada', last_note:'Permiso cancelado'}); };
 ACTIONS.validate = async d => { await setStatus(d.id, {status:'cerrada', last_note:'Desconsignación validada'}); toast('Validado y cerrado ✔'); };
+function lockBox(pid, val) {
+  const v = String(val || '').split(',').map(x => x.trim()).filter(Boolean); if (!v.length) v.push('');
+  return `<div class="lkw" data-pid="${pid}" style="margin-top:6px">${v.map(x => `<input class="pl" data-pid="${pid}" placeholder="Nº de candado *" value="${esc(x)}" style="margin-bottom:6px">`).join('')}<a href="#" class="btn sm" data-act="addLock" data-pid="${pid}">＋ Otro candado</a></div>`;
+}
+function readLocks(pid) { return $$(`.pl[data-pid="${pid}"]`).map(i => i.value.trim()).filter(Boolean).join(', '); }
+ACTIONS.addLock = d => { const w = $(`.lkw[data-pid="${d.pid}"]`), i = document.createElement('input'); i.className = 'pl'; i.dataset.pid = d.pid; i.placeholder = 'Nº de candado *'; i.style.marginBottom = '6px'; w.insertBefore(i, w.querySelector('a')); i.focus(); };
 ACTIONS.rejectUnlock = async d => { const r = await formModal({title:'No validar la desconsignación', fields:[{k:'reason', label:'Motivo', type:'textarea', req:true}], ok:'Devolver'}); if (r) await setStatus(d.id, {status:'consignada', reject_reason:r.reason, last_note:'Desconsignación no validada: ' + r.reason}); };
 ACTIONS.confirmLock = async d => {
   const p = await getPermit(d.id);
   const pts = p.points.map((x, i) => ({...x, locked:$(`.pk[data-i="${i}"]`).checked}));
   if (pts.some(x => !x.locked)) throw new Error('Marca todos los puntos como bloqueados');
   const t = now();
-  const parts = (p.participants || []).map(x => ({...x, lock_ref:$(`.pl[data-pid="${x.id}"]`).value.trim(), joined_at:x.joined_at || t}));
+  const parts = (p.participants || []).map(x => ({...x, lock_ref:readLocks(x.id), joined_at:x.joined_at || t}));
   if (parts.some(x => !x.lock_ref)) throw new Error('Cada persona debe indicar su nº de candado');
   const lock = {}; LOCK_CHECKS.forEach(([k]) => lock[k] = $('#ck-' + k).checked);
   if (Object.values(lock).some(v => !v)) throw new Error('Confirma todas las verificaciones');
@@ -1078,7 +1084,7 @@ ACTIONS.confirmLock = async d => {
   await setStatus(d.id, {status:'consignada', points:pts, participants:parts, checks:{...p.checks, lock}, last_note:`Consignación confirmada por ${parts.map(x => x.name).join(', ')}`}); toast('Consignación registrada 🔒');
 };
 ACTIONS.addPerson = async d => {
-  const p = await getPermit(d.id), per = readPerson('jp'), lock = $('#jp-lock').value.trim();
+  const p = await getPermit(d.id), per = readPerson('jp'), lock = readLocks('jp');
   if (!lock) throw new Error('Indica el nº de candado');
   const parts = [...(p.participants || []), {id:uid(), name:per.name, kind:per.kind, company:per.company, lock_ref:lock, joined_at:p.status === 'consignada' ? now() : null, left_at:null}];
   await setStatus(d.id, {participants:parts, last_note:`${per.name} se incorpora (candado ${lock})`}); toast('Persona añadida');
