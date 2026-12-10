@@ -1602,6 +1602,9 @@ async function buildExcel(mid) {
     } catch (x) { warn.push('Un elemento de consignación no se pudo incluir.'); }
   }
   if (add) {
+    let ct = new TextDecoder().decode(files.get('[Content_Types].xml'));
+    for (const [ex, mt] of [['jpeg', 'image/jpeg'], ['png', 'image/png']]) if (!new RegExp('Extension="' + ex + '"', 'i').test(ct)) ct = ct.replace(/(<Types[^>]*>)/, `$1<Default Extension="${ex}" ContentType="${mt}"/>`);
+    files.set('[Content_Types].xml', new TextEncoder().encode(ct));
     dx = dx.replace('</xdr:wsDr>', add + '</xdr:wsDr>');
     files.set('xl/drawings/drawing1.xml', new TextEncoder().encode(dx)); files.set('xl/drawings/_rels/drawing1.xml.rels', new TextEncoder().encode(rl));
   }
