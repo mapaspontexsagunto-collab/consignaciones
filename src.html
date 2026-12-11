@@ -395,6 +395,7 @@ function makeDemo() {
     async uploadSig(blob) { return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); }); },
     async saveFicha(mid, patch) { db.fichas = db.fichas || []; let f = db.fichas.find(x => x.machine_id === mid); if (!f) { f = {machine_id:mid, status:'borrador', edition:1, data:{}}; db.fichas.push(f); } Object.assign(f, clone(patch), {updated_at:now()}); save(); return clone(f); },
     async signUrls() { return {}; },
+    async delPermit(id, pw) { if (!pw) throw new Error('Escribe tu contraseña'); db.permits = db.permits.filter(x => x.id !== id); db.photos = db.photos.filter(x => x.permit_id !== id); db.events = db.events.filter(x => x.permit_id !== id); save(); },
     async photos(pid) { return clone(db.photos.filter(x => x.permit_id === pid)); },
     async events(pid) { return clone(db.events.filter(x => x.permit_id === pid)); },
     async resetDemo() { localStorage.removeItem(KEY); localStorage.removeItem(meKey()); location.reload(); }
@@ -465,6 +466,13 @@ function makeSupabase() {
       const {data} = await sb.storage.from('fotos').createSignedUrls(paths, 3600);
       const out = {}; (data || []).forEach(d => { if (d.path && d.signedUrl) out[d.path] = d.signedUrl; });
       return out;
+    },
+    async delPermit(id, pw) {
+      const {data:{session}} = await sb.auth.getSession(); if (!session) throw new Error('Sesión caducada: vuelve a entrar');
+      const r = await sb.auth.signInWithPassword({email:session.user.email, password:pw});
+      if (r.error) throw new Error('Contraseña incorrecta: no se ha borrado nada');
+      const paths = ok(await sb.rpc('borrar_permit', {p_id:id}));
+      if (paths && paths.length) { try { await sb.storage.from('fotos').remove(paths); } catch (e) {} }
     },
     async photos(pid) {
       const rows = ok(await sb.from('permit_photos').select('*').eq('permit_id', pid).order('taken_at'));
@@ -1089,6 +1097,13 @@ ACTIONS.moreLock = async d => {
   const r = await formModal({title:`Otro candado de ${x.name}`, fields:[{k:'n', label:'Nº o referencia del candado', req:true}], ok:'Añadir'}); if (!r) return;
   const n = String(r.n || '').trim(); if (!n) throw new Error('Indica el nº de candado');
   await setStatus(d.id, {participants:p.participants.map(y => y.id === d.pid ? {...y, lock_ref:[y.lock_ref, n].filter(Boolean).join(', ')} : y), last_note:`${x.name} pone otro candado (${n})`}); toast('Candado añadido');
+};
+ACTIONS.delPermit = async d => {
+  const p = (await API.permits()).find(x => x.id === d.id); if (!p) throw new Error('El parte ya no existe');
+  const aviso = LOCKED.includes(p.status) ? ' ATENCIÓN: esta consignación está en curso y puede haber personas con el candado puesto.' : '';
+  const r = await formModal({title:'Borrar el parte ' + code(p), values:{}, ok:'Borrar definitivamente', fields:[{k:'pw', type:'password', req:true, label:`${p.machine_name || ''} · ${STATUS[p.status][0]}. Se borrará con sus fotos y su historial y no se podrá recuperar.${aviso} Escribe tu contraseña para confirmar`}]});
+  if (!r) return;
+  await API.delPermit(d.id, r.pw); toast('Parte borrado'); route();
 };
 ACTIONS.rejectUnlock = async d => { const r = await formModal({title:'No validar la desconsignación', fields:[{k:'reason', label:'Motivo', type:'textarea', req:true}], ok:'Devolver'}); if (r) await setStatus(d.id, {status:'consignada', reject_reason:r.reason, last_note:'Desconsignación no validada: ' + r.reason}); };
 ACTIONS.confirmLock = async d => {
@@ -1906,7 +1921,7 @@ async function vAdmin(tab, id, step) {
   if (tab === 'ficha') return vFichaEdit(id, step);
   if (tab === 'maquina') return vAdminMachine(id);
   if (tab === 'equipo') return vAdminEquip(id);
-  const tabs = [['fichas','Fichas'],['maquinas','Máquinas'],['personas','Personas'],['usuarios','Usuarios'],['firmantes','Firmantes']];
+  const tabs = [['fichas','Fichas'],['maquinas','Máquinas'],['personas','Personas'],['usuarios','Usuarios'],['firmantes','Firmantes'],['partes','Partes']];
   let h = `<h1>Administración</h1><div class="tabs">${tabs.map(([k, t]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}">${t}</a>`).join('')}<a href="#/etiquetas">🏷️ Etiquetas QR</a></div>`;
   if (tab === 'fichas') return vAdminGuia(h, id);
   if (false) {
@@ -1925,6 +1940,13 @@ async function vAdmin(tab, id, step) {
     h += `<p class="mut">Personas que pueden firmar a mano la autorización, el V.B. de la desconsignación y el cambio de turno (responsables, jefe de Producción y encargados de turno). No necesitan cuenta. Su nombre y cargo quedan registrados en cada firma.</p><a class="btn big" href="#" data-act="editFirmante">+ Añadir firmante</a>`
       + fs.sort(byFull).map(f => `<div class="mc ${f.active !== false ? 'green' : 'amber'}"><div class="in"><b>${esc(f.full_name)}</b><small>${esc(CARGO[f.cargo])}${f.active !== false ? '' : ' · (baja)'}</small></div><div style="display:flex;gap:6px"><a class="btn sm ghost" href="#" data-act="editFirmante" data-id="${f.id}">Editar</a><a class="btn sm red" href="#" data-act="delFirmante" data-id="${f.id}">✕</a></div></div>`).join('');
   }
+  if (tab === 'partes') {
+    const ps = await API.permits();
+    h += `<p class="mut">Aquí puedes borrar un parte erróneo o de prueba. Se borra de uno en uno y te pedirá tu contraseña. El borrado no se puede deshacer; queda un registro de quién lo hizo.</p>
+      <div class="fld"><input id="psearch" type="search" placeholder="🔎 Buscar por número, máquina o persona…"></div>
+      <div class="fld"><select id="pstat"><option value="">Todos los estados</option>${Object.keys(STATUS).map(k => `<option value="${k}">${esc(STATUS[k][0])}</option>`).join('')}</select></div>
+      <div id="pl">${ps.map(p => `<div class="mc ${STATUS[p.status][1]} prow" data-st="${p.status}" data-s="${esc((code(p) + ' ' + (p.machine_name || '') + ' ' + (p.requested_name || '') + ' ' + (p.description || '')).toLowerCase())}"><div class="in"><b>${esc(code(p))} · ${esc(p.machine_name || '')}</b><small>${esc(STATUS[p.status][0])} · ${esc(p.requested_name || '')} · ${fmt(p.requested_at)}</small></div><a class="btn sm ghost" href="#/p/${p.id}">Ver</a><a class="btn sm red" href="#" data-act="delPermit" data-id="${p.id}">🗑 Borrar</a></div>`).join('') || '<p class="mut">No hay partes.</p>'}</div>`;
+  }
   if (tab === 'usuarios') {
     const users = await API.list('profiles'), invs = (await API.list('invitaciones')).filter(i => !users.some(u => (u.email || '').toLowerCase() === i.email));
     h += `<p class="mut">Administradores, responsables y la cuenta compartida de técnicos. Para dar de alta a un responsable pulsa «Añadir usuario» y escribe su correo: cuando cree su cuenta en la pantalla de acceso entrará ya activo con el rol elegido.</p><a class="btn big" href="#" data-act="addUser">+ Añadir usuario (por correo)</a>`
@@ -1932,6 +1954,7 @@ async function vAdmin(tab, id, step) {
       + users.sort((a, b) => (a.active - b.active) || byFull(a, b)).map(u => `<div class="mc ${u.active ? 'green' : 'amber'}"><div class="in"><b>${esc(u.full_name)}</b><small>${esc(u.email || '')}</small></div><span class="pill ${u.active ? 'green' : 'amber'}">${u.active ? ROLE[u.role] : 'Pendiente'}</span><a class="btn sm ghost" href="#" data-act="editUser" data-id="${u.id}">Editar</a></div>`).join('');
   }
   render(h);
+  if ($('#psearch')) { const pf = () => { const q = $('#psearch').value.toLowerCase().trim(), st = $('#pstat').value; $$('#pl .prow').forEach(r => r.style.display = (!q || r.dataset.s.includes(q)) && (!st || r.dataset.st === st) ? '' : 'none'); }; $('#psearch').oninput = pf; $('#pstat').onchange = pf; }
   if ($('#fsearch')) { const ff = () => { const q = $('#fsearch').value.toLowerCase().trim(), st = $('#fstat').value; $$('#fl .mrow').forEach(r => r.style.display = (!q || r.dataset.s.includes(q)) && (!st || r.dataset.st === st) ? '' : 'none'); }; $('#fsearch').oninput = ff; $('#fstat').onchange = ff; }
   if ($('#msearch')) groupedSearch($('#msearch'), '#madm');
 }
