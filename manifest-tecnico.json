@@ -5,7 +5,7 @@
  "start_url": "./tecnicos.html",
  "scope": "./tecnicos.html",
  "display": "standalone",
- "orientation": "portrait",
+ "orientation": "any",
  "background_color": "#f4f6f9",
  "theme_color": "#298FC2",
  "icons": [

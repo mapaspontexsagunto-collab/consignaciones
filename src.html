@@ -24,6 +24,7 @@ header .who a{text-decoration:none;color:var(--mut)}
 #bell{position:relative;text-decoration:none;font-size:22px;display:none}
 #bell b{position:absolute;top:-6px;right:-8px;background:var(--red);color:#fff;border-radius:999px;font-size:12px;min-width:20px;height:20px;line-height:20px;text-align:center;padding:0 5px}
 main{max-width:760px;margin:0 auto;padding:14px}
+@media (min-width:900px){main{max-width:1040px;padding:16px 22px}}
 .mg{margin-bottom:10px}.mg>summary{cursor:pointer;list-style:none;background:#fff;border-radius:var(--r);padding:14px 16px;box-shadow:0 1px 3px #0001;border-left:6px solid var(--blue);font-size:17px}.mg>summary::-webkit-details-marker{display:none}.mg>summary::after{content:'▾';float:right;color:var(--mut)}.mg[open]>summary::after{content:'▴'}.mg>.mg,.mg>.mc{margin-left:10px;margin-top:8px}.mg .mg>summary{border-left-color:var(--gray);font-size:16px}
 
 body.wide main{max-width:none;padding:14px 18px}
@@ -395,7 +396,8 @@ function makeDemo() {
     async uploadSig(blob) { return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); }); },
     async saveFicha(mid, patch) { db.fichas = db.fichas || []; let f = db.fichas.find(x => x.machine_id === mid); if (!f) { f = {machine_id:mid, status:'borrador', edition:1, data:{}}; db.fichas.push(f); } Object.assign(f, clone(patch), {updated_at:now()}); save(); return clone(f); },
     async signUrls() { return {}; },
-    async delPermit(id, pw) { if (!pw) throw new Error('Escribe tu contraseña'); db.permits = db.permits.filter(x => x.id !== id); db.photos = db.photos.filter(x => x.permit_id !== id); db.events = db.events.filter(x => x.permit_id !== id); save(); },
+    async borrados() { return clone(db.borrados || []); },
+    async delPermit(id, pw) { if (!pw) throw new Error('Escribe tu contraseña'); { const p = db.permits.find(x => x.id === id); db.borrados = db.borrados || []; if (p) db.borrados.push({seq:p.seq, machine_name:p.machine_name, status:p.status, deleted_by_name:(cur() || {}).full_name || 'Admin', deleted_at:new Date().toISOString()}); } db.permits = db.permits.filter(x => x.id !== id); db.photos = db.photos.filter(x => x.permit_id !== id); db.events = db.events.filter(x => x.permit_id !== id); save(); },
     async photos(pid) { return clone(db.photos.filter(x => x.permit_id === pid)); },
     async events(pid) { return clone(db.events.filter(x => x.permit_id === pid)); },
     async resetDemo() { localStorage.removeItem(KEY); localStorage.removeItem(meKey()); location.reload(); }
@@ -467,6 +469,7 @@ function makeSupabase() {
       const out = {}; (data || []).forEach(d => { if (d.path && d.signedUrl) out[d.path] = d.signedUrl; });
       return out;
     },
+    async borrados() { return ok(await sb.from('permits_borrados').select('*').order('deleted_at', {ascending:false}).limit(200)); },
     async delPermit(id, pw) {
       const {data:{session}} = await sb.auth.getSession(); if (!session) throw new Error('Sesión caducada: vuelve a entrar');
       const r = await sb.auth.signInWithPassword({email:session.user.email, password:pw});
@@ -1946,6 +1949,8 @@ async function vAdmin(tab, id, step) {
       <div class="fld"><input id="psearch" type="search" placeholder="🔎 Buscar por número, máquina o persona…"></div>
       <div class="fld"><select id="pstat"><option value="">Todos los estados</option>${Object.keys(STATUS).map(k => `<option value="${k}">${esc(STATUS[k][0])}</option>`).join('')}</select></div>
       <div id="pl">${ps.map(p => `<div class="mc ${STATUS[p.status][1]} prow" data-st="${p.status}" data-s="${esc((code(p) + ' ' + (p.machine_name || '') + ' ' + (p.requested_name || '') + ' ' + (p.description || '')).toLowerCase())}"><div class="in"><b>${esc(code(p))} · ${esc(p.machine_name || '')}</b><small>${esc(STATUS[p.status][0])} · ${esc(p.requested_name || '')} · ${fmt(p.requested_at)}</small></div><a class="btn sm ghost" href="#/p/${p.id}">Ver</a><a class="btn sm red" href="#" data-act="delPermit" data-id="${p.id}">🗑 Borrar</a></div>`).join('') || '<p class="mut">No hay partes.</p>'}</div>`;
+    let bor = []; try { bor = (await API.borrados()).sort((a, b) => String(b.deleted_at).localeCompare(String(a.deleted_at))); } catch (e) {}
+    if (bor.length) h += `<h2>🗑 Partes borrados</h2><p class="mut">Registro de quién borró cada parte y cuándo.</p>` + bor.map(b => `<div class="mc gray"><div class="in"><b>${esc(b.code || ('C-' + String(b.seq || '').padStart(5, '0')))} · ${esc(b.machine_name || '')}</b><small>Estaba: ${esc((STATUS[b.status] || [b.status])[0])} · Borrado por ${esc(b.deleted_by_name || '—')} · ${fmt(b.deleted_at)}</small></div></div>`).join('');
   }
   if (tab === 'usuarios') {
     const users = await API.list('profiles'), invs = (await API.list('invitaciones')).filter(i => !users.some(u => (u.email || '').toLowerCase() === i.email));
