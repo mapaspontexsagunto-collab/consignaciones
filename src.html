@@ -62,6 +62,9 @@ input[type=checkbox],input[type=radio]{width:24px;height:24px;flex:none}
 label{font-size:14px;color:var(--mut);display:block;margin-bottom:4px}
 label.chk{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-size:17px;padding:9px 0}
 .fld{margin-bottom:12px}
+.libb{display:inline-block;font-size:13px;font-weight:700;color:var(--blue);margin:2px 0 6px;text-decoration:none}
+.libp{background:#fff;border:1.5px solid #cfe0ea;border-radius:12px;padding:8px;margin-top:6px}.libp .libq{margin-bottom:6px}.libl{max-height:220px;overflow:auto}
+.libi{display:block;padding:9px 10px;border-radius:8px;color:var(--ink,#222);text-decoration:none;font-size:14px;line-height:1.3}.libi:active,.libi:hover{background:#e8f3fa}
 .seg:not(#guia *){display:flex;gap:8px;margin-bottom:10px}
 .segb{flex:1;display:flex!important;gap:8px;align-items:center;background:#fff;border:1.5px solid #cfd5dd;border-radius:12px;padding:12px;color:var(--ink)!important;font-size:16px!important;margin:0!important}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
@@ -332,13 +335,14 @@ function makeDemo() {
     async responsables() { return clone(db.profiles.filter(p => p.active && isResp(p)).map(p => ({id:p.id, full_name:p.full_name}))); },
     async save(t, row) {
       row = clone(row);
+      db[t] = db[t] || [];
       if (!row.id) { row.id = uid(); db[t].push(row); }
       else { const i = db[t].findIndex(x => x.id === row.id); if (i < 0) db[t].push(row); else db[t][i] = {...db[t][i], ...row}; }
       save(); return row;
     },
     async del(t, id) {
       if (cascade[t]) { cascade[t](id); if (t === 'machines') db.machines = db.machines.filter(x => x.id !== id); }
-      else db[t] = db[t].filter(x => x.id !== id);
+      else db[t] = (db[t] || []).filter(x => x.id !== id);
       save();
     },
     async permits() { return clone(db.permits).sort((a, b) => b.seq - a.seq); },
@@ -584,9 +588,10 @@ function formModal({title, fields, values = {}, ok = 'Guardar', del: canDel}) {
       if (f.type === 'photo') return `<div id="pv-${f.k}">${prev(v)}</div><div class="btns" style="margin:8px 0 0"><label class="btn ghost sm">📷 Hacer foto<input type="file" accept="image/*" capture="environment" class="hidfile" data-pf="${f.k}"></label><label class="btn ghost sm">🖼️ Galería<input type="file" accept="image/*" class="hidfile" data-pf="${f.k}"></label><a href="#" class="btn ghost sm" data-pfx="${f.k}">Quitar</a></div>`;
       return `<input id="f-${f.k}" type="${f.type || 'text'}" value="${esc(v)}" placeholder="${esc(f.ph || '')}">`;
     };
-    m.innerHTML = `<div class="mback"><form class="mbox"><h3>${esc(title)}</h3>${fields.map(f => `<div class="fld"><label>${esc(f.label)}${f.req ? ' *' : ''}</label>${inp(f)}</div>`).join('')}<div class="btns"><button type="button" class="btn ghost" id="m-cancel">Cancelar</button>${canDel ? '<button type="button" class="btn red" id="m-del">Eliminar</button>' : ''}<button class="btn" id="m-ok">${esc(ok)}</button></div></form></div>`;
+    m.innerHTML = `<div class="mback"><form class="mbox"><h3>${esc(title)}</h3>${fields.map(f => `<div class="fld"><label>${esc(f.label)}${f.req ? ' *' : ''}</label>${f.lib ? libBtn(f.lib.campo, f.lib.energia, 'data-lk="' + f.k + '"') + '<br>' : ''}${inp(f)}</div>`).join('')}<div class="btns"><button type="button" class="btn ghost" id="m-cancel">Cancelar</button>${canDel ? '<button type="button" class="btn red" id="m-del">Eliminar</button>' : ''}<button class="btn" id="m-ok">${esc(ok)}</button></div></form></div>`;
     const close = v => { m.innerHTML = ''; res(v); };
     $('#m-cancel').onclick = () => close(null);
+    libWire(m, b => ({el:$('#f-' + b.dataset.lk, m)}));
     if (canDel) $('#m-del').onclick = () => { if (confirm('¿Eliminar?')) close({__del:true}); };
     $$('input[data-pf]', m).forEach(i => i.onchange = async () => {
       const f = i.files[0]; if (!f) return;
@@ -727,6 +732,22 @@ async function route() {
     poll();
   });
 }
+/* ===================== ATRÁS: pantalla anterior y gesto con el dedo ===================== */
+const NAVS = [location.hash || '#/'];
+window.addEventListener('hashchange', () => {
+  const h = location.hash || '#/';
+  if (NAVS.length > 1 && NAVS[NAVS.length - 2] === h) NAVS.pop(); else if (NAVS[NAVS.length - 1] !== h) NAVS.push(h);
+});
+function goBack(fallback) {
+  if ($('#modal') && $('#modal').innerHTML.trim()) { const c = $('#m-cancel'); if (c) { c.click(); return; } }
+  if (NAVS.length > 1) history.back(); else location.hash = fallback || '#/';
+}
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[data-back]'); if (!a) return; e.preventDefault(); goBack(a.getAttribute('href')); });
+(() => {
+  let x0 = null, y0 = 0, t0 = 0;
+  document.addEventListener('touchstart', e => { const t = e.touches[0]; if (e.touches.length === 1 && t.clientX <= 22 && NAVS.length > 1) { x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); if (e.cancelable) e.preventDefault(); } else x0 = null; }, {passive:false});
+  document.addEventListener('touchend', e => { if (x0 == null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = Math.abs(t.clientY - y0); x0 = null; if (dx > 70 && dy < 70 && Date.now() - t0 < 900) goBack('#/'); }, {passive:true});
+})();
 window.addEventListener('hashchange', route);
 
 /* ===================== LOGIN ===================== */
@@ -782,7 +803,7 @@ async function guiaShow(code, onSelect, view) {
 function vGuia(mid, view) {
   const m = machine(mid); if (!m) return render('<h1>Máquina no encontrada</h1>');
   document.body.classList.add('wide');
-  render(`<p><a href="#/m/${mid}">← ${esc(m.name)}</a> &nbsp;·&nbsp; <a href="#/ficha/${mid}">📄 Procedimiento</a></p><div id="guia"></div>`);
+  render(`<p><a href="#/m/${mid}" data-back>← ${esc(m.name)}</a> &nbsp;·&nbsp; <a href="#/ficha/${mid}">📄 Procedimiento</a></p><div id="guia"></div>`);
   guiaShow(m.code || '', null, view);
 }
 const pubOv = (msg, err) => { let o = $('#pubov'); if (!o) { o = document.createElement('div'); o.id = 'pubov'; o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,40,70,.78);display:flex;align-items:center;justify-content:center;padding:20px'; document.body.appendChild(o); }
@@ -903,7 +924,7 @@ async function vEquipPage(id) {
   const eq = equip(id); if (!eq) return render('<h1>Equipo no encontrado</h1>');
   const m = machineOfEquip(eq), z = zoneOf(eq);
   if (!G()) { location.replace(`#/m/${m.id}`); return; }
-  let h = `<p><a href="#/m/${m.id}">← ${esc(m.name)}</a></p><h1>${esc(eq.name)}</h1><p class="mut" style="margin-top:-8px">📍 ${esc(z.name)}</p>${imgTag(eq.photo, 'hphoto')}<div class="btns"><a class="btn ghost" href="#/guia/e/${id}">📄 Guía</a>${canAdmin() ? `<a class="btn ghost" href="#/admin/equipo/${id}">✏️ Editar energías y puntos</a>` : ''}</div>`;
+  let h = `<p><a href="#/m/${m.id}" data-back>← ${esc(m.name)}</a></p><h1>${esc(eq.name)}</h1><p class="mut" style="margin-top:-8px">📍 ${esc(z.name)}</p>${imgTag(eq.photo, 'hphoto')}<div class="btns"><a class="btn ghost" href="#/guia/e/${id}">📄 Guía</a>${canAdmin() ? `<a class="btn ghost" href="#/admin/equipo/${id}">✏️ Editar energías y puntos</a>` : ''}</div>`;
   for (const en of energiesOf(eq)) h += `<h2>${ENERGY[en]}</h2><div class="card"><small>Verificar con: <b>${esc(eq.verify[en] || '—')}</b></small>${pointsOfEquip(id).filter(p => p.energy === en).map(p => `<div class="pt">${imgTag(p.photo, 'th')}<div class="in"><b>${esc(p.name)}</b></div></div>`).join('') || '<br><small>Sin puntos.</small>'}</div>`;
   render(h);
 }
@@ -914,7 +935,7 @@ async function vNew(mid, eqStr) {
   if (G()) return render('<h1>Las consignaciones las solicitan los técnicos</h1>');
   const f = S.fichas[mid], fd = (f && f.data) || {}, E = fd.E || [];
   const pres = FE_ORDER.filter(k => E.some(e => e.k === k));
-  if (!pres.length) return render(`<h1>${esc(m.name)}</h1><div class="banner amber">Esta máquina aún no tiene ficha con puntos de consignación. Avisa a un administrador para que la complete.</div><div class="btns"><a class="btn ghost" href="#/m/${mid}">Volver</a></div>`);
+  if (!pres.length) return render(`<h1>${esc(m.name)}</h1><div class="banner amber">Esta máquina aún no tiene ficha con puntos de consignación. Avisa a un administrador para que la complete.</div><div class="btns"><a class="btn ghost" href="#/m/${mid}" data-back>Volver</a></div>`);
   const en = new Set(pres);   // energías marcadas
   const resps = S.resps.slice().sort(byFull);
   const lastAuth = (() => { try { return localStorage.getItem('consig_last_auth'); } catch (e) { return null; } })();
@@ -1226,7 +1247,7 @@ ACTIONS.pickAp = d => {
 };
 function vFichaDibujo(mid, tab) {
   const m = machine(mid), f = S.fichas[mid], d = f.data || {}; VW = {f:d, mid, base:window.RT ? `#/admin/fichas/${mid}` : `#/ficha/${mid}`};
-  const head = (window.RT ? '' : `<p><a href="#/m/${mid}">← ${esc(m.name)}</a></p><h1 style="margin-bottom:4px">${esc(m.name)}</h1>`) + fichaTabs(mid, d, tab);
+  const head = (window.RT ? '' : `<p><a href="#/m/${mid}" data-back>← ${esc(m.name)}</a></p><h1 style="margin-bottom:4px">${esc(m.name)}</h1>`) + fichaTabs(mid, d, tab);
   if (tab === 'maquina') {
     const v = (d.vistas || [])[0]; if (!v || !v.img) return render(head + '<div class="banner amber">Esta ficha no tiene dibujo de la máquina.</div>');
     const mk = v.puntos.map((p, i) => `<button class="mk ${p.tipo === 'aislamiento' ? 'iso' : ''} ${p.critico ? 'crit' : ''}" data-act="pickPt" data-i="${i}" style="left:${p.x * 100}%;top:${p.y * 100}%" title="${esc(p.nombre)}">${p.tipo === 'aislamiento' ? '🔒' : (ENERGY[p.energia] || '⚠️').split(' ')[0]}</button>`).join('');
@@ -1244,12 +1265,12 @@ function vFichaDibujo(mid, tab) {
 function vFichaView(mid, tab) {
   if (tab && tab.split('?')[0] !== '' && S.fichas[mid]) return vFichaDibujo(mid, tab.split('?')[0]);
   const m = machine(mid); if (!m) return render('<h1>Máquina no encontrada</h1>');
-  const f = S.fichas[mid]; if (!f) return render(`<h1>${esc(m.name)}</h1><div class="banner amber">Esta máquina todavía no tiene ficha.</div><div class="btns"><a class="btn ghost" href="#/m/${mid}">Volver</a>${canAdmin() ? `<a class="btn" href="#/admin/ficha/${mid}">Completar ficha</a>` : ''}</div>`);
+  const f = S.fichas[mid]; if (!f) return render(`<h1>${esc(m.name)}</h1><div class="banner amber">Esta máquina todavía no tiene ficha.</div><div class="btns"><a class="btn ghost" href="#/m/${mid}" data-back>Volver</a>${canAdmin() ? `<a class="btn" href="#/admin/ficha/${mid}">Completar ficha</a>` : ''}</div>`);
   const d = f.data || emptyFicha(), E = d.E || [], pres = FE_ORDER.filter(k => (d.energias || {})[k] && d.energias[k].presente);
   const ph = (p, w) => p ? `<img class="zoomable" data-act="zoom" data-src="${esc(urlOf(p))}" src="${esc(urlOf(p))}" style="height:${w || 96}px;border-radius:8px;margin:4px 6px 0 0" alt="">` : '';
   const sec = (t, body) => `<h2>${t}</h2>${body}`;
   const ul = a => a.length ? '<ul>' + a.map(x => `<li>${typeof x === 'string' ? esc(x) : `<b>${esc(x.n)}</b>${x.d ? ' — ' + esc(x.d) : ''}`}</li>`).join('') + '</ul>' : '<p class="mut">—</p>';
-  let h = `<div class="noprint btns"><button class="btn" data-act="printDoc">🖨️ Imprimir / guardar PDF</button>${canAdmin() ? `<a href="#" class="btn ghost" id="xbtn" data-act="fExcel" data-m="${mid}">📊 Descargar Excel FC-SE</a>` : ''}<a class="btn ghost" href="javascript:history.back()">Volver</a></div>${fichaTabs(mid, d, '')}
+  let h = `<div class="noprint btns"><button class="btn" data-act="printDoc">🖨️ Imprimir / guardar PDF</button>${canAdmin() ? `<a href="#" class="btn ghost" id="xbtn" data-act="fExcel" data-m="${mid}">📊 Descargar Excel FC-SE</a>` : ''}<a class="btn ghost" href="#/" data-back data-back>Volver</a></div>${fichaTabs(mid, d, '')}
   <div class="guide"><div class="rephead"><img src="logo-newell.png" alt="newell BRANDS"><div class="rt"><b>Ficha de consignación</b>${esc(d.registro || 'FC-SE')} · Ed. ${esc(d.edicion || f.edition || 1)}<br>Planta de Sagunto</div></div>
     <h1 style="margin-top:0">${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${f.status === 'completa' ? 'Ficha completa' : '⚠️ Borrador'}${d.fecha ? ' · ' + esc(d.fecha) : ''}</p>
     <div class="callout"><b>Si no se puede realizar o verificar el bloqueo de las fuentes de energía, NO CONTINÚE.</b> Notifique inmediatamente a su supervisor.</div>`;
@@ -1376,6 +1397,50 @@ async function saveF(mid, mut, status) {
   const f = getF(mid), data = clone(f.data); mut(data);
   S.fichas[mid] = await API.saveFicha(mid, {data, status:status || 'borrador', edition:Number(data.edicion) || 1});
 }
+const LIB_SEED = [["avisar", "", "El jefe de sección de mantenimiento"], ["avisar", "", "Encargado de producción"], ["avisar", "", "Operarios de máquina"], ["riesgo", "", "Eléctrico: Contacto con partes vivas desnudas, cortocircuito, arco eléctrico, quemaduras, electrificación, electrocución, etc."], ["riesgo", "", "Movimiento inesperado: Por accionamiento normal (eléctrico, neumático, etc.)."], ["riesgo", "", "Fuga de fluido: Aire comprimido."], ["equipo", "", "Señalización de la zona de intervención: Señales, 2 candados y elementos de consignación"], ["equipo", "", "EPI: Protector de oídos, gafas y calzado de seguridad"], ["equipo", "", "Equipos de protección colectivos: Balizar siempre a zona"], ["evento", "", "Reparación / Sustitución de Componentes Eléctricos"], ["evento", "", "Mantenimiento / Reparación de Componentes neumáticos"], ["evento", "", "Mantenimiento Preventivo"], ["evento", "", "Reparaciones mecánicas"], ["excepcion", "", "Sin excepciones"], ["elem", "electrica", "Seccionador principal"], ["metodo", "electrica", "Cortar alimentación de la máquina. Posicionar en OFF el seccionador."], ["bloq", "electrica", "Seccionador con candado de consignación"], ["verif", "electrica", "Comprobar que no están encendidos los indicadores de tensión. Utilizar detector de ausencia de tensión VAT."], ["elem", "neumatica", "Válvulas principales de aire"], ["metodo", "neumatica", "Cerrar válvula Girandola 90º."], ["bloq", "neumatica", "Cerrar la válvula y colocar candado de consignación."], ["disipar", "neumatica", "Al hacer la consignación neumática la máquina se queda sin presión de aire."], ["verif", "neumatica", "Verificar que la presión está en 0 bar."]];
+const LIB_CAMPOS = {avisar:'A quién avisar', riesgo:'Riesgos', equipo:'Material y equipamiento', evento:'Eventos', excepcion:'Excepciones', elem:'Elemento que se separa', metodo:'Cómo se separa', bloq:'Cómo se bloquea', disipar:'Disipar energía', verif:'Cómo verificar'};
+let LIB = null, LIBERR = '';
+const libNorm = t => String(t || '').trim().toLowerCase();
+async function libLoad(force) {
+  if (LIB && !force) return LIB;
+  LIBERR = '';
+  try { LIB = await API.list('textos_ficha'); } catch (e) { LIB = []; LIBERR = e.message; }
+  if (DEMO && !LIB.length) { for (const [campo, energia, texto] of LIB_SEED) await API.save('textos_ficha', {campo, energia, texto, usos:0}); LIB = await API.list('textos_ficha'); }
+  return LIB;
+}
+async function libAdd(campo, energia, texto) {
+  texto = String(texto || '').trim(); if (!texto || texto.length > 600) return;
+  try {
+    await libLoad(); energia = energia || '';
+    if (LIB.some(x => x.campo === campo && (x.energia || '') === energia && libNorm(x.texto) === libNorm(texto))) return;
+    const r = await API.save('textos_ficha', {campo, energia, texto, usos:1}); LIB.push(r);
+  } catch (e) {}
+}
+async function libPanel(anchor, campo, energia, pick) {
+  const host = anchor.closest('.fld') || anchor.parentNode, old = host.querySelector('.libp');
+  if (old) { old.remove(); return; }
+  await libLoad();
+  const box = document.createElement('div'); box.className = 'libp';
+  box.innerHTML = `<input type="search" class="libq" placeholder="🔎 Buscar texto…"><div class="libl"></div>`;
+  host.appendChild(box);
+  const draw = () => {
+    const q = libNorm($('.libq', box).value);
+    const its = LIB.filter(x => x.campo === campo && (!energia || !x.energia || x.energia === energia) && (!q || libNorm(x.texto).includes(q)))
+      .sort((a, b) => ((b.energia === energia) - (a.energia === energia)) || (b.usos || 0) - (a.usos || 0) || a.texto.localeCompare(b.texto));
+    $('.libl', box).innerHTML = its.length ? its.map(x => `<a href="#" class="libi" data-id="${esc(x.id)}">${x.energia === energia && energia ? '★ ' : ''}${esc(x.texto)}</a>`).join('')
+      : `<p class="mut" style="margin:6px 4px">${LIBERR ? 'La biblioteca no está disponible: ejecuta migracion_v8.sql en Supabase.' : 'No hay textos guardados para esta casilla. Escribe el tuyo: se guardará al guardar.'}</p>`;
+  };
+  $('.libq', box).oninput = draw; draw();
+  box.onclick = e => { const a = e.target.closest('.libi'); if (!a) return; e.preventDefault(); const it = LIB.find(x => x.id === a.dataset.id); if (it) { pick(it.texto); box.remove(); } };
+}
+const libBtn = (campo, energia, attr) => `<a href="#" class="libb" data-libx="${campo}|${energia || ''}" ${attr || ''}>📚 Elegir un texto</a>`;
+function libWire(root, getTarget) {
+  $$('[data-libx]', root).forEach(b => b.onclick = e => {
+    e.preventDefault(); const [campo, energia] = b.dataset.libx.split('|'), t = getTarget(b);
+    libPanel(b, campo, energia, txt => { if (t.append) { const v = t.el.value.trim(); if (!v.split('\n').map(libNorm).includes(libNorm(txt))) t.el.value = (v ? v + '\n' : '') + txt; } else if (t.fn) t.fn(txt); else t.el.value = txt; t.el && t.el.dispatchEvent(new Event('input')); });
+  });
+}
+ACTIONS.delTexto = async d => { if (!confirm('¿Borrar este texto de la biblioteca?')) return; await API.del('textos_ficha', d.id); LIB = null; route(); };
 async function vFichaEdit(mid, step) {
   const m = machine(mid); if (!m) return render('<h1>Máquina no encontrada</h1>');
   step = step || 'energias';
@@ -1383,7 +1448,7 @@ async function vFichaEdit(mid, step) {
   const f = getF(mid), d = f.data, pr = fichaProgress(S.fichas[mid]);
   await ensureUrls((d.eqCat || []).map(x => x.foto));
   const next = (FICHA_STEPS[FICHA_STEPS.findIndex(x => x[0] === step) + 1] || [])[0];
-  let h = `<p><a href="#/admin/fichas">← Fichas</a></p><h1>${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${fichaBadge(S.fichas[mid])} · ${pr.pct}%</p>${guiaBanner(mid)}<div class="bar"><i style="width:${pr.pct}%"></i></div>
+  let h = `<p><a href="#/admin/fichas" data-back>← Fichas</a></p><h1>${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${fichaBadge(S.fichas[mid])} · ${pr.pct}%</p>${guiaBanner(mid)}<div class="bar"><i style="width:${pr.pct}%"></i></div>
     <div class="card" style="margin-top:10px"><label class="btn ghost sm">📥 Importar desde Excel FC-SE<input type="file" accept=".xlsx" class="hidfile" id="xin" data-act-change="fImport" data-m="${mid}"></label> <small class="mut">Rellena la ficha leyendo el Excel oficial ya hecho, con sus fotos.</small><div id="xmsg" class="mut"></div></div>
     <div class="tabs" style="margin-top:12px">${FICHA_STEPS.map(([k, t]) => `<a href="#/admin/ficha/${mid}/${k}" class="${k === step ? 'on' : ''}">${t}</a>`).join('')}</div>`;
   h += S.fichasErr ? `<div class="banner amber" style="font-size:15px;text-align:left">⚠️ Falta ejecutar <b>migracion_v5.sql</b> en Supabase (${esc(S.fichasErr)})</div>` : '';
@@ -1391,9 +1456,9 @@ async function vFichaEdit(mid, step) {
   if (step === 'energias') {
     h += `<p class="mut">Marca qué energías peligrosas tiene la máquina (etapa 1) y su valor.</p>` + FE_ORDER.map(k => { const e = (d.energias || {})[k] || {}; return `<div class="card"><label class="chk"><input type="checkbox" class="fe" data-k="${k}" ${e.presente ? 'checked' : ''}> ${ENERGY[k]}</label><input class="fv" data-k="${k}" placeholder="Valor (ej. 400 V, 6 bar)" value="${esc(e.valor || '')}"></div>`; }).join('') + save();
   } else if (step === 'avisos') {
-    h += `<div class="card"><div class="fld"><label>Etapa 2 · A quién avisar (una persona o cargo por línea)</label><textarea id="fa" rows="4">${esc((d.avisar || []).join('\n'))}</textarea></div>
-      <div class="fld"><label>Etapa 3 · Riesgos (una línea por riesgo: «Nombre: descripción»)</label><textarea id="fr" rows="6">${esc((d.riesgos || []).map(r => r.n + (r.d ? ': ' + r.d : '')).join('\n'))}</textarea></div>
-      <div class="fld"><label>Etapa 4 · Material y equipamiento («Nombre: descripción»)</label><textarea id="fq" rows="4">${esc((d.equipo || []).map(r => r.n + (r.d ? ': ' + r.d : '')).join('\n'))}</textarea></div></div>
+    h += `<div class="card"><div class="fld"><label>Etapa 2 · A quién avisar (una persona o cargo por línea)</label>${libBtn('avisar', '', 'data-lt="fa"')}<br><textarea id="fa" rows="4">${esc((d.avisar || []).join('\n'))}</textarea></div>
+      <div class="fld"><label>Etapa 3 · Riesgos (una línea por riesgo: «Nombre: descripción»)</label>${libBtn('riesgo', '', 'data-lt="fr"')}<br><textarea id="fr" rows="6">${esc((d.riesgos || []).map(r => r.n + (r.d ? ': ' + r.d : '')).join('\n'))}</textarea></div>
+      <div class="fld"><label>Etapa 4 · Material y equipamiento («Nombre: descripción»)</label>${libBtn('equipo', '', 'data-lt="fq"')}<br><textarea id="fq" rows="4">${esc((d.equipo || []).map(r => r.n + (r.d ? ': ' + r.d : '')).join('\n'))}</textarea></div></div>
       <div class="card"><h3>Etapa 4 · Elementos de consignación</h3><p class="mut" style="margin:0 0 10px">Marca el material que se usa en esta máquina y ajusta la cantidad con − y ＋ (por ejemplo, varios candados o carteles). Se verá con su dibujo; si quieres, sustituye el dibujo por una foto del elemento real.</p>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">${EQCAT.map(c => { const x = (d.eqCat || []).find(q => q.id === c.id);
         return `<div style="border:2px solid ${x ? '#2b8ec3' : '#dde5ea'};border-radius:12px;padding:8px;text-align:center"><img src="${esc(eqUrl(x || {id:c.id}))}" alt="" style="width:100%;height:90px;object-fit:contain;border-radius:8px;background:#fff"><label class="chk" style="justify-content:center;margin-top:4px"><input type="checkbox" ${x ? 'checked' : ''} data-act-change="eqToggle" data-m="${mid}" data-id="${c.id}"><b style="font-size:14px">${esc(c.n)}</b></label>${x ? `<div style="display:flex;justify-content:center;align-items:center;gap:10px;margin:6px 0"><a href="#" class="btn ghost sm" data-act="eqCant" data-m="${mid}" data-id="${c.id}" data-d="-1">−</a><b style="font-size:18px">${x.q || 1}</b><a href="#" class="btn ghost sm" data-act="eqCant" data-m="${mid}" data-id="${c.id}" data-d="1">＋</a></div><a href="#" class="btn ghost sm" data-act="eqFoto" data-m="${mid}" data-id="${c.id}">📷 ${x.foto ? 'Cambiar foto' : 'Foto propia'}</a>${x.foto ? `<a href="#" class="btn ghost sm" data-act="eqFoto" data-m="${mid}" data-id="${c.id}" data-quitar="1">Usar dibujo</a>` : ''}` : ''}</div>`; }).join('')}</div></div>` + save();
@@ -1411,8 +1476,8 @@ async function vFichaEdit(mid, step) {
   } else if (step === 'eventos') {
     const pres = FE_ORDER.filter(k => (d.energias || {})[k] && d.energias[k].presente);
     h += `<div class="card"><label style="font-weight:700">Eventos que requieren consignación (LOTO)</label><p class="mut" style="margin:4px 0 10px">Escribe cada evento y marca la energía que hay que consignar en él. Las casillas sin marcar quedan en blanco en el Excel.</p><div id="evrows">${(d.eventos || []).map((e, i) => evRow(e, (d.evx || [])[i] || [], pres)).join('')}</div>
-      <a href="#" class="btn ghost sm" data-act="evAdd">+ Añadir evento</a>
-      <div class="fld" style="margin-top:14px"><label>Excepciones para tareas de servicio menor — una por línea</label><textarea id="fex" rows="3">${esc((d.excepciones || []).join('\n'))}</textarea></div></div>` + save();
+      <a href="#" class="btn ghost sm" data-act="evAdd">+ Añadir evento</a> <span class="fld" style="display:inline-block;margin:0">${libBtn('evento', '', 'data-lev="1"')}</span>
+      <div class="fld" style="margin-top:14px"><label>Excepciones para tareas de servicio menor — una por línea</label>${libBtn('excepcion', '', 'data-lt="fex"')}<br><textarea id="fex" rows="3">${esc((d.excepciones || []).join('\n'))}</textarea></div></div>` + save();
   } else if (step === 'dibujos') {
     const v = (d.vistas || [])[0], n = v ? v.puntos.length : 0, c = d.cuadro;
     h += `<p class="mut">Dibujos opcionales para la guía: la máquina con sus puntos y el cuadro eléctrico con sus aparatos. Los dibujos se preparan fuera de la app y aquí se suben.</p>
@@ -1429,6 +1494,7 @@ async function vFichaEdit(mid, step) {
       <p class="mut">Si editas una ficha completa, vuelve a borrador hasta que la marques de nuevo. Los permisos ya hechos conservan la edición con la que se hicieron.</p>`;
   }
   render(h);
+  libWire(document, b => b.dataset.lev ? {fn:txt => { ACTIONS.evAdd(); const r = $$('.evt'); r[r.length - 1].value = txt; }} : {el:$('#' + b.dataset.lt), append:true});
 }
 ACTIONS.fSave = async d => {
   const mid = d.m, step = d.step;
@@ -1444,6 +1510,10 @@ ACTIONS.fSave = async d => {
     else if (step === 'eventos') { const rs = [...$$('.evr')].map(r => ({n:r.querySelector('.evt').value.trim(), m:[...r.querySelectorAll('.evk:checked')].map(c => c.dataset.k)})).filter(r => r.n); x.eventos = rs.map(r => r.n); x.evx = rs.map(r => r.m); x.excepciones = lines($('#fex').value); }
     else if (step === 'cabecera') for (const k of ['registro', 'edicion', 'fecha', 'redactor', 'verificador', 'aprobador']) x[k] = $('#fc-' + k).value.trim();
   });
+  try {
+    if (step === 'avisos') { lines($('#fa').value).forEach(t => libAdd('avisar', '', t)); lines($('#fr').value).forEach(t => libAdd('riesgo', '', t)); lines($('#fq').value).forEach(t => libAdd('equipo', '', t)); }
+    if (step === 'eventos') { [...$$('.evt')].forEach(i => libAdd('evento', '', i.value)); lines($('#fex').value).forEach(t => libAdd('excepcion', '', t)); }
+  } catch (e) {}
   toast('Guardado ✔');
   if (d.next) location.hash = `#/admin/ficha/${mid}/${d.next}`; else route();
 };
@@ -1451,7 +1521,7 @@ const APTIPOS = ['proteccion', 'seccionador', 'control', 'maniobra', 'fuente', '
 const dstat = mid => (S.fichas[mid] || {}).status;
 async function vDrawEdit(mid, which) {
   const m = machine(mid), d = getF(mid).data; VW = {f:d, mid, edit:true, which};
-  const head = `<p><a href="${wideOK() ? '#/admin/fichas/' + mid + '/' + which : '#/ficha/' + mid + '/' + which}">← Volver a la ficha</a></p><h1 style="margin-bottom:4px">${esc(m.name)}</h1>`;
+  const head = `<p><a href="${wideOK() ? '#/admin/fichas/' + mid + '/' + which : '#/ficha/' + mid + '/' + which}" data-back>← Volver a la ficha</a></p><h1 style="margin-bottom:4px">${esc(m.name)}</h1>`;
   const v = (d.vistas || [])[0], c = d.cuadro;
   if (which === 'maquina') {
     if (!v || !v.img) return render(head + '<div class="banner amber">Primero sube el dibujo de la máquina.</div>');
@@ -1812,12 +1882,13 @@ ACTIONS.fPoint = async d => {
   const f = getF(d.m), cur = d.id ? (f.data.E || []).find(e => e.id === d.id) : {k:d.k, verif:(VERIFY_SUG[d.k] || [''])[0] || ''};
   const X2 = {foto:'foto2', antes:'antes2', despues:'despues2', bloqFoto:'bloqFoto2', verifFoto:'verifFoto2'}, vals = {...cur}; for (const [k, k2] of Object.entries(X2)) vals[k2] = (cur[k + 'X'] || [])[0] || '';
   const r = await formModal({title:(d.id ? 'Editar punto · ' : 'Nuevo punto · ') + ENERGY[d.k], values:vals, fields:[
-    {k:'elem', label:'Elemento que se separa (ej. Seccionador principal)', req:true}, {k:'foto', label:'Foto de referencia del elemento', type:'photo'}, {k:'foto2', label:'Otra foto del elemento (opcional)', type:'photo'},
-    {k:'metodo', label:'Etapa 5 · Cómo se separa la energía', type:'textarea'}, {k:'antes', label:'Foto ANTES de separar', type:'photo'}, {k:'antes2', label:'Otra foto ANTES (opcional)', type:'photo'}, {k:'despues', label:'Foto DESPUÉS de separar', type:'photo'}, {k:'despues2', label:'Otra foto DESPUÉS (opcional)', type:'photo'},
-    {k:'bloq', label:'Etapa 6 · Cómo se bloquea (candado)', type:'textarea'}, {k:'bloqFoto', label:'Foto del bloqueo', type:'photo'}, {k:'bloqFoto2', label:'Otra foto del bloqueo (opcional)', type:'photo'},
-    {k:'disipar', label:'Etapa 7 · Cómo disipar la energía residual (vacío si no aplica)', type:'textarea'}, {k:'espera', label:'Tiempo de espera (minutos)', type:'number'}, {k:'disipFoto', label:'Foto de la disipación', type:'photo'},
-    {k:'verif', label:'Etapa 8 · Cómo verificar la ausencia de energía', type:'textarea'}, {k:'verifFoto', label:'Foto de la verificación', type:'photo'}, {k:'verifFoto2', label:'Otra foto de la verificación (opcional)', type:'photo'}]});
+    {k:'elem', label:'Elemento que se separa (ej. Seccionador principal)', req:true, lib:{campo:'elem', energia:d.k}}, {k:'foto', label:'Foto de referencia del elemento', type:'photo'}, {k:'foto2', label:'Otra foto del elemento (opcional)', type:'photo'},
+    {k:'metodo', label:'Etapa 5 · Cómo se separa la energía', type:'textarea', lib:{campo:'metodo', energia:d.k}}, {k:'antes', label:'Foto ANTES de separar', type:'photo'}, {k:'antes2', label:'Otra foto ANTES (opcional)', type:'photo'}, {k:'despues', label:'Foto DESPUÉS de separar', type:'photo'}, {k:'despues2', label:'Otra foto DESPUÉS (opcional)', type:'photo'},
+    {k:'bloq', label:'Etapa 6 · Cómo se bloquea (candado)', type:'textarea', lib:{campo:'bloq', energia:d.k}}, {k:'bloqFoto', label:'Foto del bloqueo', type:'photo'}, {k:'bloqFoto2', label:'Otra foto del bloqueo (opcional)', type:'photo'},
+    {k:'disipar', label:'Etapa 7 · Cómo disipar la energía residual (vacío si no aplica)', type:'textarea', lib:{campo:'disipar', energia:d.k}}, {k:'espera', label:'Tiempo de espera (minutos)', type:'number'}, {k:'disipFoto', label:'Foto de la disipación', type:'photo'},
+    {k:'verif', label:'Etapa 8 · Cómo verificar la ausencia de energía', type:'textarea', lib:{campo:'verif', energia:d.k}}, {k:'verifFoto', label:'Foto de la verificación', type:'photo'}, {k:'verifFoto2', label:'Otra foto de la verificación (opcional)', type:'photo'}]});
   if (!r) return;
+  ['elem', 'metodo', 'bloq', 'disipar', 'verif'].forEach(c => libAdd(c, d.k, r[c]));
   for (const [k, k2] of Object.entries(X2)) { r[k + 'X'] = [r[k2], ...(cur[k + 'X'] || []).slice(1)].filter(Boolean); delete r[k2]; }
   await saveF(d.m, x => { x.E = x.E || []; if (cur.id) x.E = x.E.map(e => e.id === cur.id ? {...e, ...r} : e); else x.E.push({id:uid(), k:d.k, ...r}); });
   route();
@@ -1838,7 +1909,7 @@ async function vParte(id) {
   const img = (f, w) => f ? `<img src="${esc(f.url)}" style="width:${w}px;height:${Math.round(w * .75)}px;object-fit:cover;border-radius:6px" alt="">` : '<small>—</small>';
   const first = (kind, pt) => shotsOf(photos, kind, pt)[0];
   const yes = (list, vals) => list.map(([k, t]) => `${vals && vals[k] ? '☑' : '☐'} ${esc(t)}`).join('<br>');
-  render(`<div class="noprint btns"><button class="btn" data-act="printDoc">🖨️ Imprimir / guardar PDF</button><a class="btn ghost" href="javascript:history.back()">Volver</a></div>
+  render(`<div class="noprint btns"><button class="btn" data-act="printDoc">🖨️ Imprimir / guardar PDF</button><a class="btn ghost" href="#/" data-back data-back>Volver</a></div>
   <div class="guide">
     <table class="rh"><tr><td class="rh1"><img src="logo-newell.png" alt="newell BRANDS"><br>PLANTA DE SAGUNTO</td><td class="rh2"><b>REGISTRO</b><br>CONSIGNACIÓN DE ENERGÍAS PELIGROSAS</td><td class="rh3">FPSEG-CTR39/1<br>Ed.: 1<br>FECHA: 22/09/2022<br>PAGINA: 1/1<br>Revisión: 27/01/2026</td></tr></table>
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h1 style="margin:0">Parte de consignación ${code(p)}</h1><b style="font-size:18px">${esc(p.machine_name)}</b><br><small>Estado: ${esc(STATUS[p.status][0])}</small></div><div style="text-align:right"><small>Impreso el ${new Date().toLocaleString('es-ES', {dateStyle:'short', timeStyle:'short'})}</small></div></div>
@@ -1872,7 +1943,7 @@ function vLabels() {
   const items = [];
   S.machines.forEach(m => { items.push({u:'#/m/' + m.id, t:m.name, s:'MÁQUINA'}); zonesOf(m.id).forEach(z => { items.push({u:'#/z/' + z.id, t:z.name, s:'ZONA · ' + m.name}); equipsOf(z.id).forEach(e => items.push({u:'#/e/' + e.id, t:e.name, s:'EQUIPO · ' + z.name + ' · ' + m.name})); }); });
   const bad = !CFG.URL_TECNICOS && !/^https?:$/.test(location.protocol);
-  render(`<div class="noprint btns"><button class="btn" data-act="printDoc">🖨️ Imprimir etiquetas</button><a class="btn ghost" href="#/admin/maquinas">Volver</a></div>
+  render(`<div class="noprint btns"><button class="btn" data-act="printDoc">🖨️ Imprimir etiquetas</button><a class="btn ghost" href="#/admin/maquinas" data-back>Volver</a></div>
     ${bad ? `<div class="banner amber noprint" style="font-size:15px;text-align:left">⚠️ Estás abriendo la app como archivo local: los QR apuntarían a tu ordenador y no funcionarían en otros móviles. Aloja las páginas en una dirección web y escribe la de técnicos en config.js.</div>` : ''}
     <p class="noprint mut">QR de <b>máquina</b>, <b>zona</b> y <b>equipo</b>. El de equipo abre directamente la solicitud de consignación de ese equipo.</p>
     <div class="grid">${items.map((it, i) => `<div class="lab"><div class="qr" id="q${i}"></div><div class="ln">${esc(it.t)}<div class="ls">${esc(it.s)}</div></div><div class="li">Instrucciones consignación de energías peligrosas</div></div>`).join('')}</div>`);
@@ -1924,7 +1995,7 @@ async function vAdmin(tab, id, step) {
   if (tab === 'ficha') return vFichaEdit(id, step);
   if (tab === 'maquina') return vAdminMachine(id);
   if (tab === 'equipo') return vAdminEquip(id);
-  const tabs = [['fichas','Fichas'],['maquinas','Máquinas'],['personas','Personas'],['usuarios','Usuarios'],['firmantes','Firmantes'],['partes','Partes']];
+  const tabs = [['fichas','Fichas'],['maquinas','Máquinas'],['personas','Personas'],['usuarios','Usuarios'],['firmantes','Firmantes'],['partes','Partes'],['textos','Textos']];
   let h = `<h1>Administración</h1><div class="tabs">${tabs.map(([k, t]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}">${t}</a>`).join('')}<a href="#/etiquetas">🏷️ Etiquetas QR</a></div>`;
   if (tab === 'fichas') return vAdminGuia(h, id);
   if (false) {
@@ -1952,6 +2023,12 @@ async function vAdmin(tab, id, step) {
     let bor = []; try { bor = (await API.borrados()).sort((a, b) => String(b.deleted_at).localeCompare(String(a.deleted_at))); } catch (e) {}
     if (bor.length) h += `<h2>🗑 Partes borrados</h2><p class="mut">Registro de quién borró cada parte y cuándo.</p>` + bor.map(b => `<div class="mc gray"><div class="in"><b>${esc(b.code || ('C-' + String(b.seq || '').padStart(5, '0')))} · ${esc(b.machine_name || '')}</b><small>Estaba: ${esc((STATUS[b.status] || [b.status])[0])} · Borrado por ${esc(b.deleted_by_name || '—')} · ${fmt(b.deleted_at)}</small></div></div>`).join('');
   }
+  if (tab === 'textos') {
+    const lib = await libLoad(true);
+    h += `<p class="mut">Biblioteca de textos que se ofrecen como desplegable en las casillas de la ficha. Los textos nuevos se añaden solos al guardar una ficha; aquí puedes borrar los que sobren.</p>${LIBERR ? `<div class="banner amber" style="font-size:15px;text-align:left">⚠️ ${esc(LIBERR)} — ejecuta <b>migracion_v8.sql</b> en Supabase.</div>` : ''}
+      <div class="fld"><input id="tsearch" type="search" placeholder="🔎 Buscar texto…"></div>
+      <div id="tl">${Object.keys(LIB_CAMPOS).map(c => { const its = lib.filter(x => x.campo === c).sort((a, b) => (a.energia || '').localeCompare(b.energia || '') || a.texto.localeCompare(b.texto)); return its.length ? `<div class="tg"><h2>${esc(LIB_CAMPOS[c])} (${its.length})</h2>${its.map(x => `<div class="mc trow" data-s="${esc(libNorm(x.texto))}"><div class="in"><b style="font-size:15px;font-weight:600">${esc(x.texto)}</b>${x.energia ? `<small>${esc(ENERGY[x.energia] || x.energia)}</small>` : ''}</div><a class="btn sm red" href="#" data-act="delTexto" data-id="${esc(x.id)}">✕</a></div>`).join('')}</div>` : ''; }).join('') || '<p class="mut">La biblioteca está vacía.</p>'}</div>`;
+  }
   if (tab === 'usuarios') {
     const users = await API.list('profiles'), invs = (await API.list('invitaciones')).filter(i => !users.some(u => (u.email || '').toLowerCase() === i.email));
     h += `<p class="mut">Administradores, responsables y la cuenta compartida de técnicos. Para dar de alta a un responsable pulsa «Añadir usuario» y escribe su correo: cuando cree su cuenta en la pantalla de acceso entrará ya activo con el rol elegido.</p><a class="btn big" href="#" data-act="addUser">+ Añadir usuario (por correo)</a>`
@@ -1959,6 +2036,7 @@ async function vAdmin(tab, id, step) {
       + users.sort((a, b) => (a.active - b.active) || byFull(a, b)).map(u => `<div class="mc ${u.active ? 'green' : 'amber'}"><div class="in"><b>${esc(u.full_name)}</b><small>${esc(u.email || '')}</small></div><span class="pill ${u.active ? 'green' : 'amber'}">${u.active ? ROLE[u.role] : 'Pendiente'}</span><a class="btn sm ghost" href="#" data-act="editUser" data-id="${u.id}">Editar</a></div>`).join('');
   }
   render(h);
+  if ($('#tsearch')) $('#tsearch').oninput = () => { const q = libNorm($('#tsearch').value); $$('#tl .trow').forEach(r => r.style.display = !q || r.dataset.s.includes(q) ? '' : 'none'); };
   if ($('#psearch')) { const pf = () => { const q = $('#psearch').value.toLowerCase().trim(), st = $('#pstat').value; $$('#pl .prow').forEach(r => r.style.display = (!q || r.dataset.s.includes(q)) && (!st || r.dataset.st === st) ? '' : 'none'); }; $('#psearch').oninput = pf; $('#pstat').onchange = pf; }
   if ($('#fsearch')) { const ff = () => { const q = $('#fsearch').value.toLowerCase().trim(), st = $('#fstat').value; $$('#fl .mrow').forEach(r => r.style.display = (!q || r.dataset.s.includes(q)) && (!st || r.dataset.st === st) ? '' : 'none'); }; $('#fsearch').oninput = ff; $('#fstat').onchange = ff; }
   if ($('#msearch')) groupedSearch($('#msearch'), '#madm');
@@ -1969,7 +2047,7 @@ ACTIONS.newMachine = async () => {
 };
 async function vAdminMachine(id) {
   const m = machine(id); if (!m) return render('<h1>Máquina no encontrada</h1>');
-  render(`<p><a href="#/admin/maquinas">← Máquinas</a></p><h1>${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''}</p>${imgTag(m.photo, 'hphoto')}
+  render(`<p><a href="#/admin/maquinas" data-back>← Máquinas</a></p><h1>${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''}</p>${imgTag(m.photo, 'hphoto')}
     <div class="btns"><a class="btn" href="#/admin/ficha/${id}">📋 Ficha de consignación</a><a class="btn ghost" href="#" data-act="editMachine" data-id="${id}">✏️ Nombre y foto</a><a class="btn red" href="#" data-act="delMachine" data-id="${id}">🗑️ Eliminar</a></div>`);
 }
 ACTIONS.editMachine = async d => {
@@ -1990,7 +2068,7 @@ ACTIONS.addEquip = async d => {
 async function vAdminEquip(id) {
   const eq = equip(id); if (!eq) return render('<h1>Equipo no encontrado</h1>');
   const z = zoneOf(eq), m = machineOfEquip(eq), marked = energiesOf(eq);
-  let h = `<p><a href="#/admin/maquina/${m.id}">← ${esc(m.name)}</a></p><h1>${esc(eq.name)}</h1><p class="mut" style="margin-top:-8px">📍 ${esc(z.name)}</p>${imgTag(eq.photo, 'hphoto')}
+  let h = `<p><a href="#/admin/maquina/${m.id}" data-back>← ${esc(m.name)}</a></p><h1>${esc(eq.name)}</h1><p class="mut" style="margin-top:-8px">📍 ${esc(z.name)}</p>${imgTag(eq.photo, 'hphoto')}
     <div class="btns"><a class="btn ghost" href="#" data-act="editEquip" data-id="${id}">✏️ Nombre y foto</a><a class="btn red" href="#" data-act="delEquip" data-id="${id}">Eliminar</a></div>
     <h2>Energías a consignar</h2><div class="card">${ENERGY_ORDER.map(en => `<label class="chk"><input type="checkbox" class="enc" data-en="${en}" ${marked.includes(en) ? 'checked' : ''}> ${ENERGY[en]}</label>`).join('')}</div>`;
   for (const en of marked) {
