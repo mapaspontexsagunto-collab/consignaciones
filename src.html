@@ -1032,6 +1032,7 @@ function askOpSign(title, nombre, hint) {
     };
   });
 }
+const lastCloser = p => { const ps = p.participants || [], f = ps[0]; const l = ps.filter(x => x.left_at).sort((a,b) => String(b.left_at).localeCompare(String(a.left_at)))[0]; const rel = !!(l && f && l.name !== f.name) || (p.shifts || []).length > 0; return {name: (l && l.name) || p.requested_name, rel}; };
 const sigsOn = p => !!(p && p.req_sig);   // los partes anteriores a esta regla no piden firmas del operario
 const sigLine = (p, ph) => ph ? ` ${sigImg(ph)}` : '';
 async function signedPatch(d, title, hint, patch, okMsg) {
@@ -1099,7 +1100,7 @@ async function vPermit(id) {
   if (['consignada','por_validar','cerrada'].includes(st) && (p.shifts || []).length) a.push(`<div class="card"><h3>🔄 Cambios de turno</h3>${p.shifts.map(x => `<div class="ev"><b>Opción ${x.option}</b> · retira <b>${esc(x.out_name)}</b> · coloca <b>${esc(x.in_name)}</b> (candado ${esc(x.in_lock || '')})${x.reason ? '<br>Motivo: ' + esc(x.reason) : ''}<br><small>V.B. ${esc(x.vb_name || '')} (${esc(CARGO[x.vb_cargo] || '')}) · ${fmt(x.at)}</small> ${sigImg(x.vb_sig)}</div>`).join('')}</div>`);
   if (st === 'consignada' && tech) a.push(`<div class="btns"><a href="#" class="btn" data-act="shiftChange" data-id="${id}">🔄 Cambio de turno (relevo de candado con V.B.)</a></div>`);
   if (st === 'consignada' && tech) {
-    a.push(allLeft ? `<div class="card"><h3>Terminar la desconsignación</h3><div class="mut" style="margin-bottom:6px">Sube arriba la foto de cada punto ya desconsignado, para comprobar que no queda ningún candado.</div>${checks(UNLOCK_CHECKS, (p.checks || {}).unlock, true)}<div class="fld" style="margin-top:8px"><label>¿Quién desconsigna?</label><select id="unl-same"><option value="1">El mismo técnico que consignó</option><option value="0">Un técnico distinto del que consignó</option></select></div><div class="fld"><label>Motivo (si es distinto)</label><input id="unl-reason" placeholder="Motivo de la desconsignación por otro técnico"></div></div><a href="#" class="btn big green" data-act="finish" data-id="${id}">✔ Terminar y enviar a validar</a>`
+    a.push(allLeft ? `<div class="card"><h3>Terminar la desconsignación</h3><div class="mut" style="margin-bottom:6px">Sube arriba la foto de cada punto ya desconsignado, para comprobar que no queda ningún candado.</div>${checks(UNLOCK_CHECKS, (p.checks || {}).unlock, true)}<div class="fld" style="margin-top:8px"><label>¿Quién desconsigna?</label>${(() => { const c = lastCloser(p); return `<select id="unl-same"${c.rel ? ' disabled' : ''}><option value="1"${c.rel ? '' : ' selected'}>El mismo técnico que consignó</option><option value="0"${c.rel ? ' selected' : ''}>Un técnico distinto del que consignó</option></select>${c.rel ? `<div class="mut">Desconsigna ${esc(c.name)} (relevo de candado): indica el motivo.</div>` : ''}`; })()}</div><div class="fld"><label>Motivo (si es distinto)</label><input id="unl-reason" placeholder="Motivo de la desconsignación por otro técnico"></div></div><a href="#" class="btn big green" data-act="finish" data-id="${id}">✔ Terminar y enviar a validar</a>`
       : `<div class="next">Cuando todas las personas hayan retirado su candado podréis terminar la desconsignación. Si el trabajo sigue en otro turno, incorpora a la siguiente persona.</div>`);
   }
   if (st === 'por_validar') {
@@ -1199,11 +1200,11 @@ ACTIONS.finish = async d => {
   if (Object.values(unlock).some(v => !v)) throw new Error('Confirma todos los puntos antes de terminar');
   const ph = await API.photos(d.id), missU = p.points.filter(x => !ph.some(f => f.kind === 'desconsignacion' && f.point_id === x.id));
   if (missU.length) throw new Error(`Falta la foto de desconsignación de: ${missU.map(x => x.name).join(', ')}`);
-  const same = $('#unl-same').value === '1', reason = $('#unl-reason').value.trim();
+  const cl = lastCloser(p), same = !cl.rel && $('#unl-same').value === '1', reason = $('#unl-reason').value.trim();
   if (!same && !reason) throw new Error('Indica el motivo de la desconsignación por otro técnico');
   let usig = null;
-  if (sigsOn(p) && !(p.shifts || []).length) { usig = await askOpSign('Firma al cerrar el parte', same ? p.requested_name : 'Técnico que desconsigna', 'Firma quien termina la desconsignación y deja la máquina lista.'); if (!usig) return; }
-  await setStatus(d.id, {status:'por_validar', checks:{...p.checks, unlock, unlock_who:{same, reason}}, last_note:'Desconsignación terminada, pendiente de validar', ...(usig ? {unlock_sig:usig} : {})});
+  if (sigsOn(p) && !(p.shifts || []).length) { usig = await askOpSign('Firma al cerrar el parte', cl.name, 'Firma quien termina la desconsignación y deja la máquina lista.'); if (!usig) return; }
+  await setStatus(d.id, {status:'por_validar', checks:{...p.checks, unlock, unlock_who:{same, reason, name:cl.name}}, last_note:'Desconsignación terminada, pendiente de validar', ...(usig ? {unlock_sig:usig} : {})});
 };
 document.addEventListener('change', e => {
   const inp = e.target;
@@ -1960,7 +1961,7 @@ async function vParte(id) {
     <tr><th>Tipo de consignación</th><td>${Object.entries(TYPES).map(([k, l]) => (p.types || []).includes(k) ? '☑ ' + l : '☐ ' + l).join(' &nbsp; ')}</td></tr>
     <tr><th>Consignación de larga duración</th><td>${p.long_term ? '☑ Sí · solo podrán consignar los encargados de sección' : '☐ No'}</td></tr>
     <tr><th>Solicita</th><td>${esc(p.requested_name)} (${p.requested_kind === 'externo' ? 'externo · ' + esc(p.requested_company || '') : 'interno'}) · ${fmt(p.requested_at)} ${sigImg(p.req_sig)}</td></tr>
-    ${p.unlock_sig ? `<tr><th>Cierra el parte (operario)</th><td>${esc(p.requested_name)} ${sigImg(p.unlock_sig)}</td></tr>` : ''}
+    ${p.unlock_sig ? `<tr><th>Cierra el parte (operario)</th><td>${esc(uw.name || lastCloser(p).name)} ${sigImg(p.unlock_sig)}</td></tr>` : ''}
     <tr><th>Responsable designado</th><td>${esc(p.authorizer_name || '')}</td></tr>
     <tr><th>Autoriza (V.B.)</th><td>${p.auth_at ? esc(p.auth_name) + (p.auth_cargo ? ' · ' + esc(CARGO[p.auth_cargo]) : '') + ' · ' + fmt(p.auth_at) + ' ' + sigImg(p.auth_sig) : '—'}</td></tr>
     <tr><th>Consignación confirmada</th><td>${p.locked_at ? fmt(p.locked_at) : '—'}</td></tr>
