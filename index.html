@@ -1920,7 +1920,7 @@ function makeDemo() {
         p.status = to;
         if (patch.reject_reason !== undefined) p.reject_reason = patch.reject_reason;
       }
-      for (const k of ['points','participants','checks']) if (patch[k] !== undefined) p[k] = patch[k];
+      for (const k of ['points','participants','checks','unlock_sig']) if (patch[k] !== undefined) p[k] = patch[k];
       const noteChanged = patch.last_note !== undefined && patch.last_note !== p.last_note && patch.last_note;
       if (patch.last_note !== undefined) p.last_note = patch.last_note;
       p.updated_at = t;
@@ -1973,11 +1973,11 @@ function makeSupabase() {
     async del(t, id) { ok(await sb.from(t).delete().eq('id', id)); },
     async permits() { return ok(await sb.from('permits').select('*').order('seq', {ascending:false}).limit(1000)); },
     async createPermit(r) {
-      const row = {}; for (const k of ['machine_id','machine_name','scope','description','points','participants','authorizer_id','requested_name','requested_kind','requested_company','last_note','types','long_term']) row[k] = r[k];
+      const row = {}; for (const k of ['machine_id','machine_name','scope','description','points','participants','authorizer_id','requested_name','requested_kind','requested_company','last_note','types','long_term','req_sig']) row[k] = r[k];
       return ok(await sb.from('permits').insert(row).select().single());
     },
     async patchPermit(id, patch) {
-      const row = {}; for (const k of ['status','points','participants','checks','reject_reason','last_note','shifts','sign_id','sign_path']) if (patch[k] !== undefined) row[k] = patch[k];
+      const row = {}; for (const k of ['status','points','participants','checks','reject_reason','last_note','shifts','sign_id','sign_path','unlock_sig']) if (patch[k] !== undefined) row[k] = patch[k];
       return ok(await sb.from('permits').update(row).eq('id', id).select().single());
     },
     async addPhoto(pid, kind, pointId, blob) {
@@ -2499,7 +2499,8 @@ async function vNew(mid, eqStr) {
     const au = $('#au').value;
     const types = $$('.ctype').filter(c => c.checked).map(c => c.value); if (!types.length) throw new Error('Marca el tipo de consignación (mecánica, eléctrica o química)');
     const scope = [{kind:'ficha', ficha_ed:f.edition || 1, energies:[...en]}];
-    const p = await API.createPermit({machine_id:mid, machine_name:m.name, scope, description:desc, points,
+    const req_sig = await askOpSign('Firma de quien solicita', person.name, 'Firma para solicitar la consignación. Es obligatoria.'); if (!req_sig) return;
+    const p = await API.createPermit({req_sig, machine_id:mid, machine_name:m.name, scope, description:desc, points,
       participants:[{id:uid(), name:person.name, kind:person.kind, company:person.company, lock_ref:'', joined_at:null, left_at:null}],
       authorizer_id:au || null, types, long_term:$('#longterm').checked, requested_name:person.name, requested_kind:person.kind, requested_company:person.company, last_note:`Solicitud de ${person.name}`});
     try { if (au) localStorage.setItem('consig_last_auth', au); } catch (e) { /* ignorar */ }
@@ -2540,6 +2541,35 @@ function askSign(title, pid, hint) {
     };
   });
 }
+/* firma a mano de un operario (sin cuenta): se sube la imagen y se devuelve su ruta */
+function askOpSign(title, nombre, hint) {
+  return new Promise(res => {
+    const m = $('#modal');
+    m.innerHTML = `<div class="mback"><form class="mbox"><h3>✍️ ${esc(title)}</h3><p class="mut">${esc(hint || '')}</p>
+      <div class="fld"><label>Firma</label><b style="font-size:17px">${esc(nombre || '')}</b></div>
+      <label>Firma a mano (con el dedo) *</label><canvas id="sg-cv" class="sigcv" width="600" height="220"></canvas>
+      <div class="btns"><button type="button" class="btn ghost" id="sg-clr">Borrar</button><button type="button" class="btn ghost" id="sg-cancel">Cancelar</button><button class="btn green" id="sg-ok">Firmar</button></div></form></div>`;
+    const cv = $('#sg-cv'), cx = cv.getContext('2d'); let drawing = false, dirty = false;
+    const blank = () => { cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.lineWidth = 3.5; cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.strokeStyle = '#01405C'; dirty = false; };
+    blank();
+    const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+    cv.onpointerdown = e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); drawing = true; dirty = true; const [x, y] = pos(e); cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + .1, y + .1); cx.stroke(); };
+    cv.onpointermove = e => { if (!drawing) return; const [x, y] = pos(e); cx.lineTo(x, y); cx.stroke(); };
+    cv.onpointerup = cv.onpointercancel = () => { drawing = false; };
+    $('#sg-clr').onclick = blank;
+    const close = v => { m.innerHTML = ''; res(v); };
+    $('#sg-cancel').onclick = () => close(null);
+    m.querySelector('form').onsubmit = async ev => {
+      ev.preventDefault();
+      if (!dirty) return toast('Firma en el recuadro antes de continuar', true);
+      const btn = $('#sg-ok'); btn.disabled = true;
+      try { close(await API.uploadSig(await new Promise(r => cv.toBlob(r, 'image/png')), 'op' + uid().slice(0, 8))); }
+      catch (e) { btn.disabled = false; toast(e.message, true); }
+    };
+  });
+}
+const sigsOn = p => !!(p && p.req_sig);   // los partes anteriores a esta regla no piden firmas del operario
+const sigLine = (p, ph) => ph ? ` ${sigImg(ph)}` : '';
 async function signedPatch(d, title, hint, patch, okMsg) {
   const sg = await askSign(title, d.id, hint); if (!sg) return;
   await setStatus(d.id, {...patch, ...sg}); if (okMsg) toast(okMsg);
@@ -2559,7 +2589,7 @@ const shotsHtml = (photos, kind, pt) => { const l = shotsOf(photos, kind, pt); r
 async function vPermit(id) {
   const permits = await API.permits(); const p = permits.find(x => x.id === id);
   if (!p) return render('<h1>Permiso no encontrado</h1>');
-  await ensureUrls([...(p.points || []).map(x => x.photo), p.auth_sig, p.close_sig, ...(p.shifts || []).map(x => x.vb_sig)]);
+  await ensureUrls([...(p.points || []).map(x => x.photo), p.auth_sig, p.close_sig, p.req_sig, p.unlock_sig, ...(p.participants || []).flatMap(x => [x.in_sig, x.out_sig]), ...(p.shifts || []).map(x => x.vb_sig)]);
   const [photos, events] = await Promise.all([API.photos(id), API.events(id)]);
   const st = p.status, tech = !G(), resp = canAuth(), parts = p.participants || [];
   const editLock = st === 'autorizada' && tech;
@@ -2573,12 +2603,12 @@ async function vPermit(id) {
   const myTurn = (G() && canAuth() && ['solicitada','por_validar'].includes(st) && p.authorizer_id === ME.id) || (tech && st === 'autorizada');
   if (ACTIVE.includes(st)) h += `<div class="next ${myTurn ? 'me' : ''}">${myTurn ? '👉 Te toca · ' : ''}${esc(nextText(p))}</div>`;
   h += `<div class="card"><b style="font-size:19px">${esc(p.machine_name)}</b><br>${esc(scopeText(p))}<br><br>${esc(p.description)}<hr style="border:0;border-top:1px solid var(--line)">
-    <small>👷 Solicita: <b>${esc(p.requested_name)}</b> (${p.requested_kind === 'externo' ? 'externo · ' + esc(p.requested_company || '') : 'interno'}) · ${fmt(p.requested_at)}<br>✅ Responsable: <b>${esc(p.authorizer_name || '—')}</b>
+    <small>👷 Solicita: <b>${esc(p.requested_name)}</b> (${p.requested_kind === 'externo' ? 'externo · ' + esc(p.requested_company || '') : 'interno'}) · ${fmt(p.requested_at)} ${sigImg(p.req_sig)}<br>✅ Responsable: <b>${esc(p.authorizer_name || '—')}</b>
     ${p.auth_at ? `<br>Autorizó: ${esc(p.auth_name)}${p.auth_cargo ? ' (' + esc(CARGO[p.auth_cargo]) + ')' : ''} · ${fmt(p.auth_at)} ${sigImg(p.auth_sig)}` : ''}${p.locked_at ? `<br>Consignación confirmada: ${esc(p.locked_name)} · ${fmt(p.locked_at)}` : ''}${p.unlock_req_at ? `<br>Desconsignación terminada: ${fmt(p.unlock_req_at)}` : ''}${p.closed_at ? `<br>Validado y cerrado: ${esc(p.closed_name)}${p.close_cargo ? ' (' + esc(CARGO[p.close_cargo]) + ')' : ''} · ${fmt(p.closed_at)} ${sigImg(p.close_sig)}` : ''}<br>Tipo: <b>${(p.types || []).map(t => TYPES[t]).join(' · ') || '—'}</b>${p.long_term ? ' · <b>⏳ LARGA DURACIÓN</b> (solo encargados de sección)' : ''}</small></div>`;
 
   // personas
   if (!['rechazada','cancelada'].includes(st)) {
-    h += `<div class="card"><h3>👷 Personas en la consignación</h3>${parts.map(x => `<div class="pt"><div class="in"><b>${esc(x.name)}</b> <small>${x.kind === 'externo' ? 'Externo · ' + esc(x.company || '') : 'Interno'}</small><br>${editLock ? lockBox(x.id, x.lock_ref) : `<small>🔒 candado ${esc(x.lock_ref || '—')}${x.joined_at ? ' · entra ' + fmt(x.joined_at) : ''}${x.left_at ? ' · retira ' + fmt(x.left_at) : ''}</small>`}</div>${st === 'consignada' && tech && !x.left_at ? `<div style="display:flex;flex-direction:column;gap:6px"><a class="btn sm" href="#" data-act="moreLock" data-id="${id}" data-pid="${x.id}">＋ Otro candado</a><a class="btn sm" href="#" data-act="leave" data-id="${id}" data-pid="${x.id}">Retira su candado</a></div>` : ''}</div>`).join('')}
+    h += `<div class="card"><h3>👷 Personas en la consignación</h3>${parts.map(x => `<div class="pt"><div class="in"><b>${esc(x.name)}</b> <small>${x.kind === 'externo' ? 'Externo · ' + esc(x.company || '') : 'Interno'}</small><br>${editLock ? lockBox(x.id, x.lock_ref) : `<small>🔒 candado ${esc(x.lock_ref || '—')}${x.joined_at ? ' · entra ' + fmt(x.joined_at) : ''}${x.left_at ? ' · retira ' + fmt(x.left_at) : ''}</small>${x.in_sig || x.out_sig ? `<br><small>Firmas:</small> ${x.in_sig ? sigImg(x.in_sig) : ''}${x.out_sig ? sigImg(x.out_sig) : ''}` : ''}`}</div>${st === 'consignada' && tech && !x.left_at ? `<div style="display:flex;flex-direction:column;gap:6px"><a class="btn sm" href="#" data-act="moreLock" data-id="${id}" data-pid="${x.id}">＋ Otro candado</a><a class="btn sm" href="#" data-act="leave" data-id="${id}" data-pid="${x.id}">Retira su candado</a></div>` : ''}</div>`).join('')}
       ${['autorizada','consignada'].includes(st) && tech ? `<details class="card" style="margin:10px 0 0;box-shadow:none;background:#f7f8fa"><summary>➕ Incorporar persona (relevo)</summary><div style="height:10px"></div>${personFields('jp')}${lockBox('jp', '')}<div class="btns"><a class="btn" href="#" data-act="addPerson" data-id="${id}">Añadir a la consignación</a></div></details>` : ''}</div>`;
   }
 
@@ -2638,9 +2668,14 @@ ACTIONS.shiftChange = async d => {
   if (!r) return;
   if (r.option === '2' && !String(r.reason || '').trim()) throw new Error('Indica el motivo del cambio de candado');
   const out = here.find(x => x.id === r.out);
+  let osig = null, isig = null;
+  if (sigsOn(p)) {
+    osig = await askOpSign('Firma al retirar el candado', out.name, `${out.name} firma al retirar su candado (${out.lock_ref}).`); if (!osig) return;
+    isig = await askOpSign('Firma al colocar el candado', r.in_name.trim(), `${r.in_name.trim()} firma al colocar su candado (${r.in_lock.trim()}).`); if (!isig) return;
+  }
   const sg = await askSign('V.B. del cambio de turno', d.id, 'Firma el encargado de sección que da el visto bueno al relevo.'); if (!sg) return;
-  const t = now(), parts = p.participants.map(x => x.id === out.id ? {...x, left_at:t} : x);
-  parts.push({id:uid(), name:r.in_name.trim(), kind:'interno', company:'', lock_ref:r.in_lock.trim(), joined_at:t, left_at:null});
+  const t = now(), parts = p.participants.map(x => x.id === out.id ? {...x, left_at:t, ...(osig ? {out_sig:osig} : {})} : x);
+  parts.push({id:uid(), name:r.in_name.trim(), kind:'interno', company:'', lock_ref:r.in_lock.trim(), joined_at:t, left_at:null, ...(isig ? {in_sig:isig} : {})});
   await setStatus(d.id, {participants:parts, shifts:[...(p.shifts || []), {option:Number(r.option), out_name:out.name, in_name:r.in_name.trim(), in_lock:r.in_lock.trim(), reason:(r.reason || '').trim()}], last_note:`Cambio de turno: ${out.name} → ${r.in_name.trim()}`, ...sg});
   toast('Cambio de turno registrado ✔');
 };
@@ -2677,18 +2712,22 @@ ACTIONS.confirmLock = async d => {
   if (Object.values(lock).some(v => !v)) throw new Error('Confirma todas las verificaciones');
   const photos = await API.photos(d.id), miss = pts.filter(x => !photos.some(f => f.kind === 'consignacion' && f.point_id === x.id));
   if (miss.length) throw new Error(`Falta la foto de consignación de: ${miss.map(x => x.name).join(', ')}`);
+  if (sigsOn(p)) for (const x of parts) if (!x.in_sig) { const sg = await askOpSign('Firma al colocar el candado', x.name, `${x.name} firma al colocar su candado (${x.lock_ref}).`); if (!sg) return; x.in_sig = sg; }
   await setStatus(d.id, {status:'consignada', points:pts, participants:parts, checks:{...p.checks, lock}, last_note:`Consignación confirmada por ${parts.map(x => x.name).join(', ')}`}); toast('Consignación registrada 🔒');
 };
 ACTIONS.addPerson = async d => {
   const p = await getPermit(d.id), per = readPerson('jp'), lock = readLocks('jp');
   if (!lock) throw new Error('Indica el nº de candado');
-  const parts = [...(p.participants || []), {id:uid(), name:per.name, kind:per.kind, company:per.company, lock_ref:lock, joined_at:p.status === 'consignada' ? now() : null, left_at:null}];
+  const np = {id:uid(), name:per.name, kind:per.kind, company:per.company, lock_ref:lock, joined_at:p.status === 'consignada' ? now() : null, left_at:null};
+  if (sigsOn(p) && p.status === 'consignada') { const sg = await askOpSign('Firma al colocar el candado', per.name, `${per.name} firma al colocar su candado (${lock}).`); if (!sg) return; np.in_sig = sg; }
+  const parts = [...(p.participants || []), np];
   await setStatus(d.id, {participants:parts, last_note:`${per.name} se incorpora (candado ${lock})`}); toast('Persona añadida');
 };
 ACTIONS.leave = async d => {
   const p = await getPermit(d.id); const x = (p.participants || []).find(y => y.id === d.pid);
   if (!confirm(`¿${x.name} retira su candado (${x.lock_ref})?`)) return;
-  await setStatus(d.id, {participants:p.participants.map(y => y.id === d.pid ? {...y, left_at:now()} : y), last_note:`${x.name} retira su candado ${x.lock_ref}`});
+  let osig = null; if (sigsOn(p)) { osig = await askOpSign('Firma al retirar el candado', x.name, `${x.name} firma al retirar su candado (${x.lock_ref}).`); if (!osig) return; }
+  await setStatus(d.id, {participants:p.participants.map(y => y.id === d.pid ? {...y, left_at:now(), ...(osig ? {out_sig:osig} : {})} : y), last_note:`${x.name} retira su candado ${x.lock_ref}`});
 };
 ACTIONS.finish = async d => {
   const p = await getPermit(d.id);
@@ -2698,7 +2737,9 @@ ACTIONS.finish = async d => {
   if (missU.length) throw new Error(`Falta la foto de desconsignación de: ${missU.map(x => x.name).join(', ')}`);
   const same = $('#unl-same').value === '1', reason = $('#unl-reason').value.trim();
   if (!same && !reason) throw new Error('Indica el motivo de la desconsignación por otro técnico');
-  await setStatus(d.id, {status:'por_validar', checks:{...p.checks, unlock, unlock_who:{same, reason}}, last_note:'Desconsignación terminada, pendiente de validar'});
+  let usig = null;
+  if (sigsOn(p) && !(p.shifts || []).length) { usig = await askOpSign('Firma al cerrar el parte', same ? p.requested_name : 'Técnico que desconsigna', 'Firma quien termina la desconsignación y deja la máquina lista.'); if (!usig) return; }
+  await setStatus(d.id, {status:'por_validar', checks:{...p.checks, unlock, unlock_who:{same, reason}}, last_note:'Desconsignación terminada, pendiente de validar', ...(usig ? {unlock_sig:usig} : {})});
 };
 document.addEventListener('change', e => {
   const inp = e.target;
@@ -3439,7 +3480,7 @@ ACTIONS.fDraft = async d => { S.fichas[d.m] = await API.saveFicha(d.m, {status:'
 /* ===================== PARTE IMPRIMIBLE ===================== */
 async function vParte(id) {
   const p = await getPermit(id); if (!p) return render('<h1>Permiso no encontrado</h1>');
-  await ensureUrls([...(p.points || []).map(x => x.photo), p.auth_sig, p.close_sig, ...(p.shifts || []).map(x => x.vb_sig)]);
+  await ensureUrls([...(p.points || []).map(x => x.photo), p.auth_sig, p.close_sig, p.req_sig, p.unlock_sig, ...(p.participants || []).flatMap(x => [x.in_sig, x.out_sig]), ...(p.shifts || []).map(x => x.vb_sig)]);
   const [photos, events] = await Promise.all([API.photos(id), API.events(id)]);
   const parts = p.participants || [], ck = p.checks || {}, uw = ck.unlock_who || {same:true};
   const img = (f, w) => f ? `<img src="${esc(f.url)}" style="width:${w}px;height:${Math.round(w * .75)}px;object-fit:cover;border-radius:6px" alt="">` : '<small>—</small>';
@@ -3454,14 +3495,15 @@ async function vParte(id) {
     <tr><th>Trabajo</th><td>${esc(p.description)}</td></tr>
     <tr><th>Tipo de consignación</th><td>${Object.entries(TYPES).map(([k, l]) => (p.types || []).includes(k) ? '☑ ' + l : '☐ ' + l).join(' &nbsp; ')}</td></tr>
     <tr><th>Consignación de larga duración</th><td>${p.long_term ? '☑ Sí · solo podrán consignar los encargados de sección' : '☐ No'}</td></tr>
-    <tr><th>Solicita</th><td>${esc(p.requested_name)} (${p.requested_kind === 'externo' ? 'externo · ' + esc(p.requested_company || '') : 'interno'}) · ${fmt(p.requested_at)}</td></tr>
+    <tr><th>Solicita</th><td>${esc(p.requested_name)} (${p.requested_kind === 'externo' ? 'externo · ' + esc(p.requested_company || '') : 'interno'}) · ${fmt(p.requested_at)} ${sigImg(p.req_sig)}</td></tr>
+    ${p.unlock_sig ? `<tr><th>Cierra el parte (operario)</th><td>${esc(p.requested_name)} ${sigImg(p.unlock_sig)}</td></tr>` : ''}
     <tr><th>Responsable designado</th><td>${esc(p.authorizer_name || '')}</td></tr>
     <tr><th>Autoriza (V.B.)</th><td>${p.auth_at ? esc(p.auth_name) + (p.auth_cargo ? ' · ' + esc(CARGO[p.auth_cargo]) : '') + ' · ' + fmt(p.auth_at) + ' ' + sigImg(p.auth_sig) : '—'}</td></tr>
     <tr><th>Consignación confirmada</th><td>${p.locked_at ? fmt(p.locked_at) : '—'}</td></tr>
     <tr><th>Desconsignación terminada</th><td>${p.unlock_req_at ? fmt(p.unlock_req_at) : '—'}</td></tr>
     <tr><th>Valida y cierra (V.B.)</th><td>${p.closed_at ? esc(p.closed_name) + (p.close_cargo ? ' · ' + esc(CARGO[p.close_cargo]) : '') + ' · ' + fmt(p.closed_at) + ' ' + sigImg(p.close_sig) : '—'}</td></tr></table>
     <h2>Personas y candados</h2>
-    <table><tr><th>Nombre</th><th>Tipo / empresa</th><th>Candado</th><th>Coloca</th><th>Retira</th></tr>${parts.map(x => `<tr><td>${esc(x.name)}</td><td>${x.kind === 'externo' ? 'Externo · ' + esc(x.company || '') : 'Interno'}</td><td>${esc(x.lock_ref || '')}</td><td>${fmt(x.joined_at)}</td><td>${fmt(x.left_at)}</td></tr>`).join('')}</table>
+    <table><tr><th>Nombre</th><th>Tipo / empresa</th><th>Candado</th><th>Coloca</th><th>Firma</th><th>Retira</th><th>Firma</th></tr>${parts.map(x => `<tr><td>${esc(x.name)}</td><td>${x.kind === 'externo' ? 'Externo · ' + esc(x.company || '') : 'Interno'}</td><td>${esc(x.lock_ref || '')}</td><td>${fmt(x.joined_at)}</td><td>${sigImg(x.in_sig)}</td><td>${fmt(x.left_at)}</td><td>${sigImg(x.out_sig)}</td></tr>`).join('')}</table>
     <h2>Puntos de consignación</h2>
     <table><tr><th>Energía / punto</th><th>Referencia</th><th>Consignado</th><th>Desconsignado</th></tr>${(p.points || []).map(pt => `<tr style="break-inside:avoid"><td>${ENERGY[pt.energy]}<br><b>${esc(pt.name)}</b><br><small>${esc(ptWhere(pt))}${pt.verify ? '<br>Verificado con: ' + esc(pt.verify) : ''}</small></td><td>${pt.photo ? `<img src="${esc(urlOf(pt.photo))}" style="width:130px;height:98px;object-fit:cover;border-radius:6px" alt="">` : '—'}</td><td>${img(first('consignacion', pt.id), 130)}</td><td>${img(first('desconsignacion', pt.id), 130)}</td></tr>`).join('')}</table>
     ${(p.shifts || []).length ? `<h2>Cambio de turno durante la consignación</h2><table><tr><th>Opción</th><th>Retira candado</th><th>Coloca candado</th><th>Motivo</th><th>V.B. encargado</th></tr>${p.shifts.map(x => `<tr><td>${x.option === 2 ? '2 · técnico de turno → jefe de sección' : '1 · técnico de turno → técnico de turno'}</td><td>${esc(x.out_name)}</td><td>${esc(x.in_name)} (${esc(x.in_lock || '')})</td><td>${esc(x.reason || '')}</td><td>${esc(x.vb_name || '')}<br><small>${esc(CARGO[x.vb_cargo] || '')} · ${fmt(x.at)}</small><br>${sigImg(x.vb_sig)}</td></tr>`).join('')}</table>` : ''}
