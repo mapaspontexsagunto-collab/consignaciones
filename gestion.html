@@ -2865,7 +2865,7 @@ function vFichaView(mid, tab) {
   const sec = (t, body) => `<h2>${t}</h2>${body}`;
   const ul = a => a.length ? '<ul>' + a.map(x => `<li>${typeof x === 'string' ? esc(x) : `<b>${esc(x.n)}</b>${x.d ? ' — ' + esc(x.d) : ''}`}</li>`).join('') + '</ul>' : '<p class="mut">—</p>';
   let h = `<div class="noprint btns"><button class="btn" data-act="printDoc">🖨️ Imprimir / guardar PDF</button>${canAdmin() ? `<a href="#" class="btn ghost" id="xbtn" data-act="fExcel" data-m="${mid}">📊 Descargar Excel FC-SE</a>` : ''}<a class="btn ghost" href="#/" data-back data-back>Volver</a></div>${fichaTabs(mid, d, '')}
-  <div class="guide"><div class="rephead"><img src="logo-newell.png" alt="newell BRANDS"><div class="rt"><b>Ficha de consignación</b>${esc(d.registro || 'FC-SE')} · Ed. ${esc(d.edicion || f.edition || 1)}<br>Planta de Sagunto</div></div>
+  <div class="guide"><div class="rephead"><img src="logo-newell.png" alt="newell BRANDS"><div class="rt"><b>Ficha de consignación</b>${esc(hdrVal(d, m, 'registro'))} · Ed. ${esc(d.edicion || f.edition || 1)}<br>Planta de Sagunto</div></div>
     <h1 style="margin-top:0">${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${f.status === 'completa' ? 'Ficha completa' : '⚠️ Borrador'}${d.fecha ? ' · ' + esc(d.fecha) : ''}</p>
     <div class="callout"><b>Si no se puede realizar o verificar el bloqueo de las fuentes de energía, NO CONTINÚE.</b> Notifique inmediatamente a su supervisor.</div>`;
   h += sec('Fase 1 · Antes de consignar', `<h3>Etapa 1 · Identificar energías</h3><table><tr><th>Energía</th><th>Valor</th></tr>${pres.map(k => `<tr><td>${ENERGY[k]}</td><td>${esc(d.energias[k].valor || '')}</td></tr>`).join('') || '<tr><td colspan="2">—</td></tr>'}</table>
@@ -2878,7 +2878,7 @@ function vFichaView(mid, tab) {
   h += sec('Fase 3 · Desconsignación (etapa 9)', ul([{n:'Devolver el equipo a su condición inicial', d:'Retirar herramientas y elementos de mantenimiento; eliminar el material de consignación; retirar los carteles; asegurar que no hay nadie cerca en la puesta en marcha. Antes de dar corriente, informar de la finalización de los trabajos a las partes involucradas.'}, {n:'Probar el buen funcionamiento', d:'Asegurar que todos los dispositivos de seguridad funcionan y evaluar el estado de la máquina. Si no, empezar de nuevo con el procedimiento de consignación.'}]));
   h += sec('Eventos que requieren consignación (LOTO)', evTable(d, pres)) + sec('Excepciones para tareas de servicio menor', ul(d.excepciones || []));
   if (d.excel && d.excel.path) h += `<div class="card noprint" style="margin-top:14px"><b>📎 Documento oficial · Excel</b><br><small>${esc(d.excel.name)} · edición ${esc(d.excel.ed || '')} · subido ${esc(d.excel.fecha || '')}</small><div class="btns" style="margin:8px 0 0"><a href="#" class="btn sm ghost" data-act="dlDoc" data-p="${esc(d.excel.path)}" data-n="${esc(d.excel.name)}">⬇ Descargar Excel original</a></div>${(d.excelHist || []).length ? `<details style="margin-top:8px"><summary>Ediciones anteriores (${d.excelHist.length})</summary>${d.excelHist.map(x => `<p style="margin:4px 0"><small>${esc(x.name)} · ed. ${esc(x.ed || '')} · ${esc(x.fecha || '')} <a href="#" data-act="dlDoc" data-p="${esc(x.path)}" data-n="${esc(x.name)}">descargar</a></small></p>`).join('')}</details>` : ''}</div>`;
-  h += `<div class="repfoot">Redacta: ${esc(d.redactor || '—')} · Verifica: ${esc(d.verificador || '—')} · Aprueba: ${esc(d.aprobador || '—')}. Newell Brands · Mapa Spontex Sagunto.</div></div>`;
+  h += `<div class="repfoot">Redacta: ${esc(hdrVal(d, m, 'redactor') || '—')} · Verifica: ${esc(hdrVal(d, m, 'verificador'))} · Aprueba: ${esc(hdrVal(d, m, 'aprobador'))}. Newell Brands · Mapa Spontex Sagunto.</div></div>`;
   render(h);
 }
 
@@ -2996,6 +2996,19 @@ const guiaBanner = mid => {
   if (d.pubHash && d.pubHash === pubHashOf(d)) return `<div class="banner green" style="font-size:15px;text-align:left">✅ La guía está actualizada${d.pubAt ? ' · ' + new Date(d.pubAt).toLocaleString('es-ES', {dateStyle:'short', timeStyle:'short'}) : ''}</div>`;
   return `<div class="banner amber" style="font-size:15px;text-align:left">⚠️ <b>La guía NO está actualizada</b> ${d.pubHash ? 'con los últimos cambios de esta ficha' : '(esta ficha aún no se ha publicado)'}. <a href="#" class="btn sm" data-act="fPublish" data-m="${mid}" style="margin-left:6px">📤 Actualizar guía</a></div>`;
 };
+const hoyES = () => new Date().toLocaleDateString('es-ES', {day:'2-digit', month:'2-digit', year:'numeric'});
+const VERIFICA = 'Joaquín Contreras', APRUEBA = 'Eduardo Llistó';
+// valores de la cabecera: lo escrito en la ficha o, si está vacío, el que corresponde por defecto
+const hdrVal = (d, m, k) => {
+  const v = d && d[k] != null ? String(d[k]).trim() : '';
+  if (k === 'registro') return v && !/^FC-SE-?_*$/i.test(v) ? v : 'FC-SE-' + ((m && m.code) || '');
+  if (k === 'fecha') return v || hoyES();
+  if (k === 'edicion') return v || '1';
+  if (k === 'redactor') return v || (ME && ME.full_name) || '';
+  if (k === 'verificador') return v || VERIFICA;
+  if (k === 'aprobador') return v || APRUEBA;
+  return v;
+};
 async function saveF(mid, mut, status) {
   const f = getF(mid), data = clone(f.data); mut(data);
   S.fichas[mid] = await API.saveFicha(mid, {data, status:status || 'borrador', edition:Number(data.edicion) || 1});
@@ -3088,7 +3101,7 @@ async function vFichaEdit(mid, step) {
       <div class="card"><h3>🔌 Dibujo del cuadro</h3>${c && c.img ? plainImg(c.img, 'th') : '<p class="mut">Sin dibujo</p>'}<p class="mut">${c ? (c.aparatos || []).length : 0} aparatos definidos</p><a href="#" class="btn ghost sm" data-act="fDraw" data-m="${mid}" data-w="cuadro">${c && c.img ? 'Cambiar dibujo' : 'Subir dibujo'}</a>${c && c.img ? ` <a class="btn sm" href="#/admin/ficha/${mid}/editcuadro">✏️ Editar aparatos</a>` : ''}</div>
       <p class="mut">Con el editor colocas y corriges los puntos y aparatos tocando el dibujo.</p>` + save('Seguir →');
   } else if (step === 'cabecera') {
-    const fld = (k, l, ty) => `<div class="fld"><label>${l}</label><input id="fc-${k}" type="${ty || 'text'}" value="${esc(d[k] ?? '')}"></div>`;
+    const fld = (k, l, ty) => `<div class="fld"><label>${l}</label><input id="fc-${k}" type="${ty || 'text'}" value="${esc(hdrVal(d, m, k))}"></div>`;
     h += `<div class="card">${fld('registro', 'Registro (ej. FC-SE-012)')}${fld('edicion', 'Edición', 'number')}${fld('fecha', 'Fecha de la edición')}${fld('redactor', 'Redacta')}${fld('verificador', 'Verifica')}${fld('aprobador', 'Aprueba')}</div><div class="banner" style="font-size:14px;text-align:left">🔄 Al pulsar «Actualizar guía» con cambios, la <b>fecha</b> se pone la de hoy y la <b>edición</b> sube +1. Si corriges aquí la fecha o la edición, en la próxima actualización se respeta tu valor (${d.fKeep ? 'fecha fijada' : 'fecha automática'} · ${d.eKeep ? 'edición fijada' : 'edición automática'}).</div>` + save();
   } else {
     h += `<div class="card"><h3>Estado de la ficha</h3>${pr.miss.length ? `<p>Para poder marcarla como completa falta:</p><ul>${pr.miss.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p>✅ Todo lo necesario está relleno.</p>'}</div>
@@ -3111,7 +3124,7 @@ ACTIONS.fSave = async d => {
       if (FE_ORDER.some(k => x.energias[k].presente) && !(x.riesgos || []).some(r => r.n === DEF_MOV.n)) (x.riesgos = x.riesgos || []).push({...DEF_MOV});
     } else if (step === 'avisos') { x.avisar = lines($('#fa').value); x.riesgos = lines($('#fr').value).map(nd); x.equipo = lines($('#fq').value).map(nd); }
     else if (step === 'eventos') { const rs = [...$$('.evr')].map(r => ({n:r.querySelector('.evt').value.trim(), m:[...r.querySelectorAll('.evk:checked')].map(c => c.dataset.k)})).filter(r => r.n); x.eventos = rs.map(r => r.n); x.evx = rs.map(r => r.m); x.excepciones = lines($('#fex').value); }
-    else if (step === 'cabecera') for (const k of ['registro', 'edicion', 'fecha', 'redactor', 'verificador', 'aprobador']) { const v = $('#fc-' + k).value.trim(); if ((k === 'edicion' || k === 'fecha') && String(x[k] ?? '') !== v) x[k === 'edicion' ? 'eKeep' : 'fKeep'] = true; x[k] = v; }
+    else if (step === 'cabecera') for (const k of ['registro', 'edicion', 'fecha', 'redactor', 'verificador', 'aprobador']) { const v = $('#fc-' + k).value.trim(); const prev = hdrVal(x, machine(mid), k); if ((k === 'edicion' || k === 'fecha' || k === 'redactor') && prev !== v) x[k === 'edicion' ? 'eKeep' : k === 'fecha' ? 'fKeep' : 'rKeep'] = true; x[k] = v; }
   });
   try {
     if (step === 'avisos') { lines($('#fa').value).forEach(t => libAdd('avisar', '', t)); lines($('#fr').value).forEach(t => libAdd('riesgo', '', t)); lines($('#fq').value).forEach(t => libAdd('equipo', '', t)); }
@@ -3346,8 +3359,8 @@ async function buildExcel(mid) {
   { const wbn = 'xl/workbook.xml'; if (files.has(wbn)) files.set(wbn, new TextEncoder().encode(new TextDecoder().decode(files.get(wbn)).replace(/(Print_Area[^<]*?\$O\$)82</, `$1${RL.end}<`))); }
   const repN = k => sl.filter(x => x.k === k).length, hdr = e => nm(e.k).toUpperCase() + (repN(e.k) > 1 ? ' (' + e.elem + ')' : '');
   // cabecera
-  set('B1', 'FECHA: ' + (d.fecha || '')); set('G1', 'Edición: ' + (d.edicion || f.edition || 1)); set('N1', d.registro || ''); set('E3', (m.name || '').toUpperCase());
-  set('B6', 'Redactor : ' + (d.redactor || '')); set('E6', 'Verificador : ' + (d.verificador || '')); set('I6', 'Aprobador : ' + (d.aprobador || ''));
+  set('B1', 'FECHA: ' + hdrVal(d, m, 'fecha')); set('G1', 'Edición: ' + (d.edicion || f.edition || 1)); set('N1', hdrVal(d, m, 'registro')); set('E3', (m.name || '').toUpperCase());
+  set('B6', 'Redactor : ' + hdrVal(d, m, 'redactor')); set('E6', 'Verificador : ' + hdrVal(d, m, 'verificador')); set('I6', 'Aprobador : ' + hdrVal(d, m, 'aprobador'));
   const r12 = mp(24), r3 = mp(29), r4 = mp(34), r5 = mp(40);
   for (let i = 0; i < n12; i++) { const k = rows1[i]; set('B' + (r12 + i), k ? `${LT(i)}) ${nr(k)}` : ''); set('F' + (r12 + i), k ? (ord.includes(k) ? (d.energias[k].valor || 'Sí') : '-') : ''); set('I' + (r12 + i), (d.avisar || [])[i] ? `${LT(i)}) ${d.avisar[i]}` : ''); }
   for (let i = 0; i < n3; i++) { const r = (d.riesgos || [])[i]; set('B' + (r3 + i), r ? `${LT(i)}) Riesgo ${r.n.toLowerCase()}` : ''); set('I' + (r3 + i), r ? r.d : ''); }
@@ -3378,7 +3391,7 @@ async function buildExcel(mid) {
   ymarks.forEach(([c, r]) => { sh = sh.replace(new RegExp('<c r="' + c + r + '"([^>]*?) s="(\\d+)"'), (a, pre, sn) => `<c r="${c}${r}"${pre} s="${yel(+sn)}"`); });
   files.set('xl/styles.xml', new TextEncoder().encode(st));
   if ((d.eventos || []).length > 5) warn.push('Eventos: la plantilla admite 5 filas; sobran ' + (d.eventos.length - 5) + '.');
-  set('B' + mp(80), (d.excepciones || []).join('; ') || 'Sin excepciones'); set('B' + mp(82), String(d.edicion || f.edition || 1)); set('C' + mp(82), d.fecha || ''); set('D' + mp(82), 'Edición inicial');
+  set('B' + mp(80), (d.excepciones || []).join('; ') || 'Sin excepciones'); set('B' + mp(82), String(d.edicion || f.edition || 1)); set('C' + mp(82), hdrVal(d, m, 'fecha')); set('D' + mp(82), 'Edición inicial');
   const eqs = eqRes(d), eqG = {a:[], b:[], c:[]}; eqs.forEach(x => (eqG[x.c.g || 'a'] || eqG.a).push(x));
   const eqRow = {a:r4, b:r4 + 1, c:r4 + 2}, eqTit = {a:'a) Señalización y bloqueo de la zona', b:'b) EPI · Elementos de protección individual', c:'c) Equipos de protección colectivos'};
   for (const g of ['a', 'b', 'c']) { const L = eqG[g]; if (!L.length) continue; set('B' + eqRow[g], eqTit[g]); set('I' + eqRow[g], L.map(x => x.c.n + ((x.q || 1) > 1 ? ' ×' + x.q : '')).join(', ')); const nr4 = Math.ceil(L.reduce((n, x) => n + (x.q || 1), 0) / 3), h4 = Math.max(46, nr4 * 29 + 8); sh = sh.replace(new RegExp('(<row r="' + eqRow[g] + '"[^>]*?)ht="\\d+"'), `$1ht="${h4}"`); }
@@ -3460,7 +3473,7 @@ ACTIONS.fPublish = async d => {
   { const f0 = getF(d.m), dt = f0.data, first = !dt.pubHash;
     if (first || dt.pubHash !== pubHashOf(dt)) {   // hay cambios: fecha de hoy y edición +1 (salvo que se hayan fijado a mano)
       const hoy = new Date().toLocaleDateString('es-ES', {day:'2-digit', month:'2-digit', year:'numeric'});
-      await saveF(d.m, x => { if (!x.fKeep) x.fecha = hoy; if (!first && !x.eKeep) x.edicion = (Number(x.edicion) || 1) + 1; delete x.fKeep; delete x.eKeep; }, f0.status === 'vacia' ? 'borrador' : f0.status);
+      await saveF(d.m, x => { if (!x.fKeep) x.fecha = hoy; if (!x.rKeep && ME && ME.full_name) x.redactor = ME.full_name; delete x.rKeep; if (!first && !x.eKeep) x.edicion = (Number(x.edicion) || 1) + 1; delete x.fKeep; delete x.eKeep; }, f0.status === 'vacia' ? 'borrador' : f0.status);
     } }
   let host = null, g = null, iv = null;
   try {
