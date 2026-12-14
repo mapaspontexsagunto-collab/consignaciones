@@ -3069,7 +3069,7 @@ async function vFichaEdit(mid, step) {
       <p class="mut">Con el editor colocas y corriges los puntos y aparatos tocando el dibujo.</p>` + save('Seguir →');
   } else if (step === 'cabecera') {
     const fld = (k, l, ty) => `<div class="fld"><label>${l}</label><input id="fc-${k}" type="${ty || 'text'}" value="${esc(d[k] ?? '')}"></div>`;
-    h += `<div class="card">${fld('registro', 'Registro (ej. FC-SE-012)')}${fld('edicion', 'Edición', 'number')}${fld('fecha', 'Fecha de la edición')}${fld('redactor', 'Redacta')}${fld('verificador', 'Verifica')}${fld('aprobador', 'Aprueba')}</div>` + save();
+    h += `<div class="card">${fld('registro', 'Registro (ej. FC-SE-012)')}${fld('edicion', 'Edición', 'number')}${fld('fecha', 'Fecha de la edición')}${fld('redactor', 'Redacta')}${fld('verificador', 'Verifica')}${fld('aprobador', 'Aprueba')}</div><div class="banner" style="font-size:14px;text-align:left">🔄 Al pulsar «Actualizar guía» con cambios, la <b>fecha</b> se pone la de hoy y la <b>edición</b> sube +1. Si corriges aquí la fecha o la edición, en la próxima actualización se respeta tu valor (${d.fKeep ? 'fecha fijada' : 'fecha automática'} · ${d.eKeep ? 'edición fijada' : 'edición automática'}).</div>` + save();
   } else {
     h += `<div class="card"><h3>Estado de la ficha</h3>${pr.miss.length ? `<p>Para poder marcarla como completa falta:</p><ul>${pr.miss.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p>✅ Todo lo necesario está relleno.</p>'}</div>
       <div class="btns"><a href="#" class="btn big" data-act="fPublish" data-m="${mid}">📤 Publicar en la guía</a></div><p class="mut">Genera el Excel FC-SE con estos datos y lo carga en la guía de la máquina: la pestaña Consignación y el Excel se rellenan solos. Los dibujos de la máquina y del cuadro se suben y se editan en la guía.</p>
@@ -3091,7 +3091,7 @@ ACTIONS.fSave = async d => {
       if (FE_ORDER.some(k => x.energias[k].presente) && !(x.riesgos || []).some(r => r.n === DEF_MOV.n)) (x.riesgos = x.riesgos || []).push({...DEF_MOV});
     } else if (step === 'avisos') { x.avisar = lines($('#fa').value); x.riesgos = lines($('#fr').value).map(nd); x.equipo = lines($('#fq').value).map(nd); }
     else if (step === 'eventos') { const rs = [...$$('.evr')].map(r => ({n:r.querySelector('.evt').value.trim(), m:[...r.querySelectorAll('.evk:checked')].map(c => c.dataset.k)})).filter(r => r.n); x.eventos = rs.map(r => r.n); x.evx = rs.map(r => r.m); x.excepciones = lines($('#fex').value); }
-    else if (step === 'cabecera') for (const k of ['registro', 'edicion', 'fecha', 'redactor', 'verificador', 'aprobador']) x[k] = $('#fc-' + k).value.trim();
+    else if (step === 'cabecera') for (const k of ['registro', 'edicion', 'fecha', 'redactor', 'verificador', 'aprobador']) { const v = $('#fc-' + k).value.trim(); if ((k === 'edicion' || k === 'fecha') && String(x[k] ?? '') !== v) x[k === 'edicion' ? 'eKeep' : 'fKeep'] = true; x[k] = v; }
   });
   try {
     if (step === 'avisos') { lines($('#fa').value).forEach(t => libAdd('avisar', '', t)); lines($('#fr').value).forEach(t => libAdd('riesgo', '', t)); lines($('#fq').value).forEach(t => libAdd('equipo', '', t)); }
@@ -3419,6 +3419,11 @@ ACTIONS.fExcel = async d => {
 ACTIONS.fPublish = async d => {
   const m = machine(d.m); if (!m || !m.code) throw new Error('La máquina necesita código para publicarla en la guía');
   pubOv('Generando el Excel…');
+  { const f0 = getF(d.m), dt = f0.data, first = !dt.pubHash;
+    if (first || dt.pubHash !== pubHashOf(dt)) {   // hay cambios: fecha de hoy y edición +1 (salvo que se hayan fijado a mano)
+      const hoy = new Date().toLocaleDateString('es-ES', {day:'2-digit', month:'2-digit', year:'numeric'});
+      await saveF(d.m, x => { if (!x.fKeep) x.fecha = hoy; if (!first && !x.eKeep) x.edicion = (Number(x.edicion) || 1) + 1; delete x.fKeep; delete x.eKeep; }, f0.status === 'vacia' ? 'borrador' : f0.status);
+    } }
   let host = null, g = null, iv = null;
   try {
     await ensureUrls(fichaPaths((S.fichas[d.m] || {}).data));
