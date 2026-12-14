@@ -3226,9 +3226,16 @@ async function importExcel(mid, file) {
     const fe = await mu(x.imgElem), fb = await mu(x.bloqImg), fd = await mu(x.disipImg), fv = await mu(x.verifImg);
     E.push({id:uid(), k:kk(x.k), elem:x.elem, foto:fe[0] || '', fotoX:fe.slice(1), metodo:x.metodo, antes:await up(x.antes), despues:await up(x.despues), bloq:x.bloq, bloqFoto:fb[0] || '', bloqFotoX:fb.slice(1), disipar:x.disipar, espera:'', disipFoto:fd[0] || '', disipFotoX:fd.slice(1), verif:x.verif, verifFoto:fv[0] || '', verifFotoX:fv.slice(1)}); }
   // etapa 4: los dibujos del Excel (señalización, EPI, colectivos) pasan a ser elementos del catálogo
-  const eqImp = [], pool = eqPool();
+  const eqImp = [], eqCatImp = [], pool = eqPool(), defs0 = [...EQCAT];
   for (const q of L.equipo || []) {
-    const imgs = q.imgs || []; if (!imgs.length) continue;
+    const imgs = q.imgs || [];
+    // Excel generado por esta app: sus dibujos son elementos del catálogo (se reconocen por el nombre en el texto), no se duplican como nuevos
+    const gen = imgs.length && imgs.every(im => /^Elemento [abc]\d+$/.test(im.name || ''));
+    if (gen || !imgs.length) {
+      for (const part of String(q.d || '').split(',')) { const mm = /^\s*(.*?)\s*(?:×\s*(\d+))?\s*$/.exec(part); const nm = (mm && mm[1] || '').toLowerCase(); if (!nm) continue;
+        const c = [...defs0, ...pool].find(z => z.n.toLowerCase() === nm); if (c) eqCatImp.push({id:c.id, q:Number(mm[2]) || 1, custom:!defs0.includes(c) ? c : null}); }
+      continue;
+    }
     const g = /EPI|individual/i.test(q.n) ? 'b' : /colectiv/i.test(q.n) ? 'c' : 'a';
     const parts = String(q.d || '').split(/,|;| y /).map(t => t.trim()).filter(Boolean), pair = parts.length === imgs.length;
     for (let i = 0; i < imgs.length; i++) {
@@ -3248,7 +3255,10 @@ async function importExcel(mid, file) {
     for (const e of L.energias) { const k = kk(e.k); if (k && d.energias[k] !== undefined) d.energias[k] = {presente:!!e.presente, valor:e.valor || ''}; }
     for (const x of E) if (!d.energias[x.k].presente) d.energias[x.k].presente = true;
     d.avisar = L.avisar.length ? L.avisar : d.avisar; d.riesgos = L.riesgos.length ? L.riesgos : d.riesgos; d.equipo = L.equipo.length ? L.equipo.map(q => ({n:q.n, d:q.d})) : d.equipo;
-    for (const q of eqImp) { const ids = new Set((d.eqCustom || []).map(c => c.id)); if (!ids.has(q.id)) (d.eqCustom = d.eqCustom || []).push(q); if (!(d.eqCat || []).some(c => c.id === q.id)) (d.eqCat = d.eqCat || []).push({id:q.id}); }
+    // la importación sustituye los elementos de la etapa 4 (así no se acumulan duplicados al volver a importar)
+    d.eqCustom = (d.eqCustom || []).filter(c => !/^xi/.test(c.id)); d.eqCat = [];
+    for (const q of eqImp) { if (!d.eqCustom.some(c => c.id === q.id)) d.eqCustom.push(q); if (!d.eqCat.some(c => c.id === q.id)) d.eqCat.push({id:q.id}); }
+    for (const q of eqCatImp) { if (q.custom && !d.eqCustom.some(c => c.id === q.id)) d.eqCustom.push({...q.custom}); const ex = d.eqCat.find(c => c.id === q.id); if (ex) ex.q = (ex.q || 1) + q.q - 1; else d.eqCat.push({id:q.id, ...(q.q > 1 ? {q:q.q} : {})}); }
     d.E = E; d.eventos = (L.eventos.filas || []).map(f => f.n); d.excepciones = L.excepciones;
     d.evx = (L.eventos.filas || []).map(f => (L.eventos.cols || []).filter((c, j) => f.marks[j] && c.k).map(c => kk(c.k)));
     for (const k of ['registro', 'edicion', 'fecha', 'redactor', 'verificador', 'aprobador']) if (L[k]) d[k] = L[k];
