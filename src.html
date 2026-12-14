@@ -1653,17 +1653,35 @@ async function importExcel(mid, file) {
   if (!L.E.length) throw new Error('No encuentro energías en la etapa 5. ¿Es la plantilla FC-SE?');
   const KM = {mecanica:'gravedad'}, kk = k => KM[k] || k, cache = new Map();
   const up = async im => { if (!im) return ''; if (!cache.has(im.path)) { const by = await X.z.bytes(im.path); if (!by) { cache.set(im.path, ''); } else { const ext = im.path.split('.').pop().toLowerCase(); const bl = await compress(new Blob([by], {type:MIMEX[ext] || 'image/png'}), DEMO ? 800 : 1280, DEMO ? 0.6 : 0.72); cache.set(im.path, await API.uploadCatalogPhoto(bl)); } } return cache.get(im.path); };
-  const E = [], busy = $('#xmsg'), docPath = await API.uploadDoc(file);
+  const warn0 = [], E = [], busy = $('#xmsg'), docPath = await API.uploadDoc(file);
   let n = 0; for (const x of L.E) { if (busy) busy.textContent = `Subiendo fotos… (${++n}/${L.E.length})`;
     const mu = async arr => { const o = []; for (const im of arr || []) { const u = await up(im); if (u) o.push(u); } return o; };
     const fe = await mu(x.imgElem), fb = await mu(x.bloqImg), fd = await mu(x.disipImg), fv = await mu(x.verifImg);
     E.push({id:uid(), k:kk(x.k), elem:x.elem, foto:fe[0] || '', fotoX:fe.slice(1), metodo:x.metodo, antes:await up(x.antes), despues:await up(x.despues), bloq:x.bloq, bloqFoto:fb[0] || '', bloqFotoX:fb.slice(1), disipar:x.disipar, espera:'', disipFoto:fd[0] || '', disipFotoX:fd.slice(1), verif:x.verif, verifFoto:fv[0] || '', verifFotoX:fv.slice(1)}); }
-  const warn = [...L.avisos];
+  // etapa 4: los dibujos del Excel (señalización, EPI, colectivos) pasan a ser elementos del catálogo
+  const eqImp = [], pool = eqPool();
+  for (const q of L.equipo || []) {
+    const imgs = q.imgs || []; if (!imgs.length) continue;
+    const g = /EPI|individual/i.test(q.n) ? 'b' : /colectiv/i.test(q.n) ? 'c' : 'a';
+    const parts = String(q.d || '').split(/,|;| y /).map(t => t.trim()).filter(Boolean), pair = parts.length === imgs.length;
+    for (let i = 0; i < imgs.length; i++) {
+      try {
+        const by = await X.z.bytes(imgs[i].path); if (!by) continue;
+        const id = 'xi' + crc32(by).toString(16), ex = pool.find(c => c.id === id) || eqImp.find(c => c.id === id);
+        if (ex) { if (!eqImp.some(c => c.id === id)) eqImp.push({...ex}); continue; }
+        const foto = await up(imgs[i]); if (!foto) continue;
+        const nm = pair ? parts[i][0].toUpperCase() + parts[i].slice(1) : q.n + (imgs.length > 1 ? ' ' + (i + 1) : '');
+        eqImp.push({id, g, n:nm, d:'', foto});
+      } catch (e) { warn0.push('Un dibujo de la etapa 4 no se pudo importar.'); }
+    }
+  }
+  const warn = [...L.avisos, ...warn0];
   await saveF(mid, d => {
     d.energias = d.energias || {}; for (const k of FE_ORDER) d.energias[k] = d.energias[k] || {presente:false, valor:''};
     for (const e of L.energias) { const k = kk(e.k); if (k && d.energias[k] !== undefined) d.energias[k] = {presente:!!e.presente, valor:e.valor || ''}; }
     for (const x of E) if (!d.energias[x.k].presente) d.energias[x.k].presente = true;
     d.avisar = L.avisar.length ? L.avisar : d.avisar; d.riesgos = L.riesgos.length ? L.riesgos : d.riesgos; d.equipo = L.equipo.length ? L.equipo.map(q => ({n:q.n, d:q.d})) : d.equipo;
+    for (const q of eqImp) { const ids = new Set((d.eqCustom || []).map(c => c.id)); if (!ids.has(q.id)) (d.eqCustom = d.eqCustom || []).push(q); if (!(d.eqCat || []).some(c => c.id === q.id)) (d.eqCat = d.eqCat || []).push({id:q.id}); }
     d.E = E; d.eventos = (L.eventos.filas || []).map(f => f.n); d.excepciones = L.excepciones;
     d.evx = (L.eventos.filas || []).map(f => (L.eventos.cols || []).filter((c, j) => f.marks[j] && c.k).map(c => kk(c.k)));
     for (const k of ['registro', 'edicion', 'fecha', 'redactor', 'verificador', 'aprobador']) if (L[k]) d[k] = L[k];
