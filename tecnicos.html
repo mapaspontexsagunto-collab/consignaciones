@@ -1435,13 +1435,21 @@ function parseLoto(X){const C=X.cells;const g=(r,c)=>clean(C[r+','+c]);const avi
   else avisos.push('No encuentro la ETAPA 1 (energías).');
   const e3=etapa(3);L.riesgos=[];if(e3){const dc=hcol(e3.r,/DESCRIP/i);block(e3.r).forEach(r=>{const n=g(r,1);if(n){const nn=unlet(n).replace(/^Riesgo (de )?/i,'');L.riesgos.push({n:nn.charAt(0).toUpperCase()+nn.slice(1),d:val(r,dc)});}});}
   const e4=etapa(4);L.equipo=[];if(e4){const dc=hcol(e4.r,/EQUIPAMIENTO/i);block(e4.r).forEach(r=>{const n=g(r,1);if(n)L.equipo.push({n:unlet(n),d:val(r,dc),imgs:[],row:r});});}
-  /* etapas 5–8 por energía */
-  const EN2={};const E=k=>EN2[k]||(EN2[k]={k,label:'',elem:'',metodo:'',imgElem:[],antes:null,despues:null,bloq:'',bloqImg:[],disipar:'',disipImg:[],verif:'',verifImg:[]});
-  const e5=etapa(5);let mc5=null;const rowEn={};
-  if(e5){const ec=hcol(e5.r,/ELEMENTO/i);mc5=hcol(e5.r,/M[EÉ]TODO/i);block(e5.r).forEach(r=>{const lb=g(r,1);const k=enKey(lb);if(!k)return;rowEn[r]=k;const x=E(k);x.label=unlet(lb);x.elem=val(r,ec);x.metodo=val(r,mc5);});}
+  /* etapas 5–8: cada fila de la etapa 5 es un punto; las etapas 6, 7 y 8 pueden repetirse por bloques */
+  const PTS=[];const mkPt=(k,label)=>{const x={k,label:label||'',elem:'',metodo:'',imgElem:[],antes:null,despues:null,bloq:'',bloqImg:[],disipar:'',disipImg:[],verif:'',verifImg:[]};PTS.push(x);return x;};
+  const fam=k=>k==='gravedad'?'mecanica':k,ptsOf=k=>PTS.filter(p=>fam(p.k)===fam(k)),norm=t=>clean(t).toLowerCase();
+  const e5=etapa(5);let mc5=null;const rowEn={},rowPt={};
+  if(e5){const ec=hcol(e5.r,/ELEMENTO/i);mc5=hcol(e5.r,/M[EÉ]TODO/i);block(e5.r).forEach(r=>{const lb=g(r,1);const k=enKey(lb);if(!k)return;rowEn[r]=k;const x=mkPt(k,unlet(lb));rowPt[r]=x;x.elem=val(r,ec);x.metodo=val(r,mc5);});}
   else avisos.push('No encuentro la ETAPA 5 (separación de energías).');
-  const colStage=(n,field)=>{const f=etapa(n);if(!f)return null;const hs=rowCells(f.r).filter(([c,v])=>c>1&&enKey(v));const rows=block(f.r);
-    hs.forEach(([c,v])=>{const k=enKey(v);const txt=rows.map(r=>val(r,c)).filter(Boolean).join(' ');if(txt)E(k)[field]=txt;});return {r:f.r,hs:hs.map(([c,v])=>[c,enKey(v)])};};
+  const colStage=(n,field)=>{const re=new RegExp('^ETAPA\\s*'+n+'\\b','i');const occ=secRows.filter(r=>re.test(clean(C[r+',1'])));if(!occ.length)return null;
+    const heads=[];occ.forEach(sr=>rowCells(sr).filter(([c])=>c>1).forEach(([c,v])=>{const par=/\(([^)]*)\)\s*$/.exec(v);const elem=par?par[1]:'';const base=par?v.replace(par[0],''):v;
+      const ks=base.split('/').map(enKey).filter(Boolean);ks.forEach(k=>heads.push({sr,c,k,elem,multi:ks.length>1}));}));
+    const cnt={},seen={};heads.forEach(h=>{cnt[fam(h.k)]=(cnt[fam(h.k)]||0)+1;});
+    heads.forEach(h=>{let tg=ptsOf(h.k);if(!tg.length)tg=[mkPt(h.k)];
+      if(h.elem){const m=tg.filter(p=>norm(p.elem)&&(norm(p.elem)===norm(h.elem)||norm(p.elem).includes(norm(h.elem))||norm(h.elem).includes(norm(p.elem))));if(m.length)tg=m;}
+      else if(cnt[fam(h.k)]>1&&!h.multi){const i=seen[fam(h.k)]||0;seen[fam(h.k)]=i+1;tg=[tg[Math.min(i,tg.length-1)]];}
+      h.pts=tg;const txt=block(h.sr).map(r=>val(r,h.c)).filter(Boolean).join(' ');if(txt)tg.forEach(p=>{if(!p[field])p[field]=txt;});});
+    return {r:occ[0],heads};};
   const s6=colStage(6,'bloq'),s7=colStage(7,'disipar'),s8=colStage(8,'verif');
   /* etapa 9 y resto */
   const e9=etapa(9);L.desc=[];if(e9){const pc=hcol(e9.r,/PRECAUCI/i),tc=hcol(e9.r,/ATENCI/i);let cur=null;block(e9.r).forEach(r=>{const a=g(r,1);if(a){cur={accion:a,prec:[],aten:''};L.desc.push(cur);}if(!cur)return;const p=val(r,pc);if(p)cur.prec.push(p);const at=tc!=null?g(r,tc):'';if(at)cur.aten=cur.aten?cur.aten+' '+at:at;});}
@@ -1452,18 +1460,19 @@ function parseLoto(X){const C=X.cells;const g=(r,c)=>clean(C[r+','+c]);const avi
   const ed=find(/^Ed$/);L.historial=[];if(ed){const dc=ed.c+1,mc=ed.c+2;for(let r=ed.r+1;r<=X.maxR;r++){const e=g(r,ed.c);if(!e)continue;L.historial.push({ed:e,fecha:excelDate(C[r+','+dc]),mod:g(r,mc)});}}
   /* fotos por posición */
   const sec=r=>{let best=null;secRows.forEach(x=>{if(x<=r)best=x;});return best;};
-  const colEn=(st,c)=>{if(!st||!st.hs.length)return null;let k=st.hs[0][1];st.hs.forEach(([hc,hk])=>{if(hc<=c+1)k=hk;});return k;};
+  const headAt=(st,sr,c)=>{if(!st)return null;const hs=st.heads.filter(h=>h.sr===sr);if(!hs.length)return null;let best=hs[0];hs.forEach(h=>{if(h.c<=c+1)best=h;});return best;};
   const used=X.imgs.filter(i=>!/flecha|arrow|logo/i.test(i.name));
-  const byRow5={};
+  const byRow5=new Map();
   used.forEach(im=>{const s=sec(im.row);if(s==null)return;const lb=clean(C[s+','+1]);
+    const into=(st,f)=>{const h=headAt(st,s,im.col);let tg=h?h.pts:null;if(!tg){const k=enKey(im.name);tg=k?ptsOf(k).slice(0,1):[];}tg.forEach(p=>p[f].push(im));};
     if(/^ETAPA\s*4/i.test(lb)){const it=L.equipo.find(q=>q.row===im.row)||L.equipo.filter(q=>q.row<=im.row).pop();if(it)it.imgs.push(im);}
-    else if(/^ETAPA\s*5/i.test(lb)){const k=rowEn[im.row]||enKey(im.name);if(!k)return;if(mc5!=null&&im.col<mc5)E(k).imgElem.push(im);else (byRow5[k]=byRow5[k]||[]).push(im);}
-    else if(/^ETAPA\s*6/i.test(lb)){const k=colEn(s6,im.col)||enKey(im.name);if(k)E(k).bloqImg.push(im);}
-    else if(/^ETAPA\s*7/i.test(lb)){const k=colEn(s7,im.col)||enKey(im.name);if(k)E(k).disipImg.push(im);}
-    else if(/^ETAPA\s*8/i.test(lb)){const k=colEn(s8,im.col)||enKey(im.name);if(k)E(k).verifImg.push(im);}});
-  Object.entries(byRow5).forEach(([k,a])=>{a.sort((x,y)=>x.col-y.col);E(k).antes=a[0]||null;E(k).despues=a.length>1?a[a.length-1]:null;});
-  Object.values(EN2).forEach(x=>{x.verifImg.sort((a,b)=>a.col-b.col);x.imgElem.sort((a,b)=>a.col-b.col);});
-  L.E=Object.values(EN2);L.equipo.forEach(q=>delete q.row);
+    else if(/^ETAPA\s*5/i.test(lb)){const p=rowPt[im.row]||(enKey(im.name)?ptsOf(enKey(im.name))[0]:null);if(!p)return;if(mc5!=null&&im.col<mc5)p.imgElem.push(im);else{if(!byRow5.has(p))byRow5.set(p,[]);byRow5.get(p).push(im);}}
+    else if(/^ETAPA\s*6/i.test(lb))into(s6,'bloqImg');
+    else if(/^ETAPA\s*7/i.test(lb))into(s7,'disipImg');
+    else if(/^ETAPA\s*8/i.test(lb))into(s8,'verifImg');});
+  byRow5.forEach((a,p)=>{a.sort((x,y)=>x.col-y.col);p.antes=a[0]||null;p.despues=a.length>1?a[a.length-1]:null;});
+  PTS.forEach(x=>{x.verifImg.sort((a,b)=>a.col-b.col);x.imgElem.sort((a,b)=>a.col-b.col);});
+  L.E=PTS;L.equipo.forEach(q=>delete q.row);
   L.E.forEach(x=>{const nm=x.label||EN[x.k]?.n||x.k;if(!x.bloq)avisos.push(`${nm}: falta cómo bloquear (etapa 6).`);if(!x.verif)avisos.push(`${nm}: falta cómo verificar (etapa 8).`);if(!x.antes&&!x.imgElem.length)avisos.push(`${nm}: no hay fotos de separación (etapa 5).`);});
   L.avisos=avisos;return L;}
 /* ---- subir: lee, sube fotos y guarda ---- */
@@ -2936,13 +2945,21 @@ function parseLoto(X){const C=X.cells;const g=(r,c)=>clean(C[r+','+c]);const avi
   else avisos.push('No encuentro la ETAPA 1 (energías).');
   const e3=etapa(3);L.riesgos=[];if(e3){const dc=hcol(e3.r,/DESCRIP/i);block(e3.r).forEach(r=>{const n=g(r,1);if(n){const nn=unlet(n).replace(/^Riesgo (de )?/i,'');L.riesgos.push({n:nn.charAt(0).toUpperCase()+nn.slice(1),d:val(r,dc)});}});}
   const e4=etapa(4);L.equipo=[];if(e4){const dc=hcol(e4.r,/EQUIPAMIENTO/i);block(e4.r).forEach(r=>{const n=g(r,1);if(n)L.equipo.push({n:unlet(n),d:val(r,dc),imgs:[],row:r});});}
-  /* etapas 5–8 por energía */
-  const EN2={};const E=k=>EN2[k]||(EN2[k]={k,label:'',elem:'',metodo:'',imgElem:[],antes:null,despues:null,bloq:'',bloqImg:[],disipar:'',disipImg:[],verif:'',verifImg:[]});
-  const e5=etapa(5);let mc5=null;const rowEn={};
-  if(e5){const ec=hcol(e5.r,/ELEMENTO/i);mc5=hcol(e5.r,/M[EÉ]TODO/i);block(e5.r).forEach(r=>{const lb=g(r,1);const k=enKey(lb);if(!k)return;rowEn[r]=k;const x=E(k);x.label=unlet(lb);x.elem=val(r,ec);x.metodo=val(r,mc5);});}
+  /* etapas 5–8: cada fila de la etapa 5 es un punto; las etapas 6, 7 y 8 pueden repetirse por bloques */
+  const PTS=[];const mkPt=(k,label)=>{const x={k,label:label||'',elem:'',metodo:'',imgElem:[],antes:null,despues:null,bloq:'',bloqImg:[],disipar:'',disipImg:[],verif:'',verifImg:[]};PTS.push(x);return x;};
+  const fam=k=>k==='gravedad'?'mecanica':k,ptsOf=k=>PTS.filter(p=>fam(p.k)===fam(k)),norm=t=>clean(t).toLowerCase();
+  const e5=etapa(5);let mc5=null;const rowEn={},rowPt={};
+  if(e5){const ec=hcol(e5.r,/ELEMENTO/i);mc5=hcol(e5.r,/M[EÉ]TODO/i);block(e5.r).forEach(r=>{const lb=g(r,1);const k=enKey(lb);if(!k)return;rowEn[r]=k;const x=mkPt(k,unlet(lb));rowPt[r]=x;x.elem=val(r,ec);x.metodo=val(r,mc5);});}
   else avisos.push('No encuentro la ETAPA 5 (separación de energías).');
-  const colStage=(n,field)=>{const f=etapa(n);if(!f)return null;const hs=rowCells(f.r).filter(([c,v])=>c>1&&enKey(v));const rows=block(f.r);
-    hs.forEach(([c,v])=>{const k=enKey(v);const txt=rows.map(r=>val(r,c)).filter(Boolean).join(' ');if(txt)E(k)[field]=txt;});return {r:f.r,hs:hs.map(([c,v])=>[c,enKey(v)])};};
+  const colStage=(n,field)=>{const re=new RegExp('^ETAPA\\s*'+n+'\\b','i');const occ=secRows.filter(r=>re.test(clean(C[r+',1'])));if(!occ.length)return null;
+    const heads=[];occ.forEach(sr=>rowCells(sr).filter(([c])=>c>1).forEach(([c,v])=>{const par=/\(([^)]*)\)\s*$/.exec(v);const elem=par?par[1]:'';const base=par?v.replace(par[0],''):v;
+      const ks=base.split('/').map(enKey).filter(Boolean);ks.forEach(k=>heads.push({sr,c,k,elem,multi:ks.length>1}));}));
+    const cnt={},seen={};heads.forEach(h=>{cnt[fam(h.k)]=(cnt[fam(h.k)]||0)+1;});
+    heads.forEach(h=>{let tg=ptsOf(h.k);if(!tg.length)tg=[mkPt(h.k)];
+      if(h.elem){const m=tg.filter(p=>norm(p.elem)&&(norm(p.elem)===norm(h.elem)||norm(p.elem).includes(norm(h.elem))||norm(h.elem).includes(norm(p.elem))));if(m.length)tg=m;}
+      else if(cnt[fam(h.k)]>1&&!h.multi){const i=seen[fam(h.k)]||0;seen[fam(h.k)]=i+1;tg=[tg[Math.min(i,tg.length-1)]];}
+      h.pts=tg;const txt=block(h.sr).map(r=>val(r,h.c)).filter(Boolean).join(' ');if(txt)tg.forEach(p=>{if(!p[field])p[field]=txt;});});
+    return {r:occ[0],heads};};
   const s6=colStage(6,'bloq'),s7=colStage(7,'disipar'),s8=colStage(8,'verif');
   /* etapa 9 y resto */
   const e9=etapa(9);L.desc=[];if(e9){const pc=hcol(e9.r,/PRECAUCI/i),tc=hcol(e9.r,/ATENCI/i);let cur=null;block(e9.r).forEach(r=>{const a=g(r,1);if(a){cur={accion:a,prec:[],aten:''};L.desc.push(cur);}if(!cur)return;const p=val(r,pc);if(p)cur.prec.push(p);const at=tc!=null?g(r,tc):'';if(at)cur.aten=cur.aten?cur.aten+' '+at:at;});}
@@ -2953,18 +2970,19 @@ function parseLoto(X){const C=X.cells;const g=(r,c)=>clean(C[r+','+c]);const avi
   const ed=find(/^Ed$/);L.historial=[];if(ed){const dc=ed.c+1,mc=ed.c+2;for(let r=ed.r+1;r<=X.maxR;r++){const e=g(r,ed.c);if(!e)continue;L.historial.push({ed:e,fecha:excelDate(C[r+','+dc]),mod:g(r,mc)});}}
   /* fotos por posición */
   const sec=r=>{let best=null;secRows.forEach(x=>{if(x<=r)best=x;});return best;};
-  const colEn=(st,c)=>{if(!st||!st.hs.length)return null;let k=st.hs[0][1];st.hs.forEach(([hc,hk])=>{if(hc<=c+1)k=hk;});return k;};
+  const headAt=(st,sr,c)=>{if(!st)return null;const hs=st.heads.filter(h=>h.sr===sr);if(!hs.length)return null;let best=hs[0];hs.forEach(h=>{if(h.c<=c+1)best=h;});return best;};
   const used=X.imgs.filter(i=>!/flecha|arrow|logo/i.test(i.name));
-  const byRow5={};
+  const byRow5=new Map();
   used.forEach(im=>{const s=sec(im.row);if(s==null)return;const lb=clean(C[s+','+1]);
+    const into=(st,f)=>{const h=headAt(st,s,im.col);let tg=h?h.pts:null;if(!tg){const k=enKey(im.name);tg=k?ptsOf(k).slice(0,1):[];}tg.forEach(p=>p[f].push(im));};
     if(/^ETAPA\s*4/i.test(lb)){const it=L.equipo.find(q=>q.row===im.row)||L.equipo.filter(q=>q.row<=im.row).pop();if(it)it.imgs.push(im);}
-    else if(/^ETAPA\s*5/i.test(lb)){const k=rowEn[im.row]||enKey(im.name);if(!k)return;if(mc5!=null&&im.col<mc5)E(k).imgElem.push(im);else (byRow5[k]=byRow5[k]||[]).push(im);}
-    else if(/^ETAPA\s*6/i.test(lb)){const k=colEn(s6,im.col)||enKey(im.name);if(k)E(k).bloqImg.push(im);}
-    else if(/^ETAPA\s*7/i.test(lb)){const k=colEn(s7,im.col)||enKey(im.name);if(k)E(k).disipImg.push(im);}
-    else if(/^ETAPA\s*8/i.test(lb)){const k=colEn(s8,im.col)||enKey(im.name);if(k)E(k).verifImg.push(im);}});
-  Object.entries(byRow5).forEach(([k,a])=>{a.sort((x,y)=>x.col-y.col);E(k).antes=a[0]||null;E(k).despues=a.length>1?a[a.length-1]:null;});
-  Object.values(EN2).forEach(x=>{x.verifImg.sort((a,b)=>a.col-b.col);x.imgElem.sort((a,b)=>a.col-b.col);});
-  L.E=Object.values(EN2);L.equipo.forEach(q=>delete q.row);
+    else if(/^ETAPA\s*5/i.test(lb)){const p=rowPt[im.row]||(enKey(im.name)?ptsOf(enKey(im.name))[0]:null);if(!p)return;if(mc5!=null&&im.col<mc5)p.imgElem.push(im);else{if(!byRow5.has(p))byRow5.set(p,[]);byRow5.get(p).push(im);}}
+    else if(/^ETAPA\s*6/i.test(lb))into(s6,'bloqImg');
+    else if(/^ETAPA\s*7/i.test(lb))into(s7,'disipImg');
+    else if(/^ETAPA\s*8/i.test(lb))into(s8,'verifImg');});
+  byRow5.forEach((a,p)=>{a.sort((x,y)=>x.col-y.col);p.antes=a[0]||null;p.despues=a.length>1?a[a.length-1]:null;});
+  PTS.forEach(x=>{x.verifImg.sort((a,b)=>a.col-b.col);x.imgElem.sort((a,b)=>a.col-b.col);});
+  L.E=PTS;L.equipo.forEach(q=>delete q.row);
   L.E.forEach(x=>{const nm=x.label||ENERGY[x.k]||x.k;if(!x.bloq)avisos.push(`${nm}: falta cómo bloquear (etapa 6).`);if(!x.verif)avisos.push(`${nm}: falta cómo verificar (etapa 8).`);if(!x.antes&&!x.imgElem.length)avisos.push(`${nm}: no hay fotos de separación (etapa 5).`);});
   L.avisos=avisos;return L;}
 
