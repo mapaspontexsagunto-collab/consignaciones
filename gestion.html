@@ -3643,9 +3643,13 @@ async function vAdmin(tab, id, step) {
   if ($('#fsearch')) { const ff = () => { const q = $('#fsearch').value.toLowerCase().trim(), st = $('#fstat').value; $$('#fl .mrow').forEach(r => r.style.display = (!q || r.dataset.s.includes(q)) && (!st || r.dataset.st === st) ? '' : 'none'); }; $('#fsearch').oninput = ff; $('#fstat').onchange = ff; }
   if ($('#msearch')) groupedSearch($('#msearch'), '#madm');
 }
+const areaRoots = () => [...new Set(S.machines.map(m => String(m.area || '').split('›')[0].trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+const areaFields = cur => { const p = String((cur && cur.area) || '').split('›').map(x => x.trim()), roots = areaRoots(); if (p[0] && !roots.includes(p[0])) roots.push(p[0]);
+  return {fields:[{k:'root', label:'Zona / raíz (donde cuelga en el árbol)', type:'select', options:[{v:'', l:'(sin raíz)'}, ...roots.map(x => ({v:x, l:x})), {v:'__new', l:'＋ Crear raíz nueva…'}]}, {k:'newroot', label:'Nombre de la raíz nueva (solo si eliges «Crear raíz nueva»)'}, {k:'sub', label:'Subgrupo dentro de la raíz (opcional)', ph:'Ej. Línea 2'}], values:{root:p[0] || '', sub:p[1] || ''}}; };
+const areaOut = r => { const root = r.root === '__new' ? (r.newroot || '').trim() : r.root, out = {...r}; out.area = root ? root + (r.sub ? ' › ' + r.sub : '') : ''; delete out.root; delete out.newroot; delete out.sub; return out; };
 ACTIONS.newMachine = async () => {
-  const r = await formModal({title:'Nueva máquina', fields:[{k:'name', label:'Nombre (ej. Línea 2)', req:true}, {k:'code', label:'Código'}, {k:'photo', label:'Foto de la máquina', type:'photo'}]});
-  if (r) { const s = await API.save('machines', r); location.hash = '#/admin/maquina/' + s.id; }
+  const af = areaFields({}); let r = await formModal({title:'Nueva máquina', fields:[{k:'name', label:'Nombre (ej. Línea 2)', req:true}, {k:'code', label:'Código'}, ...af.fields, {k:'photo', label:'Foto de la máquina', type:'photo'}], values:af.values});
+  if (r) { r = areaOut(r); const s = await API.save('machines', r); location.hash = '#/admin/maquina/' + s.id; }
 };
 async function vAdminMachine(id) {
   const m = machine(id); if (!m) return render('<h1>Máquina no encontrada</h1>');
@@ -3653,8 +3657,8 @@ async function vAdminMachine(id) {
     <div class="btns"><a class="btn" href="#/admin/ficha/${id}">📋 Ficha de consignación</a><a class="btn ghost" href="#" data-act="editMachine" data-id="${id}">✏️ Nombre y foto</a><a class="btn red" href="#" data-act="delMachine" data-id="${id}">🗑️ Eliminar</a></div>`);
 }
 ACTIONS.editMachine = async d => {
-  const cur = machine(d.id); const r = await formModal({title:'Editar máquina', fields:[{k:'name', label:'Nombre', req:true}, {k:'code', label:'Código'}, {k:'photo', label:'Foto de la máquina', type:'photo'}], values:cur});
-  if (r) { await API.save('machines', {id:cur.id, ...r}); route(); }
+  const cur = machine(d.id), af = areaFields(cur); let r = await formModal({title:'Editar máquina', fields:[{k:'name', label:'Nombre', req:true}, {k:'code', label:'Código'}, ...af.fields, {k:'photo', label:'Foto de la máquina', type:'photo'}], values:{...cur, ...af.values}});
+  if (r) { r = areaOut(r); await API.save('machines', {id:cur.id, ...r}); await loadCatalog(); route(); }
 };
 ACTIONS.delMachine = async d => { if (confirm('¿Eliminar la máquina con su ficha? Los permisos ya hechos conservan sus datos.')) { await API.del('machines', d.id); location.hash = '#/admin/maquinas'; } };
 ACTIONS.editZone = async d => {
