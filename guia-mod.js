@@ -1033,7 +1033,7 @@ async function saveImgCopy(file,id){}
   if(S.canEdit){try{ASSETS=await claude.use('assets');}catch(e){ASSETS=null;}}
   try{db=await claude.use('db');}catch(e){db=null;}
   if(!db){$('#status').textContent='Sin acceso';const e=claude.err();$('#tree').innerHTML='<div class="skel">'+(e==='inactive'?'Tu cuenta no está activada.':'No se pueden cargar los datos. Comprueba que se ha ejecutado migracion_v6.sql en Supabase.')+'</div>';renderTreeTools();return;}
-  db.collection('nodos').limit(1000).onSnapshot(snap=>{const nn={};snap.docs.forEach(d=>{const v=d.data();if(v)nn[d.id]={id:d.id,...v};});S.nodes=nn;index();
+  db.collection('nodos').limit(1000).onSnapshot(snap=>{if(!$('#status'))return;const nn={};snap.docs.forEach(d=>{const v=d.data();if(v)nn[d.id]={id:d.id,...v};});S.nodes=nn;index();
     const m=Object.values(nn).filter(isMachine).length,f=Object.values(nn).filter(n=>n.ficha).length;
     $('#status').textContent=`${m} máquinas · ${f} con imágenes`;
     if(S.sel&&!nn[S.sel]){S.sel=null;}
