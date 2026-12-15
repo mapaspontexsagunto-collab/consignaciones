@@ -35,7 +35,7 @@ body.wide main{max-width:none;padding:14px 18px}
 .ws details{margin-left:4px}.ws summary{cursor:pointer;padding:6px 4px;font-weight:700;color:var(--blue);font-size:14px}.ws details details{margin-left:12px}.ws details details summary{color:var(--ink);font-weight:600}
 .ws .btns .btn{flex:none;min-height:0}
 .wtop{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.wtop h1{margin:0}
-@media print{.ws{display:block}#wtree,#wside,.wtop,.tabs.wtabs{display:none}.ws .col{max-height:none;overflow:visible}body.wide main{padding:0}}
+@media print{body.lonly .lab:not(.sel){display:none!important}.ws{display:block}#wtree,#wside,.wtop,.tabs.wtabs{display:none}.ws .col{max-height:none;overflow:visible}body.wide main{padding:0}}
 h1{font-size:24px;margin:4px 0 14px;color:var(--blue);font-weight:700} h2{font-size:15px;margin:22px 0 8px;color:var(--blue);text-transform:uppercase;letter-spacing:.04em} h3{margin:0 0 10px}
 .card{background:var(--card);border-radius:var(--r);padding:14px 16px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
 .mut,small{color:var(--mut);font-size:14px}
@@ -74,6 +74,7 @@ label.chk{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-siz
 .pt:not(#guia *):first-child{border-top:0}.pt .in{flex:1}
 .grid:not(#guia *){display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .lab:not(#guia *){border:2px solid #d4141c;outline:1px solid #d4141c;outline-offset:-7px;padding:16px 14px 14px;text-align:center;background:#fff;break-inside:avoid;color:#000;aspect-ratio:3/4.4;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+.lab:not(#guia *){position:relative}.lsel{position:absolute;top:6px;left:8px;font-size:13px;display:flex;gap:6px;align-items:center;background:#fff;padding:2px 6px;border-radius:8px;border:1px solid #cfd5dd}.lsel input{width:20px;height:20px;padding:0}
 .lab:not(#guia *) .qr{display:flex;justify-content:center;margin:4px 0}
 .lab:not(#guia *) .ln{width:88%;border:2px solid #d4141c;padding:8px 4px;font-size:20px;font-weight:700;line-height:1.1;word-break:break-word}
 .lab:not(#guia *) .ls{font-size:10px;color:#444;margin-top:3px;font-weight:400;letter-spacing:.3px}
@@ -3636,12 +3637,21 @@ function vLabels() {
   const items = [];
   S.machines.forEach(m => { items.push({u:'#/m/' + m.id, t:m.name, s:'MÁQUINA'}); zonesOf(m.id).forEach(z => { items.push({u:'#/z/' + z.id, t:z.name, s:'ZONA · ' + m.name}); equipsOf(z.id).forEach(e => items.push({u:'#/e/' + e.id, t:e.name, s:'EQUIPO · ' + z.name + ' · ' + m.name})); }); });
   const bad = !CFG.URL_TECNICOS && !/^https?:$/.test(location.protocol);
-  render(`<div class="noprint btns"><button class="btn" data-act="printDoc">🖨️ Imprimir etiquetas</button><a class="btn ghost" href="#/admin/maquinas" data-back>Volver</a></div>
+  render(`<div class="noprint btns"><button class="btn" data-act="printLabels">🖨️ Imprimir marcadas</button><button class="btn ghost" data-act="printDoc">🖨️ Imprimir todas</button><a class="btn ghost" href="#/admin/maquinas" data-back>Volver</a></div>
+    <div class="noprint"><div class="fld"><input id="lsearch" type="search" placeholder="🔎 Buscar máquina, zona o equipo…"></div><div class="btns" style="margin:0 0 8px"><a href="#" class="btn ghost sm" data-act="lAll" data-v="1">Marcar visibles</a><a href="#" class="btn ghost sm" data-act="lAll" data-v="0">Quitar marcas</a><span id="lcount" class="mut" style="align-self:center"></span></div></div>
     ${bad ? `<div class="banner amber noprint" style="font-size:15px;text-align:left">⚠️ Estás abriendo la app como archivo local: los QR apuntarían a tu ordenador y no funcionarían en otros móviles. Aloja las páginas en una dirección web y escribe la de técnicos en config.js.</div>` : ''}
     <p class="noprint mut">QR de <b>máquina</b>, <b>zona</b> y <b>equipo</b>. El de equipo abre directamente la solicitud de consignación de ese equipo.</p>
-    <div class="grid">${items.map((it, i) => `<div class="lab"><div class="qr" id="q${i}"></div><div class="ln">${esc(it.t)}<div class="ls">${esc(it.s)}</div></div><div class="li">Instrucciones consignación de energías peligrosas</div></div>`).join('')}</div>`);
+    <div class="grid">${items.map((it, i) => `<div class="lab" data-s="${esc((it.t + ' ' + it.s).toLowerCase())}"><label class="noprint lsel"><input type="checkbox" class="lchk"> imprimir</label><div class="qr" id="q${i}"></div><div class="ln">${esc(it.t)}<div class="ls">${esc(it.s)}</div></div><div class="li">Instrucciones consignación de energías peligrosas</div></div>`).join('')}</div>`);
   items.forEach((it, i) => { if (typeof QRCode !== 'undefined') new QRCode($('#q' + i), {text:techBase() + it.u, width:150, height:150}); else $('#q' + i).textContent = techBase() + it.u; });
+  const cnt = () => { const n = $$('.lchk:checked').length; $('#lcount').textContent = n ? n + ' marcada(s)' : 'Ninguna marcada'; $$('.lab').forEach(l => l.classList.toggle('sel', l.querySelector('.lchk').checked)); };
+  $$('.lchk').forEach(c => c.onchange = cnt); cnt();
+  $('#lsearch').oninput = () => { const q = $('#lsearch').value.toLowerCase().trim(); $$('.lab').forEach(l => l.style.display = !q || l.dataset.s.includes(q) ? '' : 'none'); };
 }
+ACTIONS.lAll = d => { $$('.lab').forEach(l => { if (l.style.display !== 'none') l.querySelector('.lchk').checked = d.v === '1'; if (d.v === '0') l.querySelector('.lchk').checked = false; }); $$('.lchk')[0] && $$('.lchk')[0].dispatchEvent(new Event('change')); };
+ACTIONS.printLabels = () => {
+  if (!$$('.lchk:checked').length) throw new Error('Marca al menos una etiqueta');
+  document.body.classList.add('lonly'); const off = () => { document.body.classList.remove('lonly'); window.removeEventListener('afterprint', off); }; window.addEventListener('afterprint', off); window.print();
+};
 
 /* ===================== ADMIN ===================== */
 
