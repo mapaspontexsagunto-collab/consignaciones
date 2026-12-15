@@ -803,7 +803,7 @@ const guiaData = () => GD || (GD = guiaDataMake({sb:DEMO ? null : API.sbc, uid:M
 const loadSheetJS = () => window.XLSX ? Promise.resolve() : new Promise(r => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = r; sc.onerror = r; document.head.appendChild(sc); });
 async function guiaShow(code, onSelect, view) {
   await loadSheetJS();
-  GI = guiaMount($('#guia'), {data:guiaData(), code, onSelect, view, solo:!onSelect});
+  GI = guiaMount($('#guia'), {data:guiaData(), code, onSelect, view, solo:!onSelect, onTree:onSelect ? guiaTreeHook : null});
   return GI;
 }
 function vGuia(mid, view) {
@@ -2167,7 +2167,7 @@ const areaFields = cur => { const p = String((cur && cur.area) || '').split('›
   return {fields:[{k:'root', label:'Zona / raíz (donde cuelga en el árbol)', type:'select', options:[{v:'', l:'(sin raíz)'}, ...roots.map(x => ({v:x, l:x})), {v:'__new', l:'＋ Crear raíz nueva…'}]}, {k:'newroot', label:'Nombre de la raíz nueva (solo si eliges «Crear raíz nueva»)'}, {k:'sub', label:'Subgrupo dentro de la raíz (opcional)', ph:'Ej. Línea 2'}], values:{root:p[0] || '', sub:p[1] || ''}}; };
 const areaOut = r => { const root = r.root === '__new' ? (r.newroot || '').trim() : r.root, out = {...r}; out.area = root ? root + (r.sub ? ' › ' + r.sub : '') : ''; delete out.root; delete out.newroot; delete out.sub; return out; };
 // mantiene el árbol de la guía (Fichas) al día con las máquinas: crea raíz, subgrupo y máquina si faltan
-async function syncGuiaNode(m) {
+async function syncGuiaNode(m, oldCode) {
   if (!ME || ME.role !== 'admin') return;
   try {
     const db = await guiaData().use('db'), snap = await db.collection('nodos').get(), N = {}; snap.docs.forEach(d => { N[d.id] = d.data(); });
@@ -2181,9 +2181,9 @@ async function syncGuiaNode(m) {
       if (ex) { par = ex; continue; }
       const id = uniq((j ? '' : 'Z-') + san(p[j])), d = {codigo:p[j], nombre:p[j], tipo, padre:par, orden:nextOrd(par)}; await db.doc('nodos/' + id).set(d); N[id] = d; par = id;
     }
-    const mk = Object.keys(N).find(k => N[k].tipo === 'maquina' && N[k].codigo === code);
-    if (mk) await db.doc('nodos/' + mk).update({nombre:m.name, padre:par});
-    else { const id = uniq(san(code)); await db.doc('nodos/' + id).set({codigo:code, nombre:m.name, tipo:'maquina', padre:par, orden:nextOrd(par)}); }
+    const ks = Object.keys(N).filter(k => N[k].tipo === 'maquina'), mk = ks.find(k => N[k].maquinaId === m.id) || ks.find(k => N[k].codigo === code) || (oldCode ? ks.find(k => N[k].codigo === oldCode) : null);
+    if (mk) await db.doc('nodos/' + mk).update({nombre:m.name, codigo:code, padre:par, maquinaId:m.id});
+    else { const id = uniq(san(code)); await db.doc('nodos/' + id).set({codigo:code, nombre:m.name, tipo:'maquina', padre:par, orden:nextOrd(par), maquinaId:m.id}); }
   } catch (e) { toast('La máquina se guardó, pero no se pudo colocar en el árbol de Fichas: ' + (e.message || e), true); }
 }
 ACTIONS.newMachine = async () => {
@@ -2197,9 +2197,27 @@ async function vAdminMachine(id) {
 }
 ACTIONS.editMachine = async d => {
   const cur = machine(d.id), af = areaFields(cur); let r = await formModal({title:'Editar máquina', fields:[{k:'name', label:'Nombre', req:true}, {k:'code', label:'Código'}, ...af.fields, {k:'photo', label:'Foto de la máquina', type:'photo'}], values:{...cur, ...af.values}});
-  if (r) { r = areaOut(r); await API.save('machines', {id:cur.id, ...r}); await loadCatalog(); await syncGuiaNode(machine(cur.id)); route(); }
+  if (r) { r = areaOut(r); await API.save('machines', {id:cur.id, ...r}); await loadCatalog(); await syncGuiaNode(machine(cur.id), cur.code); route(); }
 };
-ACTIONS.delMachine = async d => { if (confirm('¿Eliminar la máquina con su ficha? Los permisos ya hechos conservan sus datos.')) { await API.del('machines', d.id); location.hash = '#/admin/maquinas'; } };
+async function guiaNodeOf(m) { const db = await guiaData().use('db'), snap = await db.collection('nodos').get(); const N = {}; snap.docs.forEach(x => { N[x.id] = x.data(); }); const ks = Object.keys(N).filter(k => N[k].tipo === 'maquina'); return {db, N, id:ks.find(k => N[k].maquinaId === m.id) || ks.find(k => m.code && N[k].codigo === m.code)}; }
+// cambios hechos en el árbol de Fichas -> se reflejan en la lista de máquinas
+const areaFromTree = (N, id) => { const p = []; let c = N[id] && N[id].padre; while (c && N[c]) { if (N[c].tipo === 'zona' || N[c].tipo === 'grupo') p.unshift(N[c].nombre); c = N[c].padre; } return p.slice(0, 2).join(' › '); };
+const descMachines = (N, id) => Object.keys(N).filter(k => { if (N[k].tipo !== 'maquina') return false; let c = k; while (c) { if (c === id) return true; c = N[c] && N[c].padre; } return false; });
+async function guiaTreeHook(evt, d, N) {
+  if (!ME || ME.role !== 'admin') return;
+  try {
+    const byCode = c => S.machines.find(x => x.code === c);
+    if (evt === 'add' && d.tipo === 'maquina') { if (!byCode(d.codigo)) await API.save('machines', {code:d.codigo, name:d.nombre, area:areaFromTree(N, d.id)}); toast('Máquina creada también en Máquinas'); }
+    else if (evt === 'ren') {
+      if (d.tipo === 'maquina') { const mm = byCode(d.old.codigo); if (mm) await API.save('machines', {id:mm.id, code:d.codigo, name:d.nombre}); }
+      else for (const k of descMachines(N, d.id)) { const mm = byCode(N[k].codigo); if (mm) await API.save('machines', {id:mm.id, area:areaFromTree(N, k)}); }
+    }
+    else if (evt === 'mov') { for (const k of descMachines(N, d.id)) { const mm = byCode(N[k].codigo); if (mm) await API.save('machines', {id:mm.id, area:areaFromTree(N, k)}); } }
+    else if (evt === 'del') { let n = 0; for (const x of d.list) if (x.tipo === 'maquina') { const mm = (x.maquinaId && machine(x.maquinaId)) || byCode(x.codigo); if (mm) { await API.del('machines', mm.id); n++; } } if (n) toast(n + ' máquina(s) eliminada(s) también de Máquinas'); }
+    await loadCatalog();
+  } catch (e) { toast('El árbol se actualizó, pero no se pudo sincronizar con Máquinas: ' + (e.message || e), true); }
+}
+ACTIONS.delMachine = async d => { if (confirm('¿Eliminar la máquina con su ficha? Los permisos ya hechos conservan sus datos.')) { const mm = machine(d.id); try { if (mm && ME && ME.role === 'admin') { const g = await guiaNodeOf(mm); if (g.id) await g.db.doc('nodos/' + g.id).delete(); } } catch (e) { toast('No se pudo quitar del árbol de Fichas: ' + (e.message || e), true); } await API.del('machines', d.id); location.hash = '#/admin/maquinas'; } };
 ACTIONS.editZone = async d => {
   const cur = d.id ? S.zones.find(z => z.id === d.id) : {};
   const r = await formModal({title:cur.id ? 'Editar zona' : 'Nueva zona', fields:[{k:'name', label:'Nombre de la zona (ej. Carda)', req:true}, {k:'photo', label:'Foto de la zona', type:'photo'}], values:cur});

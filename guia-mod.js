@@ -118,14 +118,18 @@ on(document,'submit',async e=>{const f=e.target.closest('form[data-f]');if(!f)re
   const n=S.nodes[S.form.id];const m=f.dataset.f;
   try{
     if(m==='ren'){const c=$('#f-cod').value.trim(),nm=$('#f-nom').value.trim();if(!nm)return formErr('Escribe un nombre.');
-      await db.doc('nodos/'+n.id).update({codigo:c||n.codigo,nombre:nm});toast('Guardado');}
+      const old={codigo:n.codigo,nombre:n.nombre};await db.doc('nodos/'+n.id).update({codigo:c||n.codigo,nombre:nm});toast('Guardado');
+      if(opts.onTree)try{await opts.onTree('ren',{id:n.id,tipo:n.tipo,codigo:c||n.codigo,nombre:nm,old},{...S.nodes});}catch(x){}}
     if(m==='add'){const c=$('#f-cod').value.trim(),nm=$('#f-nom').value.trim();if(!c||!nm)return formErr('Escribe el código y el nombre.');
       const t=CHILD[n.tipo];let id=(t==='zona'?'Z-':'')+c.replace(/[^A-Za-z0-9_\-.]/g,'-');if(!id||id==='.'||id==='..')id='N';let b=id,i=2;while(S.nodes[id]){id=b+'-'+i;i++;}
       const sib=kidsOf(n.id);const ord=sib.length?Math.max(...sib.map(k=>num(S.nodes[k].orden)))+1:num(n.orden)+0.5;
-      await db.doc('nodos/'+id).set({codigo:c,nombre:nm,tipo:t,padre:n.id,orden:ord});S.open.add(n.id);toast(TIPO[t]+' añadida');}
+      await db.doc('nodos/'+id).set({codigo:c,nombre:nm,tipo:t,padre:n.id,orden:ord});S.open.add(n.id);toast(TIPO[t]+' añadida');
+      if(opts.onTree)try{await opts.onTree('add',{id,tipo:t,codigo:c,nombre:nm,padre:n.id},{...S.nodes,[id]:{codigo:c,nombre:nm,tipo:t,padre:n.id}});}catch(x){}}
     if(m==='mov'){const d=$('#f-dest').value;if(!d)return formErr('Elige dónde moverlo.');const sib=kidsOf(d);const ord=sib.length?Math.max(...sib.map(k=>num(S.nodes[k].orden)))+1:0;
-      await db.doc('nodos/'+n.id).update({padre:d,orden:ord});S.open.add(d);toast('Movido a '+S.nodes[d].nombre);}
-    if(m==='del'){const all=[...desc(n.id),n.id];for(const k of all) await db.doc('nodos/'+k).delete();if(all.includes(S.sel)){S.sel=null;renderMain();renderSide();}toast('Borrado');}
+      await db.doc('nodos/'+n.id).update({padre:d,orden:ord});S.open.add(d);toast('Movido a '+S.nodes[d].nombre);
+      if(opts.onTree)try{await opts.onTree('mov',{id:n.id,tipo:n.tipo},{...S.nodes,[n.id]:{...S.nodes[n.id],padre:d}});}catch(x){}}
+    if(m==='del'){const all=[...desc(n.id),n.id];const snap=all.map(k=>({id:k,...S.nodes[k]}));for(const k of all) await db.doc('nodos/'+k).delete();
+      if(opts.onTree)try{await opts.onTree('del',{list:snap},{...S.nodes});}catch(x){}if(all.includes(S.sel)){S.sel=null;renderMain();renderSide();}toast('Borrado');}
     S.form=null;renderTree();
   }catch(err){formErr(err&&err.code==='invalid_argument'?'No tienes permiso para editar el árbol.':'No se pudo guardar. Inténtalo de nuevo.');}
 });
