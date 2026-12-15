@@ -3472,6 +3472,28 @@ async function buildExcel(mid) {
   }
   return {blob:zipStore([...files]), warn};
 }
+async function excelFile(mid) {
+  const m = machine(mid), f = S.fichas[mid]; await ensureUrls(fichaPaths(f.data));
+  const r = await buildExcel(mid), ed = (f.data && f.data.edicion) || f.edition || 1;
+  return {name:`FC-SE_${(m.code || m.name).replace(/[^\w-]+/g, '_')}_Ed${ed}.xlsx`, blob:r.blob, warn:r.warn};
+}
+const saveBlob = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
+ACTIONS.xAll = d => { $$('.xsel').forEach(c => { if (c.closest('.mrow').style.display !== 'none') c.checked = d.v === '1'; }); };
+ACTIONS.xOne = async (d, el) => { const t = el.textContent; el.textContent = 'Generando…'; try { const x = await excelFile(d.m); saveBlob(x.blob, x.name); toast('Excel generado ✔'); if (x.warn.length) alert('Avisos del Excel:\n\n' + [...new Set(x.warn)].join('\n')); } finally { el.textContent = t; } };
+ACTIONS.xZip = async () => {
+  const ids = $$('.xsel:checked').map(c => c.dataset.m); if (!ids.length) throw new Error('Marca al menos una máquina');
+  const box = $('#xprog'), files = [], fails = [], used = new Set(), warns = [];
+  for (let i = 0; i < ids.length; i++) {
+    const m = machine(ids[i]); box.textContent = `Generando ${i + 1} de ${ids.length}: ${m.name}…`;
+    try { const x = await excelFile(ids[i]); let nm = x.name, k = 2; while (used.has(nm)) nm = x.name.replace(/\.xlsx$/, `_${k++}.xlsx`); used.add(nm);
+      if (ids.length === 1) { saveBlob(x.blob, nm); box.textContent = ''; toast('Excel generado ✔'); return; }
+      files.push([nm, new Uint8Array(await x.blob.arrayBuffer())]); x.warn.forEach(w => warns.push(m.name + ': ' + w)); }
+    catch (e) { fails.push(m.name + ': ' + (e.message || e)); }
+  }
+  if (files.length) { saveBlob(new Blob([zipStore(files)], {type:'application/zip'}), `FC-SE_marcadas_${new Date().toISOString().slice(0, 10)}.zip`); toast(`${files.length} Excel descargados en un ZIP ✔`); }
+  box.textContent = '';
+  if (fails.length || warns.length) alert((fails.length ? 'No se pudieron generar:\n' + fails.join('\n') + '\n\n' : '') + (warns.length ? 'Avisos:\n' + [...new Set(warns)].join('\n') : ''));
+};
 ACTIONS.fExcel = async d => {
   const m = machine(d.m), btn = $('#xbtn'); if (btn) btn.textContent = 'Generando…';
   try {
@@ -3666,7 +3688,7 @@ async function vAdmin(tab, id, step) {
   if (tab === 'ficha') return vFichaEdit(id, step);
   if (tab === 'maquina') return vAdminMachine(id);
   if (tab === 'equipo') return vAdminEquip(id);
-  const tabs = [['fichas','Fichas'],['maquinas','Máquinas'],['personas','Personas'],['usuarios','Usuarios'],['firmantes','Firmantes'],['partes','Partes'],['textos','Textos']];
+  const tabs = [['fichas','Fichas'],['maquinas','Máquinas'],['personas','Personas'],['usuarios','Usuarios'],['firmantes','Firmantes'],['partes','Partes'],['excel','Excel'],['textos','Textos']];
   let h = `<h1>Administración</h1><div class="tabs">${tabs.map(([k, t]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}">${t}</a>`).join('')}<a href="#/etiquetas">🏷️ Etiquetas QR</a></div>`;
   if (tab === 'fichas') return vAdminGuia(h, id);
   if (false) {
@@ -3694,6 +3716,15 @@ async function vAdmin(tab, id, step) {
     let bor = []; try { bor = (await API.borrados()).sort((a, b) => String(b.deleted_at).localeCompare(String(a.deleted_at))); } catch (e) {}
     if (bor.length) h += `<h2>🗑 Partes borrados</h2><p class="mut">Registro de quién borró cada parte y cuándo.</p>` + bor.map(b => `<div class="mc gray"><div class="in"><b>${esc(b.code || ('C-' + String(b.seq || '').padStart(5, '0')))} · ${esc(b.machine_name || '')}</b><small>Estaba: ${esc((STATUS[b.status] || [b.status])[0])} · Borrado por ${esc(b.deleted_by_name || '—')} · ${fmt(b.deleted_at)}</small></div></div>`).join('');
   }
+  if (tab === 'excel') {
+    const ms = S.machines.filter(m => S.fichas[m.id] && S.fichas[m.id].data);
+    h += `<p class="mut">Máquinas con ficha de consignación (${ms.length}). Descarga el Excel FC-SE de una en una con «⬇ Excel», o marca varias y descárgalas juntas en un ZIP. Para imprimir, abre el Excel y se imprime desde ahí: ya trae el área de impresión preparada.</p>
+      <div class="fld"><input id="xsearch" type="search" placeholder="🔎 Buscar máquina, código o zona…"></div>
+      <div class="btns" style="margin:0 0 8px"><a href="#" class="btn ghost sm" data-act="xAll" data-v="1">Marcar todas</a><a href="#" class="btn ghost sm" data-act="xAll" data-v="0">Quitar marcas</a></div>
+      <div id="xl">${groupedMachines(ms, m => { const f = S.fichas[m.id], ed = (f.data && f.data.edicion) || f.edition || 1;
+        return `<div class="mc ${f.status === 'completa' ? 'green' : 'amber'} mrow" data-s="${esc((m.name + ' ' + (m.code || '') + ' ' + (m.area || '')).toLowerCase())}"><input type="checkbox" class="xsel" data-m="${m.id}" style="width:26px;height:26px;margin-right:10px;flex:none"><div class="in"><b>${esc(m.name)}</b><small>${esc(m.code || '')} · Ed. ${esc(ed)} · ${f.status === 'completa' ? 'ficha completa' : 'borrador'}</small></div><a class="btn sm" href="#" data-act="xOne" data-m="${m.id}">⬇ Excel</a></div>`; })}</div>
+      <div class="btns"><a class="btn big green" href="#" data-act="xZip">⬇ Descargar marcadas (ZIP)</a></div><div id="xprog" class="mut"></div>`;
+  }
   if (tab === 'textos') {
     const lib = await libLoad(true);
     h += `<p class="mut">Biblioteca de textos que se ofrecen como desplegable en las casillas de la ficha. Los textos nuevos se añaden solos al guardar una ficha; aquí puedes borrar los que sobren.</p>${LIBERR ? `<div class="banner amber" style="font-size:15px;text-align:left">⚠️ ${esc(LIBERR)} — ejecuta <b>migracion_v8.sql</b> en Supabase.</div>` : ''}
@@ -3711,6 +3742,7 @@ async function vAdmin(tab, id, step) {
   if ($('#psearch')) { const pf = () => { const q = $('#psearch').value.toLowerCase().trim(), st = $('#pstat').value; $$('#pl .prow').forEach(r => r.style.display = (!q || r.dataset.s.includes(q)) && (!st || r.dataset.st === st) ? '' : 'none'); }; $('#psearch').oninput = pf; $('#pstat').onchange = pf; }
   if ($('#fsearch')) { const ff = () => { const q = $('#fsearch').value.toLowerCase().trim(), st = $('#fstat').value; $$('#fl .mrow').forEach(r => r.style.display = (!q || r.dataset.s.includes(q)) && (!st || r.dataset.st === st) ? '' : 'none'); }; $('#fsearch').oninput = ff; $('#fstat').onchange = ff; }
   if ($('#msearch')) groupedSearch($('#msearch'), '#madm');
+  if ($('#xsearch')) groupedSearch($('#xsearch'), '#xl');
 }
 const areaRoots = () => [...new Set(S.machines.map(m => String(m.area || '').split('›')[0].trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
 const areaFields = cur => { const p = String((cur && cur.area) || '').split('›').map(x => x.trim()), roots = areaRoots(); if (p[0] && !roots.includes(p[0])) roots.push(p[0]);
