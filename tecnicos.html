@@ -22,7 +22,7 @@ header .brand .lg{background:#fff;border-radius:9px;padding:3px 6px;display:flex
 header .brand .nm{display:flex;flex-direction:column;line-height:1.1;font-size:17px}header .brand .nm small{font-size:11px;letter-spacing:2px;opacity:.9;font-weight:400}
 header .who,header .who *,header .brand small{color:#fff}header .who a[data-act=switchView]{color:var(--ink)}header .who a[data-act=logout]{color:#fff!important;opacity:.9}
 .lglogin{text-align:center;margin:6px 0 14px}.lglogin img{width:min(78%,340px);height:auto}.lglogin b{display:block;font-size:30px;color:#1f2937;letter-spacing:-1px}.lglogin b i{font-style:normal;color:#f97316}.lglogin small{display:block;letter-spacing:2px;text-transform:uppercase;color:var(--mut)}
-.li .lli{display:block;margin:0 auto 6px;height:44px;width:auto;background:#fff;border-radius:8px;padding:3px 8px}
+.lab .llg{display:block;width:46%;height:auto;margin:2px auto 6px}
 header .brand .bt{font-weight:700;text-transform:uppercase;font-size:12px;line-height:1.2;color:var(--blue);border-left:1px solid var(--line);padding-left:10px}
 header .who{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--mut)}
 header .who a{text-decoration:none;color:var(--mut)}
@@ -3657,7 +3657,7 @@ function vLabels() {
     <div class="noprint"><div class="fld"><input id="lsearch" type="search" placeholder="🔎 Buscar máquina, zona o equipo…"></div><div class="btns" style="margin:0 0 8px"><a href="#" class="btn ghost sm" data-act="lAll" data-v="1">Marcar visibles</a><a href="#" class="btn ghost sm" data-act="lAll" data-v="0">Quitar marcas</a><span id="lcount" class="mut" style="align-self:center"></span></div></div>
     ${bad ? `<div class="banner amber noprint" style="font-size:15px;text-align:left">⚠️ Estás abriendo la app como archivo local: los QR apuntarían a tu ordenador y no funcionarían en otros móviles. Aloja las páginas en una dirección web y escribe la de técnicos en config.js.</div>` : ''}
     <p class="noprint mut">QR de <b>máquina</b>, <b>zona</b> y <b>equipo</b>. El de equipo abre directamente la solicitud de consignación de ese equipo.</p>
-    <div class="grid">${items.map((it, i) => `<div class="lab" data-s="${esc((it.t + ' ' + it.s).toLowerCase())}"><label class="noprint lsel"><input type="checkbox" class="lchk"> imprimir</label><div class="qr" id="q${i}"></div><div class="ln">${esc(it.t)}<div class="ls">${esc(it.s)}</div></div><div class="li"><img class="lli" src="logo-simbolo.png" alt="">Instrucciones consignación de energías peligrosas</div></div>`).join('')}</div>`);
+    <div class="grid">${items.map((it, i) => `<div class="lab" data-s="${esc((it.t + ' ' + it.s).toLowerCase())}"><label class="noprint lsel"><input type="checkbox" class="lchk"> imprimir</label><img class="llg" src="logo-lockloto.png" alt="LockLoto"><div class="qr" id="q${i}"></div><div class="ln">${esc(it.t)}<div class="ls">${esc(it.s)}</div></div><div class="li">Instrucciones consignación de energías peligrosas</div></div>`).join('')}</div>`);
   items.forEach((it, i) => { if (typeof QRCode !== 'undefined') new QRCode($('#q' + i), {text:techBase() + it.u, width:150, height:150}); else $('#q' + i).textContent = techBase() + it.u; });
   const cnt = () => { const n = $$('.lchk:checked').length; $('#lcount').textContent = n ? n + ' marcada(s)' : 'Ninguna marcada'; $$('.lab').forEach(l => l.classList.toggle('sel', l.querySelector('.lchk').checked)); };
   $$('.lchk').forEach(c => c.onchange = cnt); cnt();
