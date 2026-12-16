@@ -1411,7 +1411,8 @@ async function readXlsx(buf){const z=await unzip(buf);
       const col=+tags(fr,'col')[0].textContent,row=+tags(fr,'row')[0].textContent;const nm=(tags(pic,'cNvPr')[0]||{getAttribute:()=>''}).getAttribute('name')||'';
       const bl=tags(pic,'blip')[0];const emb=bl&&(bl.getAttribute('r:embed')||bl.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','embed'));if(!emb||!drel[emb])continue;
       imgs.push({row,col,name:nm,path:resolvePath(drPath,drel[emb])});}}}
-  return {cells,maxR,imgs,z};}
+  const merges=tags(sx,'mergeCell').map(m=>{const r=/^([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/.exec(m.getAttribute('ref')||'');return r?{c1:colN(r[1]),r1:+r[2]-1,c2:colN(r[3]||r[1]),r2:+(r[4]||r[2])-1}:null;}).filter(Boolean);
+  return {cells,maxR,imgs,z,merges};}
 /* ---- de celdas a procedimiento ---- */
 const clean=v=>v==null?'':String(v).replace(/\s+/g,' ').trim();
 const blankV=v=>!v||/^[-–—\s]*$/.test(v);
@@ -1461,7 +1462,8 @@ function parseLoto(X){const C=X.cells;const g=(r,c)=>clean(C[r+','+c]);const avi
   const fu=find(/^FUENTE DE ENERG/i);L.fuentes=[];if(fu){const uc=hcol(fu.r,/UBICACI/i),ac=hcol(fu.r,/ACCI[OÓ]N/i),vc=hcol(fu.r,/VERIFICAR/i);block(fu.r).forEach(r=>{const f=g(r,1);if(f)L.fuentes.push({fuente:f,k:enKey(f),ubic:val(r,uc),accion:val(r,ac),verif:val(r,vc)});});}
   const ev=find(/^EVENTOS QUE REQUIEREN/i);L.eventos={cols:[],filas:[]};if(ev){const cols=rowCells(ev.r).filter(([c])=>c>1);L.eventos.cols=cols.map(([c,v])=>({label:v,k:enKey(v)}));
     block(ev.r).forEach(r=>{const n=g(r,1);if(!n)return;L.eventos.filas.push({n,marks:cols.map(([c])=>{for(let k=c-1;k<=c+1;k++)if(/x|✓|si|sí/i.test(g(r,k)))return true;return false;})});});}
-  const ex=find(/^Excepciones/i);L.excepciones=[];if(ex)block(ex.r).forEach(r=>{const v=g(r,1);if(v&&!/^Ed$/i.test(v))L.excepciones.push(v);});
+  const mv=(r,c)=>{const v=C[r+','+c];if(v!=null&&clean(v)!=='')return clean(v);const m=(X.merges||[]).find(q=>r>=q.r1&&r<=q.r2&&c>=q.c1&&c<=q.c2);return m?clean(C[m.r1+','+m.c1]):'';};
+  const ex=find(/^Excepciones/i);L.excepciones=[];L.excCom=[];if(ex)block(ex.r).forEach(r=>{const v=g(r,1);if(v&&!/^Ed$/i.test(v)){L.excepciones.push(v);let cm='';for(let c=6;c<10&&!cm;c++)cm=mv(r,c);L.excCom.push(cm);}});
   const ed=find(/^Ed$/);L.historial=[];if(ed){const dc=ed.c+1,mc=ed.c+2;for(let r=ed.r+1;r<=X.maxR;r++){const e=g(r,ed.c);if(!e)continue;L.historial.push({ed:e,fecha:excelDate(C[r+','+dc]),mod:g(r,mc)});}}
   /* fotos por posición */
   const sec=r=>{let best=null;secRows.forEach(x=>{if(x<=r)best=x;});return best;};
@@ -1541,7 +1543,7 @@ function viewLoto(){const L=S.ficha&&S.ficha.loto;
   h+=`<div class="lstop"><span aria-hidden="true">⛔</span><span><b>IMPORTANTE:</b> ${esc(L.importante)}</span></div>`;
   h+=`<div class="lfase"><span class="num" style="background:#1D8A5B">3</span><h3>Desconsignación</h3></div><ol class="ldesc">${(L.desc||[]).map(d=>`<li><b>${esc(d.accion)}</b>${d.prec.length?`<ul>${d.prec.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}${d.aten?`<div class="note" style="margin-top:6px">${esc(d.aten)}</div>`:''}</li>`).join('')}</ol>`;
   const ex=L.excepciones||[];const sinEx=!ex.length||ex.every(v=>/sin excepci/i.test(v));
-  h+=`<div class="lfase"><span class="num" style="background:#696158">S</span><h3>Servicios menores · operario de producción</h3></div>${sinEx?`<div class="lstop"><span aria-hidden="true">⛔</span><span><b>Sin excepciones.</b> En esta máquina no hay servicios menores: cualquier intervención con protecciones retiradas requiere consignar.</span></div>`:`<ul class="ldesc">${ex.map(v=>`<li>${esc(v)}</li>`).join('')}</ul>`}`;
+  h+=`<div class="lfase"><span class="num" style="background:#696158">S</span><h3>Servicios menores · operario de producción</h3></div>${sinEx?`<div class="lstop"><span aria-hidden="true">⛔</span><span><b>Sin excepciones.</b> En esta máquina no hay servicios menores: cualquier intervención con protecciones retiradas requiere consignar.</span></div>`:`<ul class="ldesc">${ex.map((v,i)=>`<li>${esc(v)}${(L.excCom||[])[i]?`<br><small>${esc(L.excCom[i])}</small>`:''}</li>`).join('')}</ul>`}`;
   h+=xvHTML();
   const xk=S.fichaId+'|'+(L.excel?L.excel.t:'');if(L.excel&&L.excel.partes&&(!S.xv||S.xv.key!==xk))setTimeout(loadXv,0);
   return h+'</div>';}
@@ -2881,7 +2883,7 @@ function vFichaView(mid, tab) {
       <p><b>7 · Disipar:</b> ${esc(e.disipar || 'No aplica')}${e.espera ? ` · espera ${esc(e.espera)} min` : ''}<br>${phs(e, 'disipFoto').map(p => ph(p, 80)).join('')}</p>
       <p><b>8 · Verificar ausencia de energía:</b> ${esc(e.verif || '—')}<br>${phs(e, 'verifFoto').map(p => ph(p, 80)).join('')}</p></div>`).join('') || '<p class="mut">Sin puntos definidos</p>'}`).join(''));
   h += sec('Fase 3 · Desconsignación (etapa 9)', ul([{n:'Devolver el equipo a su condición inicial', d:'Retirar herramientas y elementos de mantenimiento; eliminar el material de consignación; retirar los carteles; asegurar que no hay nadie cerca en la puesta en marcha. Antes de dar corriente, informar de la finalización de los trabajos a las partes involucradas.'}, {n:'Probar el buen funcionamiento', d:'Asegurar que todos los dispositivos de seguridad funcionan y evaluar el estado de la máquina. Si no, empezar de nuevo con el procedimiento de consignación.'}]));
-  h += sec('Eventos que requieren consignación (LOTO)', evTable(d, pres)) + sec('Excepciones para tareas de servicio menor', ul(d.excepciones || []));
+  h += sec('Eventos que requieren consignación (LOTO)', evTable(d, pres)) + sec('Excepciones para tareas de servicio menor', ul((d.excepciones || []).map((t, i) => (d.excCom || [])[i] ? {n:t, d:d.excCom[i]} : t)));
   if (d.excel && d.excel.path) h += `<div class="card noprint" style="margin-top:14px"><b>📎 Documento oficial · Excel</b><br><small>${esc(d.excel.name)} · edición ${esc(d.excel.ed || '')} · subido ${esc(d.excel.fecha || '')}</small><div class="btns" style="margin:8px 0 0"><a href="#" class="btn sm ghost" data-act="dlDoc" data-p="${esc(d.excel.path)}" data-n="${esc(d.excel.name)}">⬇ Descargar Excel original</a></div>${(d.excelHist || []).length ? `<details style="margin-top:8px"><summary>Ediciones anteriores (${d.excelHist.length})</summary>${d.excelHist.map(x => `<p style="margin:4px 0"><small>${esc(x.name)} · ed. ${esc(x.ed || '')} · ${esc(x.fecha || '')} <a href="#" data-act="dlDoc" data-p="${esc(x.path)}" data-n="${esc(x.name)}">descargar</a></small></p>`).join('')}</details>` : ''}</div>`;
   h += `<div class="repfoot">Redacta: ${esc(hdrVal(d, m, 'redactor') || '—')} · Verifica: ${esc(hdrVal(d, m, 'verificador'))} · Aprueba: ${esc(hdrVal(d, m, 'aprobador'))}. Newell Brands · Mapa Spontex Sagunto.</div></div>`;
   render(h);
@@ -2922,7 +2924,8 @@ async function readXlsx(buf){const z=await unzip(buf);
       const col=+tags(fr,'col')[0].textContent,row=+tags(fr,'row')[0].textContent;const nm=(tags(pic,'cNvPr')[0]||{getAttribute:()=>''}).getAttribute('name')||'';
       const bl=tags(pic,'blip')[0];const emb=bl&&(bl.getAttribute('r:embed')||bl.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','embed'));if(!emb||!drel[emb])continue;
       imgs.push({row,col,name:nm,path:resolvePath(drPath,drel[emb])});}}}
-  return {cells,maxR,imgs,z};}
+  const merges=tags(sx,'mergeCell').map(m=>{const r=/^([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/.exec(m.getAttribute('ref')||'');return r?{c1:colN(r[1]),r1:+r[2]-1,c2:colN(r[3]||r[1]),r2:+(r[4]||r[2])-1}:null;}).filter(Boolean);
+  return {cells,maxR,imgs,z,merges};}
 /* ---- de celdas a procedimiento ---- */
 const clean=v=>v==null?'':String(v).replace(/\s+/g,' ').trim();
 const blankV=v=>!v||/^[-–—\s]*$/.test(v);
@@ -2972,7 +2975,8 @@ function parseLoto(X){const C=X.cells;const g=(r,c)=>clean(C[r+','+c]);const avi
   const fu=find(/^FUENTE DE ENERG/i);L.fuentes=[];if(fu){const uc=hcol(fu.r,/UBICACI/i),ac=hcol(fu.r,/ACCI[OÓ]N/i),vc=hcol(fu.r,/VERIFICAR/i);block(fu.r).forEach(r=>{const f=g(r,1);if(f)L.fuentes.push({fuente:f,k:enKey(f),ubic:val(r,uc),accion:val(r,ac),verif:val(r,vc)});});}
   const ev=find(/^EVENTOS QUE REQUIEREN/i);L.eventos={cols:[],filas:[]};if(ev){const cols=rowCells(ev.r).filter(([c])=>c>1);L.eventos.cols=cols.map(([c,v])=>({label:v,k:enKey(v)}));
     block(ev.r).forEach(r=>{const n=g(r,1);if(!n)return;L.eventos.filas.push({n,marks:cols.map(([c])=>{for(let k=c-1;k<=c+1;k++)if(/x|✓|si|sí/i.test(g(r,k)))return true;return false;})});});}
-  const ex=find(/^Excepciones/i);L.excepciones=[];if(ex)block(ex.r).forEach(r=>{const v=g(r,1);if(v&&!/^Ed$/i.test(v))L.excepciones.push(v);});
+  const mv=(r,c)=>{const v=C[r+','+c];if(v!=null&&clean(v)!=='')return clean(v);const m=(X.merges||[]).find(q=>r>=q.r1&&r<=q.r2&&c>=q.c1&&c<=q.c2);return m?clean(C[m.r1+','+m.c1]):'';};
+  const ex=find(/^Excepciones/i);L.excepciones=[];L.excCom=[];if(ex)block(ex.r).forEach(r=>{const v=g(r,1);if(v&&!/^Ed$/i.test(v)){L.excepciones.push(v);let cm='';for(let c=6;c<10&&!cm;c++)cm=mv(r,c);L.excCom.push(cm);}});
   const ed=find(/^Ed$/);L.historial=[];if(ed){const dc=ed.c+1,mc=ed.c+2;for(let r=ed.r+1;r<=X.maxR;r++){const e=g(r,ed.c);if(!e)continue;L.historial.push({ed:e,fecha:excelDate(C[r+','+dc]),mod:g(r,mc)});}}
   /* fotos por posición */
   const sec=r=>{let best=null;secRows.forEach(x=>{if(x<=r)best=x;});return best;};
@@ -3098,7 +3102,8 @@ async function vFichaEdit(mid, step) {
     const pres = FE_ORDER.filter(k => (d.energias || {})[k] && d.energias[k].presente);
     h += `<div class="card"><label style="font-weight:700">Eventos que requieren consignación (LOTO)</label><p class="mut" style="margin:4px 0 10px">Escribe cada evento y marca la energía que hay que consignar en él. Las casillas sin marcar quedan en blanco en el Excel.</p><div id="evrows">${(d.eventos || []).map((e, i) => evRow(e, (d.evx || [])[i] || [], pres)).join('')}</div>
       <a href="#" class="btn ghost sm" data-act="evAdd">+ Añadir evento</a> <span class="fld" style="display:inline-block;margin:0">${libBtn('evento', '', 'data-lev="1"')}</span>
-      <div class="fld" style="margin-top:14px"><label>Excepciones para tareas de servicio menor — una por línea</label>${libBtn('excepcion', '', 'data-lt="fex"')}<br><textarea id="fex" rows="3">${esc((d.excepciones || []).join('\n'))}</textarea></div></div>` + save();
+      <div class="fld" style="margin-top:14px"><label>Excepciones para tareas de servicio menor — una por línea</label>${libBtn('excepcion', '', 'data-lt="fex"')}<br><textarea id="fex" rows="3">${esc((d.excepciones || []).join('\n'))}</textarea></div>
+      <div class="fld"><label>Comentario de cada excepción (opcional) — una línea por excepción, en el mismo orden</label><p class="mut" style="margin:2px 0 6px">Ej.: «Para hacer estas tareas, apertura de la puerta con bloqueo. No cerrar la puerta ni rearmar mientras se esté actuando en la máquina.» Sale en el Excel junto a cada excepción.</p><textarea id="fexc" rows="3">${esc((d.excepciones || []).map((_, i) => (d.excCom || [])[i] || '').join('\n'))}</textarea></div></div>` + save();
   } else if (step === 'dibujos') {
     const v = (d.vistas || [])[0], n = v ? v.puntos.length : 0, c = d.cuadro;
     h += `<p class="mut">Dibujos opcionales para la guía: la máquina con sus puntos y el cuadro eléctrico con sus aparatos. Los dibujos se preparan fuera de la app y aquí se suben.</p>
@@ -3128,7 +3133,7 @@ ACTIONS.fSave = async d => {
       }
       if (FE_ORDER.some(k => x.energias[k].presente) && !(x.riesgos || []).some(r => r.n === DEF_MOV.n)) (x.riesgos = x.riesgos || []).push({...DEF_MOV});
     } else if (step === 'avisos') { x.avisar = lines($('#fa').value); x.riesgos = lines($('#fr').value).map(nd); x.equipo = lines($('#fq').value).map(nd); }
-    else if (step === 'eventos') { const rs = [...$$('.evr')].map(r => ({n:r.querySelector('.evt').value.trim(), m:[...r.querySelectorAll('.evk:checked')].map(c => c.dataset.k)})).filter(r => r.n); x.eventos = rs.map(r => r.n); x.evx = rs.map(r => r.m); x.excepciones = lines($('#fex').value); }
+    else if (step === 'eventos') { const rs = [...$$('.evr')].map(r => ({n:r.querySelector('.evt').value.trim(), m:[...r.querySelectorAll('.evk:checked')].map(c => c.dataset.k)})).filter(r => r.n); x.eventos = rs.map(r => r.n); x.evx = rs.map(r => r.m); { const t1 = $('#fex').value.split('\n'), t2 = $('#fexc').value.split('\n'); x.excepciones = []; x.excCom = []; t1.forEach((t, i) => { if (t.trim()) { x.excepciones.push(t.trim()); x.excCom.push((t2[i] || '').trim()); } }); } }
     else if (step === 'cabecera') for (const k of ['registro', 'edicion', 'fecha', 'redactor', 'verificador', 'aprobador']) { const v = $('#fc-' + k).value.trim(); const prev = hdrVal(x, machine(mid), k); if ((k === 'edicion' || k === 'fecha' || k === 'redactor') && prev !== v) x[k === 'edicion' ? 'eKeep' : k === 'fecha' ? 'fKeep' : 'rKeep'] = true; x[k] = v; }
   });
   try {
@@ -3265,7 +3270,7 @@ async function importExcel(mid, file) {
     d.eqCustom = (d.eqCustom || []).filter(c => !/^xi/.test(c.id)); d.eqCat = [];
     for (const q of eqImp) { if (!d.eqCustom.some(c => c.id === q.id)) d.eqCustom.push(q); if (!d.eqCat.some(c => c.id === q.id)) d.eqCat.push({id:q.id}); }
     for (const q of eqCatImp) { if (q.custom && !d.eqCustom.some(c => c.id === q.id)) d.eqCustom.push({...q.custom}); const ex = d.eqCat.find(c => c.id === q.id); if (ex) ex.q = (ex.q || 1) + q.q - 1; else d.eqCat.push({id:q.id, ...(q.q > 1 ? {q:q.q} : {})}); }
-    d.E = E; d.eventos = (L.eventos.filas || []).map(f => f.n); d.excepciones = L.excepciones;
+    d.E = E; d.eventos = (L.eventos.filas || []).map(f => f.n); d.excepciones = L.excepciones; d.excCom = L.excCom || [];
     d.evx = (L.eventos.filas || []).map(f => (L.eventos.cols || []).filter((c, j) => f.marks[j] && c.k).map(c => kk(c.k)));
     for (const k of ['registro', 'edicion', 'fecha', 'redactor', 'verificador', 'aprobador']) if (L[k]) d[k] = L[k];
     if (d.excel && d.excel.path) (d.excelHist = d.excelHist || []).unshift(d.excel);
@@ -3369,7 +3374,7 @@ async function buildExcel(mid) {
     {after:25, from:25, to:25, times:n12 - 3}, {after:30, from:30, to:30, times:n3 - 3}, {after:35, from:35, to:35, times:n4 - 3},
     {after:40, from:40, to:40, times:n5 - 2, anchors:true},
     {after:45, from:43, to:45, times:nP - 1}, {after:51, from:49, to:51, times:nP - 1},
-    {after:67, from:65, to:67, times:nF - 3}, {after:78, from:71, to:78, times:nB - 1}]);
+    {after:67, from:65, to:67, times:nF - 3}, {after:78, from:71, to:78, times:nB - 1}, {after:80, from:80, to:80, times:Math.max(1, (d.excepciones || []).length) - 1}]);
   sh = RL.sh; const mp = RL.mp; files.set('xl/drawings/drawing1.xml', new TextEncoder().encode(RL.dx));
   { const wbn = 'xl/workbook.xml'; if (files.has(wbn)) files.set(wbn, new TextEncoder().encode(new TextDecoder().decode(files.get(wbn)).replace(/(Print_Area[^<]*?\$O\$)82</, `$1${RL.end}<`))); }
   const repN = k => sl.filter(x => x.k === k).length, hdr = e => nm(e.k).toUpperCase() + (repN(e.k) > 1 ? ' (' + e.elem + ')' : '');
@@ -3406,7 +3411,8 @@ async function buildExcel(mid) {
   ymarks.forEach(([c, r]) => { sh = sh.replace(new RegExp('<c r="' + c + r + '"([^>]*?) s="(\\d+)"'), (a, pre, sn) => `<c r="${c}${r}"${pre} s="${yel(+sn)}"`); });
   files.set('xl/styles.xml', new TextEncoder().encode(st));
   if ((d.eventos || []).length > 5) warn.push('Eventos: la plantilla admite 5 filas; sobran ' + (d.eventos.length - 5) + '.');
-  set('B' + mp(80), (d.excepciones || []).join('; ') || 'Sin excepciones'); set('B' + mp(82), String(d.edicion || f.edition || 1)); set('C' + mp(82), hdrVal(d, m, 'fecha')); set('D' + mp(82), 'Edición inicial');
+  { const ex = (d.excepciones || []).length ? d.excepciones : ['Sin excepciones'], r0 = mp(80);
+    ex.forEach((t, i) => { const cm = (d.excCom || [])[i] || '', r = r0 + i; set('B' + r, t); set('G' + r, cm); const h = Math.max(37.5, Math.ceil(cm.length / 42) * 13 + 8, Math.ceil(t.length / 60) * 13 + 8); sh = sh.replace(new RegExp('(<row r="' + r + '"[^>]*?)ht="[\\d.]+"'), `$1ht="${h}"`); }); } set('B' + mp(82), String(d.edicion || f.edition || 1)); set('C' + mp(82), hdrVal(d, m, 'fecha')); set('D' + mp(82), 'Edición inicial');
   const eqs = eqRes(d), eqG = {a:[], b:[], c:[]}; eqs.forEach(x => (eqG[x.c.g || 'a'] || eqG.a).push(x));
   const eqRow = {a:r4, b:r4 + 1, c:r4 + 2}, eqTit = {a:'a) Señalización y bloqueo de la zona', b:'b) EPI · Elementos de protección individual', c:'c) Equipos de protección colectivos'};
   for (const g of ['a', 'b', 'c']) { const L = eqG[g]; if (!L.length) continue; set('B' + eqRow[g], eqTit[g]); set('I' + eqRow[g], L.map(x => x.c.n + ((x.q || 1) > 1 ? ' ×' + x.q : '')).join(', ')); const nr4 = Math.ceil(L.reduce((n, x) => n + (x.q || 1), 0) / 3), h4 = Math.max(46, nr4 * 29 + 8); sh = sh.replace(new RegExp('(<row r="' + eqRow[g] + '"[^>]*?)ht="\\d+"'), `$1ht="${h4}"`); }
