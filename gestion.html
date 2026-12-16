@@ -9,8 +9,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="LockLoto">
-<link rel="icon" type="image/png" href="icon-gestor-192.png?v=65">
-<link rel="apple-touch-icon" href="icon-gestor-192.png?v=65">
+<link rel="icon" type="image/png" href="icon-gestor-192.png?v=70">
+<link rel="apple-touch-icon" href="icon-gestor-192.png?v=70">
 <style>
 :root{--bg:#f3f3f2;--card:#fff;--ink:#696158;--mut:#696158;--line:#CCCCCB;--red:#E34154;--amber:#EEB927;--blue:#298FC2;--navy:#01405C;--lblue:#A3D4EC;--green:#16a34a;--gray:#696158;--r:12px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1525,7 +1525,7 @@ function isoPtFor(k){const A=allPts().filter(p=>p.tipo==='aislamiento');return A
 function viewLoto(){const L=S.ficha&&S.ficha.loto;
   if(!L)return `<div class="empty"><h3>Esta máquina aún no tiene procedimiento de consignación</h3><p>${S.canEdit?'Sube el Excel FC-SE de la máquina. La app lo lee y lo convierte en una matriz por energía con sus fotos.':'Todavía no se ha cargado el procedimiento de esta máquina.'}</p>${S.canEdit?`<button class="btn primary" type="button" data-a="xlsup" ${S.xlsBusy?'disabled':''}>${S.xlsBusy?esc(S.xlsBusy):'Subir Excel del procedimiento'}</button>`:''}</div>`;
   const ks=L.E;const en=L.energias||[];
-  let h=`<div class="loto"><div class="lhead"><span class="kind">PROCEDIMIENTO DE CONSIGNACIÓN${L.edicion?' · EDICIÓN '+esc(L.edicion):''}${L.fecha?' · '+esc(L.fecha):''}</span><h3>${esc(L.titulo||'')}</h3></div>`;
+  let h=`<div class="loto"><div class="lhead" style="display:flex;align-items:center;justify-content:space-between;gap:12px"><div><span class="kind">PROCEDIMIENTO DE CONSIGNACIÓN${L.edicion?' · EDICIÓN '+esc(L.edicion):''}${L.fecha?' · '+esc(L.fecha):''}</span><h3>${esc(L.titulo||'')}</h3></div><img src="logo-lockloto.png" alt="LockLoto" style="height:46px;width:auto;flex:none"></div>`;
   h+=`<div class="lfase"><span class="num" style="background:var(--accent)">1</span><h3>Antes de consignar</h3></div><div class="lband">
     <div class="lcard"><span class="kind">ENERGÍAS</span>${en.map(x=>x.presente?`<span class="lrow">${enIco(x.k)}<b>${esc(x.label)}</b>${x.valor?' · '+esc(x.valor):''}</span>`:`<span class="lrow off">${enIco(x.k,14,22)}${esc(x.label)}: no hay</span>`).join('')}</div>
     <div class="lcard"><span class="kind">AVISAR A</span><ul>${(L.avisar||[]).map(a=>`<li>${esc(a)}</li>`).join('')}</ul>${L.control?`<span class="sub">${esc(L.control)}</span>`:''}</div>
@@ -2880,7 +2880,7 @@ function vFichaView(mid, tab) {
   const sec = (t, body) => `<h2>${t}</h2>${body}`;
   const ul = a => a.length ? '<ul>' + a.map(x => `<li>${typeof x === 'string' ? esc(x) : `<b>${esc(x.n)}</b>${x.d ? ' — ' + esc(x.d) : ''}`}</li>`).join('') + '</ul>' : '<p class="mut">—</p>';
   let h = `<div class="noprint btns"><button class="btn" data-act="printDoc">🖨️ Imprimir / guardar PDF</button>${canAdmin() ? `<a href="#" class="btn ghost" id="xbtn" data-act="fExcel" data-m="${mid}">📊 Descargar Excel FC-SE</a>` : ''}<a class="btn ghost" href="#/" data-back data-back>Volver</a></div>${fichaTabs(mid, d, '')}
-  <div class="guide"><div class="rephead"><img src="logo-newell.png" alt="newell BRANDS"><div class="rt"><b>Ficha de consignación</b>${esc(hdrVal(d, m, 'registro'))} · Ed. ${esc(d.edicion || f.edition || 1)}<br>Planta de Sagunto</div></div>
+  <div class="guide"><div class="rephead"><span style="display:flex;align-items:center;gap:14px"><img src="logo-newell.png" alt="newell BRANDS"><img src="logo-lockloto.png" alt="LockLoto"></span><div class="rt"><b>Ficha de consignación</b>${esc(hdrVal(d, m, 'registro'))} · Ed. ${esc(d.edicion || f.edition || 1)}<br>Planta de Sagunto</div></div>
     <h1 style="margin-top:0">${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${f.status === 'completa' ? 'Ficha completa' : '⚠️ Borrador'}${d.fecha ? ' · ' + esc(d.fecha) : ''}</p>
     <div class="callout"><b>Si no se puede realizar o verificar el bloqueo de las fuentes de energía, NO CONTINÚE.</b> Notifique inmediatamente a su supervisor.</div>`;
   h += sec('Fase 1 · Antes de consignar', `<h3>Etapa 1 · Identificar energías</h3><table><tr><th>Energía</th><th>Valor</th></tr>${pres.map(k => `<tr><td>${ENERGY[k]}</td><td>${esc(d.energias[k].valor || '')}</td></tr>`).join('') || '<tr><td colspan="2">—</td></tr>'}</table>

@@ -9,8 +9,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="LockLoto">
-<link rel="icon" type="image/png" href="__ICON__?v=65">
-<link rel="apple-touch-icon" href="__ICON__?v=65">
+<link rel="icon" type="image/png" href="__ICON__?v=70">
+<link rel="apple-touch-icon" href="__ICON__?v=70">
 <style>
 :root{--bg:#f3f3f2;--card:#fff;--ink:#696158;--mut:#696158;--line:#CCCCCB;--red:#E34154;--amber:#EEB927;--blue:#298FC2;--navy:#01405C;--lblue:#A3D4EC;--green:#16a34a;--gray:#696158;--r:12px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1328,7 +1328,7 @@ function vFichaView(mid, tab) {
   const sec = (t, body) => `<h2>${t}</h2>${body}`;
   const ul = a => a.length ? '<ul>' + a.map(x => `<li>${typeof x === 'string' ? esc(x) : `<b>${esc(x.n)}</b>${x.d ? ' — ' + esc(x.d) : ''}`}</li>`).join('') + '</ul>' : '<p class="mut">—</p>';
   let h = `<div class="noprint btns"><button class="btn" data-act="printDoc">🖨️ Imprimir / guardar PDF</button>${canAdmin() ? `<a href="#" class="btn ghost" id="xbtn" data-act="fExcel" data-m="${mid}">📊 Descargar Excel FC-SE</a>` : ''}<a class="btn ghost" href="#/" data-back data-back>Volver</a></div>${fichaTabs(mid, d, '')}
-  <div class="guide"><div class="rephead"><img src="logo-newell.png" alt="newell BRANDS"><div class="rt"><b>Ficha de consignación</b>${esc(hdrVal(d, m, 'registro'))} · Ed. ${esc(d.edicion || f.edition || 1)}<br>Planta de Sagunto</div></div>
+  <div class="guide"><div class="rephead"><span style="display:flex;align-items:center;gap:14px"><img src="logo-newell.png" alt="newell BRANDS"><img src="logo-lockloto.png" alt="LockLoto"></span><div class="rt"><b>Ficha de consignación</b>${esc(hdrVal(d, m, 'registro'))} · Ed. ${esc(d.edicion || f.edition || 1)}<br>Planta de Sagunto</div></div>
     <h1 style="margin-top:0">${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${f.status === 'completa' ? 'Ficha completa' : '⚠️ Borrador'}${d.fecha ? ' · ' + esc(d.fecha) : ''}</p>
     <div class="callout"><b>Si no se puede realizar o verificar el bloqueo de las fuentes de energía, NO CONTINÚE.</b> Notifique inmediatamente a su supervisor.</div>`;
   h += sec('Fase 1 · Antes de consignar', `<h3>Etapa 1 · Identificar energías</h3><table><tr><th>Energía</th><th>Valor</th></tr>${pres.map(k => `<tr><td>${ENERGY[k]}</td><td>${esc(d.energias[k].valor || '')}</td></tr>`).join('') || '<tr><td colspan="2">—</td></tr>'}</table>
