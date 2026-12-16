@@ -810,7 +810,7 @@ function parseLoto(X){const C=X.cells;const g=(r,c)=>clean(C[r+','+c]);const avi
   const ev=find(/^EVENTOS QUE REQUIEREN/i);L.eventos={cols:[],filas:[]};if(ev){const cols=rowCells(ev.r).filter(([c])=>c>1);L.eventos.cols=cols.map(([c,v])=>({label:v,k:enKey(v)}));
     block(ev.r).forEach(r=>{const n=g(r,1);if(!n)return;L.eventos.filas.push({n,marks:cols.map(([c])=>{for(let k=c-1;k<=c+1;k++)if(/x|✓|si|sí/i.test(g(r,k)))return true;return false;})});});}
   const mv=(r,c)=>{const v=C[r+','+c];if(v!=null&&clean(v)!=='')return clean(v);const m=(X.merges||[]).find(q=>r>=q.r1&&r<=q.r2&&c>=q.c1&&c<=q.c2);return m?clean(C[m.r1+','+m.c1]):'';};
-  const ex=find(/^Excepciones/i);L.excepciones=[];L.excCom=[];if(ex)block(ex.r).forEach(r=>{const v=g(r,1);if(v&&!/^Ed$/i.test(v)){L.excepciones.push(v);let cm='';for(let c=6;c<10&&!cm;c++)cm=mv(r,c);L.excCom.push(cm);}});
+  const ex=find(/^Excepciones/i);L.excepciones=[];L.excCom=[];L.excJoin=[];if(ex)block(ex.r).forEach(r=>{const v=g(r,1);if(v&&!/^Ed$/i.test(v)){L.excepciones.push(v);let cm='',jn=false;for(let c=6;c<10&&!cm;c++){cm=mv(r,c);if(cm){const m=(X.merges||[]).find(q=>r>=q.r1&&r<=q.r2&&c>=q.c1&&c<=q.c2);jn=!!(m&&m.r1<r&&L.excepciones.length>1);}}L.excJoin.push(jn);L.excCom.push(cm);}});
   const ed=find(/^Ed$/);L.historial=[];if(ed){const dc=ed.c+1,mc=ed.c+2;for(let r=ed.r+1;r<=X.maxR;r++){const e=g(r,ed.c);if(!e)continue;L.historial.push({ed:e,fecha:excelDate(C[r+','+dc]),mod:g(r,mc)});}}
   /* fotos por posición */
   const sec=r=>{let best=null;secRows.forEach(x=>{if(x<=r)best=x;});return best;};
@@ -890,7 +890,7 @@ function viewLoto(){const L=S.ficha&&S.ficha.loto;
   h+=`<div class="lstop"><span aria-hidden="true">⛔</span><span><b>IMPORTANTE:</b> ${esc(L.importante)}</span></div>`;
   h+=`<div class="lfase"><span class="num" style="background:#1D8A5B">3</span><h3>Desconsignación</h3></div><ol class="ldesc">${(L.desc||[]).map(d=>`<li><b>${esc(d.accion)}</b>${d.prec.length?`<ul>${d.prec.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}${d.aten?`<div class="note" style="margin-top:6px">${esc(d.aten)}</div>`:''}</li>`).join('')}</ol>`;
   const ex=L.excepciones||[];const sinEx=!ex.length||ex.every(v=>/sin excepci/i.test(v));
-  h+=`<div class="lfase"><span class="num" style="background:#696158">S</span><h3>Servicios menores · operario de producción</h3></div>${sinEx?`<div class="lstop"><span aria-hidden="true">⛔</span><span><b>Sin excepciones.</b> En esta máquina no hay servicios menores: cualquier intervención con protecciones retiradas requiere consignar.</span></div>`:`<ul class="ldesc">${ex.map((v,i)=>`<li>${esc(v)}${(L.excCom||[])[i]?`<br><small>${esc(L.excCom[i])}</small>`:''}</li>`).join('')}</ul>`}`;
+  h+=`<div class="lfase"><span class="num" style="background:#696158">S</span><h3>Servicios menores · operario de producción</h3></div>${sinEx?`<div class="lstop"><span aria-hidden="true">⛔</span><span><b>Sin excepciones.</b> En esta máquina no hay servicios menores: cualquier intervención con protecciones retiradas requiere consignar.</span></div>`:`<ul class="ldesc">${ex.map((v,i)=>`<li>${esc(v)}${(L.excCom||[])[i]&&!(L.excJoin||[])[i]?`<br><small>${esc(L.excCom[i])}</small>`:''}</li>`).join('')}</ul>`}`;
   h+=xvHTML();
   const xk=S.fichaId+'|'+(L.excel?L.excel.t:'');if(L.excel&&L.excel.partes&&(!S.xv||S.xv.key!==xk))setTimeout(loadXv,0);
   return h+'</div>';}
