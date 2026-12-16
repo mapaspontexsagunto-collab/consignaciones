@@ -6,23 +6,35 @@
  "scope": "./tecnicos.html",
  "display": "standalone",
  "orientation": "any",
- "background_color": "#111827",
+ "background_color": "#15803d",
  "theme_color": "#15803d",
  "icons": [
   {
+<<<<<<< HEAD
+   "src": "icon-tecnico-192.png?v=65",
+=======
    "src": "icon-tecnico-192.png?v=63",
+>>>>>>> origin/main
    "sizes": "192x192",
    "type": "image/png",
    "purpose": "any"
   },
   {
+<<<<<<< HEAD
+   "src": "icon-tecnico-512.png?v=65",
+=======
    "src": "icon-tecnico-512.png?v=63",
+>>>>>>> origin/main
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "any"
   },
   {
+<<<<<<< HEAD
+   "src": "icon-tecnico-512.png?v=65",
+=======
    "src": "icon-tecnico-512.png?v=63",
+>>>>>>> origin/main
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "maskable"
