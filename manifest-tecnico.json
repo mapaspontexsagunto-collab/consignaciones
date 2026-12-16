@@ -1,13 +1,13 @@
 {
  "id": "./tecnicos.html",
- "name": "Consignaciones Técnicos",
- "short_name": "Consignaciones",
+ "name": "LockLoto Técnico",
+ "short_name": "LockLoto Técnico",
  "start_url": "./tecnicos.html",
  "scope": "./tecnicos.html",
  "display": "standalone",
  "orientation": "any",
- "background_color": "#f4f6f9",
- "theme_color": "#298FC2",
+ "background_color": "#111827",
+ "theme_color": "#15803d",
  "icons": [
   {
    "src": "icon-tecnico-192.png",
