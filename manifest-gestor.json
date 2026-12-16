@@ -10,19 +10,31 @@
  "theme_color": "#1f2937",
  "icons": [
   {
+<<<<<<< HEAD
    "src": "icon-gestor-192.png?v=65",
+=======
+   "src": "icon-gestor-192.png?v=63",
+>>>>>>> origin/main
    "sizes": "192x192",
    "type": "image/png",
    "purpose": "any"
   },
   {
+<<<<<<< HEAD
    "src": "icon-gestor-512.png?v=65",
+=======
+   "src": "icon-gestor-512.png?v=63",
+>>>>>>> origin/main
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "any"
   },
   {
+<<<<<<< HEAD
    "src": "icon-gestor-512.png?v=65",
+=======
+   "src": "icon-gestor-512.png?v=63",
+>>>>>>> origin/main
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "maskable"
