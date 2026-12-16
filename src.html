@@ -810,16 +810,16 @@ const permCard = (p, hl) => `<a class="mc ${hl ? 'amber' : STATUS[p.status][1]}"
 let GD = null, GI = null;
 const guiaData = () => GD || (GD = guiaDataMake({sb:DEMO ? null : API.sbc, uid:ME && ME.id, role:ME && ME.role, local:DEMO, machines:S.machines}));
 const loadSheetJS = () => window.XLSX ? Promise.resolve() : new Promise(r => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = r; sc.onerror = r; document.head.appendChild(sc); });
-async function guiaShow(code, onSelect, view) {
+async function guiaShow(code, onSelect, view, maqId) {
   await loadSheetJS();
-  GI = guiaMount($('#guia'), {data:guiaData(), code, onSelect, view, solo:!onSelect, onTree:onSelect ? guiaTreeHook : null});
+  GI = guiaMount($('#guia'), {data:guiaData(), code, maqId, onSelect, view, solo:!onSelect, onTree:onSelect ? guiaTreeHook : null});
   return GI;
 }
 function vGuia(mid, view) {
   const m = machine(mid); if (!m) return render('<h1>Máquina no encontrada</h1>');
   document.body.classList.add('wide');
   render(`<p><a href="#/m/${mid}" data-back>← ${esc(m.name)}</a> &nbsp;·&nbsp; <a href="#/ficha/${mid}">📄 Procedimiento</a></p><div id="guia"></div>`);
-  guiaShow(m.code || '', null, view);
+  guiaShow(m.code || '', null, view, m.id);
 }
 const pubOv = (msg, err) => { let o = $('#pubov'); if (!o) { o = document.createElement('div'); o.id = 'pubov'; o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,40,70,.78);display:flex;align-items:center;justify-content:center;padding:20px'; document.body.appendChild(o); }
   o.innerHTML = `<div style="background:#fff;border-radius:16px;padding:22px;max-width:420px;text-align:center"><b style="font-size:18px">${err ? '⚠️ No se pudo actualizar la guía' : 'Actualizando la guía…'}</b><p style="margin:10px 0 0">${esc(msg)}</p>${err ? '<p style="margin:14px 0 0"><button class="btn" id="pubclose">Cerrar</button></p>' : '<p class="mut" style="margin:10px 0 0;font-size:13px">No cierres esta pantalla</p>'}</div>`;
@@ -833,7 +833,7 @@ function vAdminGuia(tabsHtml, sel) {
     $('#gbar').innerHTML = !m ? '<p class="mut" style="margin:0">Elige una máquina en el árbol para rellenar sus datos y actualizar la guía.</p>'
       : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b>${esc(m.name)}</b><small class="mut">${esc(m.code || '')}</small>${fichaBadge(f)}<span style="flex:1"></span><a class="btn sm green" href="#/admin/ficha/${m.id}">✏️ ${f ? 'Rellenar / editar datos' : 'Rellenar datos'}</a>${f ? `<a href="#" class="btn sm ghost" data-act="fPublish" data-m="${m.id}">📤 Actualizar guía</a>` : ''}</div>${f ? guiaBanner(m.id) : ''}`; };
   bar();
-  guiaShow(code(sel), c => { const m = S.machines.find(x => x.code === c); cur = m ? m.id : null; bar(); });
+  guiaShow(code(sel), c => { const m = S.machines.find(x => x.code === c); cur = m ? m.id : null; bar(); }, undefined, sel);
 }
 const groupedMachines = (ms, mrow, lockedFn) => {
   const T = {};
