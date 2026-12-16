@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Consignaciones · Gestión</title>
+<title>LockLoto · Gestión</title>
 <link rel="manifest" href="manifest-gestor.json">
-<meta name="theme-color" content="#298FC2">
+<meta name="theme-color" content="#1f2937">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Consignaciones">
@@ -15,9 +15,14 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font:17px/1.45 Arial,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:92px}
 a{color:var(--blue)}
-header{background:#fff;border-bottom:4px solid transparent;border-image:linear-gradient(90deg,#298FC2,#01405C) 1;padding:8px 14px 6px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+header{background:#1f2937;border-bottom:4px solid #f97316;padding:8px 14px 6px;color:#fff;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
 header .brand{display:flex;align-items:center;gap:10px;font-weight:700}
 header .brand img{height:34px;width:auto;display:block}
+header .brand .lg{background:#fff;border-radius:9px;padding:3px;display:flex}header .brand .lg svg{width:30px;height:30px}
+header .brand .nm{display:flex;flex-direction:column;line-height:1.1;font-size:17px}header .brand .nm small{font-size:11px;letter-spacing:2px;opacity:.9;font-weight:400}
+header .who,header .who *,header .brand small{color:#fff}header .who a[data-act=switchView]{color:var(--ink)}header .who a[data-act=logout]{color:#fff!important;opacity:.9}
+.lglogin{text-align:center;margin:6px 0 14px}.lglogin svg{width:96px;height:96px}.lglogin b{display:block;font-size:30px;color:#1f2937;letter-spacing:-1px}.lglogin b i{font-style:normal;color:#f97316}.lglogin small{display:block;letter-spacing:2px;text-transform:uppercase;color:var(--mut)}
+.li svg{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
 header .brand .bt{font-weight:700;text-transform:uppercase;font-size:12px;line-height:1.2;color:var(--blue);border-left:1px solid var(--line);padding-left:10px}
 header .who{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--mut)}
 header .who a{text-decoration:none;color:var(--mut)}
@@ -2244,8 +2249,10 @@ async function poll() {
 setInterval(poll, 20000);
 
 /* ===================== NAVEGACION ===================== */
+const LK = (k = '#f97316', ink = '#1f2937', cut = '#fff') => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M28 48V34a22 22 0 0 1 44 0v14" fill="none" stroke="${k}" stroke-width="11"/><rect x="14" y="46" width="72" height="48" rx="12" fill="${k}"/><circle cx="50" cy="64" r="6.5" fill="${ink}"/><path d="M46 66l-2 15h12l-2-15z" fill="${ink}"/><g fill="${cut}"><path d="M18 90l9-9h8l-9 9z"/><path d="M38 90l9-9h8l-9 9z"/><path d="M58 90l9-9h8l-9 9z"/></g></svg>`;
+const loginLogo = () => `<div class="lglogin">${LK()}<b>Lock<i>Loto</i></b><small>${G() ? 'Gestión' : 'Técnicos'} · Consignaciones LOTO</small></div>`;
 function renderTop() {
-  const brand = `<img src="logo-newell.png" alt="newell BRANDS"><span class="bt">Consignaciones<br>${G() ? 'Gestión' : 'Técnicos'}</span>`;
+  const brand = `<span class="lg">${LK()}</span><span class="nm"><b>LockLoto</b><small>${G() ? 'GESTIÓN' : 'TÉCNICOS'}</small></span>`;
   $('#top').innerHTML = `<span class="brand">${brand}${DEMO ? ' <small>(demo)</small>' : ''}</span>` + (ME || MODE === 'demo' ? `<span class="who">${ME ? '<a href="#/" id="bell">🔔<b id="bn" style="display:none"></b></a>' : ''}${MODE === 'demo' ? `<a href="#" data-act="switchView" style="background:#e8ecf1;border-radius:8px;padding:6px 8px;color:var(--ink)">🔁 ${G() ? 'Ver como técnico' : 'Ver como responsable'}</a>` : ''}${ME && G() ? `<span style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2"><b>${esc(ME.full_name)}</b><br><small>${ROLE[ME.role]}</small></span>` : ''}${ME && (G() || !DEMO) ? '<a href="#" data-act="logout">Salir</a>' : ''}</span>` : '');
   const h = location.hash || '#/';
   const on = k => (k === 'home' ? (h === '#/' || h === '' || /^#\/(m|z|e|nuevo)\//.test(h)) : k === 'scan' ? h === '#/scan' : k === 'perm' ? /^#\/(permisos|p\/)/.test(h) : /^#\/(admin|etiquetas)/.test(h)) ? 'on' : '';
@@ -2318,13 +2325,13 @@ function vLogin() {
     return;
   }
   if (!G()) {
-    render(`<h1>Técnicos</h1><form class="card" id="lf">${CFG.EMAIL_TECNICOS ? '' : '<div class="fld"><label>Correo de acceso</label><input id="em" type="email" required></div>'}
+    render(loginLogo() + `<h1>Técnicos</h1><form class="card" id="lf">${CFG.EMAIL_TECNICOS ? '' : '<div class="fld"><label>Correo de acceso</label><input id="em" type="email" required></div>'}
       <div class="fld"><label>Código de acceso</label><input id="pw" type="password" required autocomplete="current-password"></div>
       <button class="btn big">Entrar</button><small>Pídelo al responsable. Se queda guardado en este móvil.</small></form>`);
     $('#lf').onsubmit = ev => { ev.preventDefault(); run(async () => { await API.login(CFG.EMAIL_TECNICOS || $('#em').value.trim(), $('#pw').value); route(); }); };
     return;
   }
-  render(`<h1>Acceso responsables</h1><form class="card" id="lf">
+  render(loginLogo() + `<h1>Acceso responsables</h1><form class="card" id="lf">
     <div class="fld"><label>Correo</label><input id="em" type="email" required autocomplete="username"></div>
     <div class="fld"><label>Contraseña</label><input id="pw" type="password" required autocomplete="current-password"></div>
     <button class="btn big">Entrar</button></form>${DEMO ? '' : '<p style="text-align:center"><a href="#" data-act="signup">Crear cuenta (responsables dados de alta por el administrador)</a></p>'}`);
@@ -2885,7 +2892,7 @@ function vFichaView(mid, tab) {
   h += sec('Fase 3 · Desconsignación (etapa 9)', ul([{n:'Devolver el equipo a su condición inicial', d:'Retirar herramientas y elementos de mantenimiento; eliminar el material de consignación; retirar los carteles; asegurar que no hay nadie cerca en la puesta en marcha. Antes de dar corriente, informar de la finalización de los trabajos a las partes involucradas.'}, {n:'Probar el buen funcionamiento', d:'Asegurar que todos los dispositivos de seguridad funcionan y evaluar el estado de la máquina. Si no, empezar de nuevo con el procedimiento de consignación.'}]));
   h += sec('Eventos que requieren consignación (LOTO)', evTable(d, pres)) + sec('Excepciones para tareas de servicio menor', ul((d.excepciones || []).map((t, i) => (d.excCom || [])[i] && !(d.excJoin || [])[i] ? {n:t, d:d.excCom[i]} : t)));
   if (d.excel && d.excel.path) h += `<div class="card noprint" style="margin-top:14px"><b>📎 Documento oficial · Excel</b><br><small>${esc(d.excel.name)} · edición ${esc(d.excel.ed || '')} · subido ${esc(d.excel.fecha || '')}</small><div class="btns" style="margin:8px 0 0"><a href="#" class="btn sm ghost" data-act="dlDoc" data-p="${esc(d.excel.path)}" data-n="${esc(d.excel.name)}">⬇ Descargar Excel original</a></div>${(d.excelHist || []).length ? `<details style="margin-top:8px"><summary>Ediciones anteriores (${d.excelHist.length})</summary>${d.excelHist.map(x => `<p style="margin:4px 0"><small>${esc(x.name)} · ed. ${esc(x.ed || '')} · ${esc(x.fecha || '')} <a href="#" data-act="dlDoc" data-p="${esc(x.path)}" data-n="${esc(x.name)}">descargar</a></small></p>`).join('')}</details>` : ''}</div>`;
-  h += `<div class="repfoot">Redacta: ${esc(hdrVal(d, m, 'redactor') || '—')} · Verifica: ${esc(hdrVal(d, m, 'verificador'))} · Aprueba: ${esc(hdrVal(d, m, 'aprobador'))}. Newell Brands · Mapa Spontex Sagunto.</div></div>`;
+  h += `<div class="repfoot">Redacta: ${esc(hdrVal(d, m, 'redactor') || '—')} · Verifica: ${esc(hdrVal(d, m, 'verificador'))} · Aprueba: ${esc(hdrVal(d, m, 'aprobador'))}. Newell Brands · Planta de Sagunto.</div></div>`;
   render(h);
 }
 
@@ -3637,7 +3644,7 @@ async function vParte(id) {
     <h2>Desconsignación</h2><table><tr><td>${uw.same === false ? '☐' : '☑'} Desconsigna el mismo técnico que consignó<br>${uw.same === false ? '☑' : '☐'} Desconsigna un técnico distinto${uw.same === false ? ' · Motivo: ' + esc(uw.reason || '') : ''}</td></tr></table>
     ${p.reject_reason ? `<p><b>Motivo (rechazo/no validación):</b> ${esc(p.reject_reason)}</p>` : ''}
     <h2>Historial</h2><table>${events.map(e => `<tr><td style="width:22%">${fmt(e.at)}</td><td>${esc(e.by_name || '')}</td><td>${e.to_status ? '<b>' + esc(STATUS[e.to_status][0]) + '</b> ' : ''}${esc(e.note || '')}</td></tr>`).join('')}</table>
-    <div class="repfoot">Newell Brands · Mapa Spontex Sagunto · Registro de consignación ${code(p)}. Documento generado desde la aplicación; el histórico es inalterable.</div>
+    <div class="repfoot">Newell Brands · Planta de Sagunto · Registro de consignación ${code(p)}. Documento generado desde la aplicación; el histórico es inalterable.</div>
   </div>`);
 }
 
@@ -3651,7 +3658,7 @@ function vLabels() {
     <div class="noprint"><div class="fld"><input id="lsearch" type="search" placeholder="🔎 Buscar máquina, zona o equipo…"></div><div class="btns" style="margin:0 0 8px"><a href="#" class="btn ghost sm" data-act="lAll" data-v="1">Marcar visibles</a><a href="#" class="btn ghost sm" data-act="lAll" data-v="0">Quitar marcas</a><span id="lcount" class="mut" style="align-self:center"></span></div></div>
     ${bad ? `<div class="banner amber noprint" style="font-size:15px;text-align:left">⚠️ Estás abriendo la app como archivo local: los QR apuntarían a tu ordenador y no funcionarían en otros móviles. Aloja las páginas en una dirección web y escribe la de técnicos en config.js.</div>` : ''}
     <p class="noprint mut">QR de <b>máquina</b>, <b>zona</b> y <b>equipo</b>. El de equipo abre directamente la solicitud de consignación de ese equipo.</p>
-    <div class="grid">${items.map((it, i) => `<div class="lab" data-s="${esc((it.t + ' ' + it.s).toLowerCase())}"><label class="noprint lsel"><input type="checkbox" class="lchk"> imprimir</label><div class="qr" id="q${i}"></div><div class="ln">${esc(it.t)}<div class="ls">${esc(it.s)}</div></div><div class="li">Instrucciones consignación de energías peligrosas</div></div>`).join('')}</div>`);
+    <div class="grid">${items.map((it, i) => `<div class="lab" data-s="${esc((it.t + ' ' + it.s).toLowerCase())}"><label class="noprint lsel"><input type="checkbox" class="lchk"> imprimir</label><div class="qr" id="q${i}"></div><div class="ln">${esc(it.t)}<div class="ls">${esc(it.s)}</div></div><div class="li">${LK('#fff', '#d4141c', '#d4141c')}Instrucciones consignación de energías peligrosas</div></div>`).join('')}</div>`);
   items.forEach((it, i) => { if (typeof QRCode !== 'undefined') new QRCode($('#q' + i), {text:techBase() + it.u, width:150, height:150}); else $('#q' + i).textContent = techBase() + it.u; });
   const cnt = () => { const n = $$('.lchk:checked').length; $('#lcount').textContent = n ? n + ' marcada(s)' : 'Ninguna marcada'; $$('.lab').forEach(l => l.classList.toggle('sel', l.querySelector('.lchk').checked)); };
   $$('.lchk').forEach(c => c.onchange = cnt); cnt();
