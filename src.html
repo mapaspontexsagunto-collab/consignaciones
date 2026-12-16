@@ -18,10 +18,10 @@ a{color:var(--blue)}
 header{background:__THEME__;border-bottom:4px solid #f97316;padding:8px 14px 6px;color:#fff;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
 header .brand{display:flex;align-items:center;gap:10px;font-weight:700}
 header .brand img{height:34px;width:auto;display:block}
-header .brand .lg{background:#fff;border-radius:9px;padding:3px;display:flex}header .brand .lg svg{width:30px;height:30px}
+header .brand .lg{background:#fff;border-radius:9px;padding:3px 6px;display:flex}header .brand .lg img{height:34px;width:auto}
 header .brand .nm{display:flex;flex-direction:column;line-height:1.1;font-size:17px}header .brand .nm small{font-size:11px;letter-spacing:2px;opacity:.9;font-weight:400}
 header .who,header .who *,header .brand small{color:#fff}header .who a[data-act=switchView]{color:var(--ink)}header .who a[data-act=logout]{color:#fff!important;opacity:.9}
-.lglogin{text-align:center;margin:6px 0 14px}.lglogin svg{width:96px;height:96px}.lglogin b{display:block;font-size:30px;color:#1f2937;letter-spacing:-1px}.lglogin b i{font-style:normal;color:#f97316}.lglogin small{display:block;letter-spacing:2px;text-transform:uppercase;color:var(--mut)}
+.lglogin{text-align:center;margin:6px 0 14px}.lglogin img{width:min(78%,340px);height:auto}.lglogin b{display:block;font-size:30px;color:#1f2937;letter-spacing:-1px}.lglogin b i{font-style:normal;color:#f97316}.lglogin small{display:block;letter-spacing:2px;text-transform:uppercase;color:var(--mut)}
 .li svg{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
 header .brand .bt{font-weight:700;text-transform:uppercase;font-size:12px;line-height:1.2;color:var(--blue);border-left:1px solid var(--line);padding-left:10px}
 header .who{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--mut)}
@@ -698,9 +698,9 @@ setInterval(poll, 20000);
 
 /* ===================== NAVEGACION ===================== */
 const LK = (k = '#f97316', ink = '#1f2937', cut = '#fff') => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M28 48V34a22 22 0 0 1 44 0v14" fill="none" stroke="${k}" stroke-width="11"/><rect x="14" y="46" width="72" height="48" rx="12" fill="${k}"/><circle cx="50" cy="64" r="6.5" fill="${ink}"/><path d="M46 66l-2 15h12l-2-15z" fill="${ink}"/><g fill="${cut}"><path d="M18 90l9-9h8l-9 9z"/><path d="M38 90l9-9h8l-9 9z"/><path d="M58 90l9-9h8l-9 9z"/></g></svg>`;
-const loginLogo = () => `<div class="lglogin">${LK()}<b>Lock<i>Loto</i></b><small>${G() ? 'Gestión' : 'Técnicos'} · Consignaciones LOTO</small></div>`;
+const loginLogo = () => `<div class="lglogin"><img src="logo-lockloto.png" alt="LockLoto"><small>${G() ? 'Gestión' : 'Técnicos'} · Consignaciones LOTO</small></div>`;
 function renderTop() {
-  const brand = `<span class="lg">${LK()}</span><span class="nm"><b>LockLoto</b><small>${G() ? 'GESTIÓN' : 'TÉCNICOS'}</small></span>`;
+  const brand = `<span class="lg"><img src="logo-simbolo.png" alt=""></span><span class="nm"><b>LockLoto</b><small>${G() ? 'GESTIÓN' : 'TÉCNICOS'}</small></span>`;
   $('#top').innerHTML = `<span class="brand">${brand}${DEMO ? ' <small>(demo)</small>' : ''}</span>` + (ME || MODE === 'demo' ? `<span class="who">${ME ? '<a href="#/" id="bell">🔔<b id="bn" style="display:none"></b></a>' : ''}${MODE === 'demo' ? `<a href="#" data-act="switchView" style="background:#e8ecf1;border-radius:8px;padding:6px 8px;color:var(--ink)">🔁 ${G() ? 'Ver como técnico' : 'Ver como responsable'}</a>` : ''}${ME && G() ? `<span style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2"><b>${esc(ME.full_name)}</b><br><small>${ROLE[ME.role]}</small></span>` : ''}${ME && (G() || !DEMO) ? '<a href="#" data-act="logout">Salir</a>' : ''}</span>` : '');
   const h = location.hash || '#/';
   const on = k => (k === 'home' ? (h === '#/' || h === '' || /^#\/(m|z|e|nuevo)\//.test(h)) : k === 'scan' ? h === '#/scan' : k === 'perm' ? /^#\/(permisos|p\/)/.test(h) : /^#\/(admin|etiquetas)/.test(h)) ? 'on' : '';
