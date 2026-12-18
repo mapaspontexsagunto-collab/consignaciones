@@ -32,12 +32,13 @@ recursos/                                   Lo que carga la aplicación
 
 base-de-datos/                              Supabase (se ejecutan a mano en el SQL Editor)
   schema.sql                                Esquema inicial
-  migraciones/                              migracion_v3 … v9, en orden
+  migraciones/                              migracion_v3 … v10, en orden
   importaciones/                            Cargas de datos ya realizadas
   mantenimiento/                            Scripts de limpieza
   funciones/notify.ts                       Función de avisos
+  funciones/simplificar-imagen.ts           Función de IA de imágenes (✨ Con IA)
 
-documentacion/                              Guías (avisos con Power Automate)
+documentacion/                              Guías (avisos con Power Automate, IA de imágenes)
 ```
 
 ## Cómo se trabaja

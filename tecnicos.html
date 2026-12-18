@@ -603,6 +603,18 @@ function guiaDataMake(env) {
       return {id};
     }
   };
+  const ai = {   // limpia una foto con IA (función de Supabase 'simplificar-imagen'); solo administradores
+    async convert(file, kind) {
+      const blob = await downscale(file, 1600, 0.88);
+      if (LOCAL) return {blob, demo:true};   // en la demo no hay IA: devuelve la misma foto para probar el flujo
+      const fd = new FormData(); fd.append('image', new File([blob], 'foto.jpg', {type:'image/jpeg'})); fd.append('kind', kind);
+      const {data, error} = await sb.functions.invoke('simplificar-imagen', {body:fd});
+      if (error) { let m = error.message || 'No se pudo conectar con la función.'; try { const j = await error.context.json(); if (j && j.error) m = j.error; } catch (e) {} throw new Error(m); }
+      if (!data || !data.b64) throw new Error((data && data.error) || 'La IA no devolvió ninguna imagen.');
+      const bin = atob(data.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      return {blob:new Blob([u], {type:'image/png'})};
+    }
+  };
   const blobUrl = async id => {
     if (LOCAL) return mem.has(id) ? URL.createObjectURL(mem.get(id)) : null;
     const c = signed.get(id); if (c && Date.now() - c.t < 50 * 60e3) return c.u;
@@ -649,6 +661,7 @@ function guiaDataMake(env) {
       if (name === 'db') return db;
       if (name === 'user') return user;
       if (name === 'assets') return assets;
+      if (name === 'ai') return ai;
       if (name === 'downloads') return dl;
       throw new Error('no disponible');
     },
@@ -1069,7 +1082,7 @@ const EN={
 };
 const LOCKI='<path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linejoin="round"/>';
 S.view='dibujo';S.vi=0;S.pt=null;S.ptEdit=false;S.vdraft=null;S.vErr='';S.confirmVdel=false;
-let ASSETS=null;
+let ASSETS=null,AI=null;
 const okImg=u=>/^\/_blob\/[A-Za-z0-9_\-.%]+$/.test(String(u||''))||/^https:\/\//.test(String(u||''));
 function vistas(){return S.vdraft||(S.ficha&&Array.isArray(S.ficha.vistas)?S.ficha.vistas:[]);}
 function allPts(){return vistas().flatMap(v=>(Array.isArray(v.puntos)?v.puntos:[]).map(p=>({...p,_v:v})));}
@@ -1244,7 +1257,7 @@ function imagesHTMLBase(){if(!S.canEdit||S.draft||S.ptEdit)return '';
   const open=S.imgOpen!==null?S.imgOpen:reqDone<req;
   let h=`<div class="imgs"><button class="imgs-h" type="button" data-a="imgtog" aria-expanded="${open}"><b>Imágenes y documentos</b><span class="pill ${reqDone<req?'warn':'ok'}">${done} de ${SLOTS.length}${reqDone<req?' · faltan '+(req-reqDone)+' obligatorias':''}</span><span aria-hidden="true">${open?'▴':'▾'}</span></button>`;
   if(open){h+=`<p class="hint3" style="margin:0">Sube los dibujos ya convertidos. Después podrás marcar encima los puntos de peligro y el candado.</p><ul class="slots">`+SLOTS.map(([k,l,r])=>{const img=slotImg(k);const busy=S.upBusy===k;
-      return `<li><span class="st ${img?'ok':''}" aria-hidden="true">${img?'✓':''}</span>${img&&okImg(img)?`<img src="${esc(img)}" alt="">`:'<span class="ph" aria-hidden="true"></span>'}<span class="lb"><b>${esc(l)}</b><span>${img?'Subida':(r?'Pendiente':'Opcional')}</span></span><button class="btn sm ${img?'':'primary'}" type="button" data-a="upslot" data-k="${k}" ${busy||!ASSETS?'disabled':''}>${busy?'Subiendo…':img?'Cambiar':'Subir'}</button></li>`;}).join('')+'</ul>';
+      return `<li><span class="st ${img?'ok':''}" aria-hidden="true">${img?'✓':''}</span>${img&&okImg(img)?`<img src="${esc(img)}" alt="">`:'<span class="ph" aria-hidden="true"></span>'}<span class="lb"><b>${esc(l)}</b><span>${img?'Subida':(r?'Pendiente':'Opcional')}</span></span><button class="btn sm ${img?'':'primary'}" type="button" data-a="upslot" data-k="${k}" ${busy||!ASSETS?'disabled':''}>${busy?'Subiendo…':img?'Cambiar':'Subir'}</button>${AI?`<button class="btn sm" type="button" data-a="upai" data-k="${k}" ${busy||!ASSETS?'disabled':''} title="Haz o elige una foto y la IA la deja limpia sobre fondo blanco">✨ Con IA</button>`:''}</li>`;}).join('')+'</ul>'+(AI?'<p class="hint3" style="margin:6px 0 0">✨ <b>Con IA</b>: haz la foto (o elígela de la galería) y se convierte en una imagen limpia y realista sobre fondo blanco. Revisa siempre que no falte ni sobre ningún aparato.</p>':'');
     if(!ASSETS)h+='<p class="err" style="margin:0">Subir imágenes no está disponible en esta vista. Abre la app desde claude.ai con tu cuenta.</p>';}
   return h+'</div>';}
 async function ensureFicha(id){if(S.ficha&&S.fichaId===id)return true;const n=S.nodes[id];const me=USER?await USER.id():null;
@@ -1268,7 +1281,25 @@ async function uploadSlot(k,f){const id=S.sel;if(!f||!ASSETS||!id)return;if(f.si
   S.upBusy=null;renderMain();renderSide();}
 on(document,'click',ev=>{const t=ev.target.closest&&ev.target.closest('[data-a]');if(!t)return;
   if(t.dataset.a==='imgtog'){const cur=t.getAttribute('aria-expanded')==='true';S.imgOpen=!cur;renderMain();return;}
-  if(t.dataset.a==='upslot'){S.upSlot=t.dataset.k;$('#slotimg').click();}});
+  if(t.dataset.a==='upslot'){S.upSlot=t.dataset.k;$('#slotimg').click();return;}
+  if(t.dataset.a==='upai'){const k=t.dataset.k,i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>{const f=i.files[0];if(f)aiFlow(k,f);};i.click();}});
+async function aiFlow(k,f){if(!AI||!ASSETS)return;if(f.size>25*1024*1024){toast('La foto pesa demasiado.');return;}
+  const nm=(SLOTS.find(s=>s[0]===k)||[])[1]||k,orig=URL.createObjectURL(f);let ov=document.getElementById('aiov');if(ov)ov.remove();ov=document.createElement('div');ov.id='aiov';
+  ov.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,30,50,.82);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto';document.body.appendChild(ov);
+  const box=h=>{ov.innerHTML=`<div style="background:#fff;border-radius:16px;padding:18px;max-width:900px;width:100%;margin:auto;color:#222">${h}</div>`;};
+  const close=()=>{ov.remove();URL.revokeObjectURL(orig);};
+  const run=async()=>{box(`<b style="font-size:18px">✨ Limpiando la imagen con IA…</b><p style="margin:10px 0 0">${esc(nm)}. Tarda entre 20 y 90 segundos. No cierres esta ventana.</p><p style="margin:12px 0 0"><button class="btn sm" id="ai-x" type="button">Cancelar</button></p>`);
+    let cancel=false;document.getElementById('ai-x').onclick=()=>{cancel=true;close();};
+    try{const r=await AI.convert(f,k);if(cancel)return;const url=URL.createObjectURL(r.blob);
+      box(`<b style="font-size:18px">✨ ${esc(nm)}</b>${r.demo?'<p class="hint3" style="margin:6px 0">Modo demo: aquí no hay IA, se muestra la misma foto para probar el proceso.</p>':''}<p style="margin:6px 0 10px;color:#a05a00"><b>Revisa el resultado:</b> la IA puede cambiar detalles. Comprueba que están todos los aparatos, interruptores y rótulos, y que ninguno se ha movido o inventado.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><figure style="flex:1;min-width:240px;margin:0"><figcaption><b>Foto original</b></figcaption><img src="${orig}" alt="" style="width:100%;border:1px solid #ccc;border-radius:8px;background:#fff"></figure><figure style="flex:1;min-width:240px;margin:0"><figcaption><b>Imagen limpia (IA)</b></figcaption><img src="${url}" alt="" style="width:100%;border:1px solid #ccc;border-radius:8px;background:#fff"></figure></div>
+        <p style="margin:14px 0 0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="ai-ok" type="button">✔ Usar la imagen limpia</button><button class="btn" id="ai-re" type="button">↻ Repetir</button><button class="btn" id="ai-or" type="button">Usar la foto original</button><button class="btn" id="ai-no" type="button">Descartar</button></p>`);
+      document.getElementById('ai-ok').onclick=()=>{close();uploadSlot(k,new File([r.blob],'ia.png',{type:'image/png'}));};
+      document.getElementById('ai-or').onclick=()=>{close();uploadSlot(k,f);};
+      document.getElementById('ai-re').onclick=run;document.getElementById('ai-no').onclick=close;}
+    catch(e){if(cancel)return;box(`<b style="font-size:18px">⚠️ No se pudo limpiar la imagen</b><p style="margin:10px 0 0">${esc(e&&e.message||'Error desconocido')}</p><p style="margin:14px 0 0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="ai-re" type="button">↻ Reintentar</button><button class="btn" id="ai-or" type="button">Usar la foto original</button><button class="btn" id="ai-no" type="button">Cerrar</button></p>`);
+      document.getElementById('ai-re').onclick=run;document.getElementById('ai-or').onclick=()=>{close();uploadSlot(k,f);};document.getElementById('ai-no').onclick=close;}};
+  run();}
 $('#slotimg').addEventListener('change',ev=>{const f=ev.target.files[0];ev.target.value='';if(f&&S.upSlot)uploadSlot(S.upSlot,f);});
 
 /* ================= SIDE ================= */
@@ -1704,7 +1735,7 @@ async function saveImgCopy(file,id){}
 (async()=>{
   try{dl=await claude.use('downloads');}catch(e){dl=null;}
   try{const u=await claude.use('user');USER=u;S.canEdit=u?await u.canEdit():false;}catch(e){S.canEdit=false;}
-  if(S.canEdit){try{ASSETS=await claude.use('assets');}catch(e){ASSETS=null;}}
+  if(S.canEdit){try{ASSETS=await claude.use('assets');}catch(e){ASSETS=null;}try{AI=await claude.use('ai');}catch(e){AI=null;}}
   try{db=await claude.use('db');}catch(e){db=null;}
   if(!db){$('#status').textContent='Sin acceso';const e=claude.err();$('#tree').innerHTML='<div class="skel">'+(e==='inactive'?'Tu cuenta no está activada.':'No se pueden cargar los datos. Comprueba que se ha ejecutado migracion_v6.sql en Supabase.')+'</div>';renderTreeTools();return;}
   db.collection('nodos').limit(1000).onSnapshot(snap=>{if(!$('#status'))return;const nn={};snap.docs.forEach(d=>{const v=d.data();if(v)nn[d.id]={id:d.id,...v};});S.nodes=nn;index();

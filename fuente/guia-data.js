@@ -86,6 +86,18 @@ function guiaDataMake(env) {
       return {id};
     }
   };
+  const ai = {   // limpia una foto con IA (función de Supabase 'simplificar-imagen'); solo administradores
+    async convert(file, kind) {
+      const blob = await downscale(file, 1600, 0.88);
+      if (LOCAL) return {blob, demo:true};   // en la demo no hay IA: devuelve la misma foto para probar el flujo
+      const fd = new FormData(); fd.append('image', new File([blob], 'foto.jpg', {type:'image/jpeg'})); fd.append('kind', kind);
+      const {data, error} = await sb.functions.invoke('simplificar-imagen', {body:fd});
+      if (error) { let m = error.message || 'No se pudo conectar con la función.'; try { const j = await error.context.json(); if (j && j.error) m = j.error; } catch (e) {} throw new Error(m); }
+      if (!data || !data.b64) throw new Error((data && data.error) || 'La IA no devolvió ninguna imagen.');
+      const bin = atob(data.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      return {blob:new Blob([u], {type:'image/png'})};
+    }
+  };
   const blobUrl = async id => {
     if (LOCAL) return mem.has(id) ? URL.createObjectURL(mem.get(id)) : null;
     const c = signed.get(id); if (c && Date.now() - c.t < 50 * 60e3) return c.u;
@@ -132,6 +144,7 @@ function guiaDataMake(env) {
       if (name === 'db') return db;
       if (name === 'user') return user;
       if (name === 'assets') return assets;
+      if (name === 'ai') return ai;
       if (name === 'downloads') return dl;
       throw new Error('no disponible');
     },
