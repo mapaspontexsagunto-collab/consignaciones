@@ -98,6 +98,15 @@ function guiaDataMake(env) {
       return {blob:new Blob([u], {type:'image/png'})};
     }
   };
+  ai.detect = async file => {   // propone los aparatos de un cuadro abierto: [{cod,nombre,tipo,b:[x1,y1,x2,y2]}] en 0..1000
+    const blob = await downscale(file, 1600, 0.88);
+    if (LOCAL) return {demo:true, aparatos:[{cod:'QM1', nombre:'Magnetotérmico general', tipo:'proteccion', b:[80, 90, 300, 330]}, {cod:'KM1', nombre:'Contactor', tipo:'maniobra', b:[400, 400, 620, 640]}]};
+    const fd = new FormData(); fd.append('image', new File([blob], 'cuadro.jpg', {type:'image/jpeg'})); fd.append('kind', 'detectar');
+    const {data, error} = await sb.functions.invoke('simplificar-imagen', {body:fd});
+    if (error) { let m = error.message || 'No se pudo conectar con la función.'; try { const j = await error.context.json(); if (j && j.error) m = j.error; } catch (e) {} throw new Error(m); }
+    if (!data || !Array.isArray(data.aparatos)) throw new Error((data && data.error) || 'La IA no devolvió aparatos.');
+    return data;
+  };
   const blobUrl = async id => {
     if (LOCAL) return mem.has(id) ? URL.createObjectURL(mem.get(id)) : null;
     const c = signed.get(id); if (c && Date.now() - c.t < 50 * 60e3) return c.u;
