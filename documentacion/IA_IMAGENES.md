@@ -9,6 +9,13 @@ En el móvil permite hacer la foto en el momento o elegirla de la galería.
 La app muestra la foto original y la imagen limpia; hay que **revisar** que no falte ni sobre ningún aparato y pulsar
 «Usar la imagen limpia» (o «Repetir», «Usar la foto original», «Descartar»).
 
+## Usar Gemini (Google) en vez de OpenAI
+- Crea una clave en Google AI Studio y guárdala en Supabase → Edge Functions → Secrets como `GEMINI_API_KEY`
+  (solo ahí, nunca en el chat ni en el código). Con ella la función usa Gemini automáticamente.
+- Opcionales: `IA_PROVEEDOR` (`gemini` | `openai`), `IA_MODELO_GEMINI` (por defecto `gemini-2.5-flash-image`),
+  `IA_MODELO_GEMINI_VISION` (por defecto `gemini-2.5-flash`, para «Detectar con IA»).
+- Después de actualizar el archivo, vuelve a pegarlo en la función y pulsa Deploy.
+
 ## Marcar los aparatos del cuadro
 Fichas → máquina → pestaña **Cuadro** (con la foto del cuadro abierto subida):
 - **✏️ Marcar aparatos:** arrastra un recuadro sobre cada aparato; después le pones código, nombre y tipo y

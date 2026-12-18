@@ -18,6 +18,10 @@
 //       IA_MODELO           modelo de imágenes (gpt-image-1)
 //       IA_CALIDAD          low | medium | high (low: más rápida)
 //       IA_FIDELIDAD        low | high (low)
+//       GEMINI_API_KEY      (alternativa a OpenAI) clave de Google AI Studio; con ella se usa Gemini
+//       IA_PROVEEDOR        gemini | openai (por defecto gemini si existe GEMINI_API_KEY)
+//       IA_MODELO_GEMINI    modelo de imagen de Gemini (gemini-2.5-flash-image)
+//       IA_MODELO_GEMINI_VISION  modelo para detectar aparatos (gemini-2.5-flash)
 //       IA_MODELO_VISION    modelo para «Detectar con IA» los aparatos del cuadro (gpt-4.1)
 //  4) En la cuenta de OpenAI, el modelo de imágenes puede pedir "Verificar organización".
 //
@@ -33,6 +37,14 @@ const CORS = {
 };
 const json = (o: unknown, status = 200) =>
   new Response(JSON.stringify(o), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+const PROMPT_DET =
+  'This is a photo of an open electrical control cabinet. List EVERY individual device you can see ' +
+  '(main isolator, circuit breakers, motor protectors, contactors, relays, PLC, drives/inverters, power supplies, ' +
+  'terminal blocks, sockets, etc.). Group consecutive identical poles of one breaker as ONE device. ' +
+  'Answer ONLY JSON: {"aparatos":[{"cod":"short label printed on it or empty","nombre":"what it is, in Spanish","tipo":"seccionador|proteccion|maniobra|control|fuente|accionamiento|bornas","b":[x1,y1,x2,y2]}]} ' +
+  'where b is the bounding box in coordinates from 0 to 1000 relative to the image width and height (x right, y down). ' +
+  'Do not invent devices that are not visible.';
 
 const BASE =
   'Edit this real industrial photograph into a clean, realistic catalogue-style image. ' +
@@ -85,7 +97,10 @@ Deno.serve(async (req: Request) => {
   try {
     const URL_ = Deno.env.get('SUPABASE_URL')!, SRV = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const ANON = Deno.env.get('SUPABASE_ANON_KEY') || SRV, KEY = Deno.env.get('OPENAI_API_KEY');
-    if (!KEY) return json({ error: 'Falta configurar OPENAI_API_KEY en Supabase (Edge Functions > Secrets).' }, 500);
+    const GKEY = Deno.env.get('GEMINI_API_KEY');
+    const PROV = (Deno.env.get('IA_PROVEEDOR') || (GKEY ? 'gemini' : 'openai')).toLowerCase();   // gemini | openai
+    if (PROV === 'gemini' && !GKEY) return json({ error: 'Falta configurar GEMINI_API_KEY en Supabase (Edge Functions > Secrets).' }, 500);
+    if (PROV !== 'gemini' && !KEY) return json({ error: 'Falta configurar OPENAI_API_KEY en Supabase (Edge Functions > Secrets).' }, 500);
 
     // 1) sesión
     const tk = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
@@ -123,17 +138,27 @@ Deno.serve(async (req: Request) => {
     if (kind === 'detectar') {
       let bs = ''; for (let i = 0; i < bytes.length; i += 0x8000) bs += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
       const b64 = btoa(bs);
+      if (PROV === 'gemini') {
+        const gm = Deno.env.get('IA_MODELO_GEMINI_VISION') || 'gemini-2.5-flash';
+        const gr = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gm}:generateContent`, {
+          method: 'POST', headers: { 'x-goog-api-key': GKEY!, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(120000),
+          body: JSON.stringify({ contents: [{ parts: [{ text: PROMPT_DET }, { inline_data: { mime_type: bytes[0] === 0x89 ? 'image/png' : 'image/jpeg', data: b64 } }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0 } }),
+        });
+        const gj = await gr.json().catch(() => ({}));
+        if (!gr.ok) return json({ error: 'Gemini: ' + String((gj.error && gj.error.message) || gr.status).slice(0, 300) }, 502);
+        let ga: unknown[] = [];
+        try { const t = (gj.candidates[0].content.parts || []).map((p: { text?: string }) => p.text || '').join(''); const o2 = JSON.parse(t); ga = Array.isArray(o2) ? o2 : (o2.aparatos || []); }
+        catch (_) { return json({ error: 'La IA no devolvió un formato válido. Inténtalo otra vez.' }, 502); }
+        await fetch(URL_ + '/rest/v1/ia_uso', { method: 'POST', headers: { ...sh, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: uid, kind }) });
+        return json({ aparatos: ga });
+      }
       const rd = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST', headers: { Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model: Deno.env.get('IA_MODELO_VISION') || 'gpt-4.1', response_format: { type: 'json_object' }, temperature: 0, max_tokens: 4000,
           messages: [{ role: 'user', content: [
-            { type: 'text', text: 'This is a photo of an open electrical control cabinet. List EVERY individual device you can see ' +
-              '(main isolator, circuit breakers, motor protectors, contactors, relays, PLC, drives/inverters, power supplies, ' +
-              'terminal blocks, sockets, etc.). Group consecutive identical poles of one breaker as ONE device. ' +
-              'Answer ONLY JSON: {"aparatos":[{"cod":"short label printed on it or empty","nombre":"what it is, in Spanish","tipo":"seccionador|proteccion|maniobra|control|fuente|accionamiento|bornas","b":[x1,y1,x2,y2]}]} ' +
-              'where b is the bounding box in coordinates from 0 to 1000 relative to the image width and height (x right, y down). ' +
-              'Do not invent devices that are not visible.' },
+            { type: 'text', text: PROMPT_DET },
             { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + b64, detail: 'high' } },
           ] }],
         }),
@@ -146,7 +171,26 @@ Deno.serve(async (req: Request) => {
       return json({ aparatos: ap });
     }
 
-    // 5b) OpenAI: imagen limpia
+    // 5b) Gemini: imagen limpia
+    if (PROV === 'gemini') {
+      let bs2 = ''; for (let i = 0; i < bytes.length; i += 0x8000) bs2 += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      const gm = Deno.env.get('IA_MODELO_GEMINI') || 'gemini-2.5-flash-image';
+      const gr = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gm}:generateContent`, {
+        method: 'POST', headers: { 'x-goog-api-key': GKEY!, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(120000),
+        body: JSON.stringify({ contents: [{ parts: [{ text: BASE + POR_TIPO[kind] }, { inline_data: { mime_type: bytes[0] === 0x89 ? 'image/png' : 'image/jpeg', data: btoa(bs2) } }] }],
+          generationConfig: { responseModalities: ['IMAGE', 'TEXT'] } }),
+      });
+      const gj = await gr.json().catch(() => ({}));
+      if (!gr.ok) return json({ error: 'Gemini: ' + String((gj.error && gj.error.message) || gr.status).slice(0, 300) }, 502);
+      const parts: { inlineData?: { data: string; mimeType?: string }; inline_data?: { data: string; mime_type?: string }; text?: string }[] = (gj.candidates && gj.candidates[0] && gj.candidates[0].content && gj.candidates[0].content.parts) || [];
+      const ip = parts.find((p) => p.inlineData || p.inline_data);
+      const idata = ip && ((ip.inlineData && ip.inlineData.data) || (ip.inline_data && ip.inline_data.data));
+      if (!idata) return json({ error: 'Gemini no devolvió ninguna imagen' + (parts.find((p) => p.text) ? ': ' + String(parts.find((p) => p.text)!.text).slice(0, 200) : '.') }, 502);
+      await fetch(URL_ + '/rest/v1/ia_uso', { method: 'POST', headers: { ...sh, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: uid, kind }) });
+      return json({ b64: idata, tipo: (ip!.inlineData && ip!.inlineData.mimeType) || (ip!.inline_data && ip!.inline_data.mime_type) || 'image/png' });
+    }
+
+    // 5c) OpenAI: imagen limpia
     const o = new FormData();
     o.append('model', Deno.env.get('IA_MODELO') || 'gpt-image-1');
     o.append('image', new File([bytes], 'foto.' + (bytes[0] === 0x89 ? 'png' : 'jpg'), { type: bytes[0] === 0x89 ? 'image/png' : 'image/jpeg' }));
