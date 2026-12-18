@@ -16,7 +16,8 @@
 //       IA_LIMITE_DIA       conversiones por usuario y día (30)
 //       IA_LIMITE_GLOBAL    conversiones por día entre todos (100)
 //       IA_MODELO           modelo de imágenes (gpt-image-1)
-//       IA_CALIDAD          low | medium | high (medium)
+//       IA_CALIDAD          low | medium | high (low: más rápida)
+//       IA_FIDELIDAD        low | high (low)
 //       IA_MODELO_VISION    modelo para «Detectar con IA» los aparatos del cuadro (gpt-4.1)
 //  4) En la cuenta de OpenAI, el modelo de imágenes puede pedir "Verificar organización".
 //
@@ -149,9 +150,9 @@ Deno.serve(async (req: Request) => {
     o.append('image', new File([bytes], 'foto.' + (bytes[0] === 0x89 ? 'png' : 'jpg'), { type: bytes[0] === 0x89 ? 'image/png' : 'image/jpeg' }));
     o.append('prompt', BASE + POR_TIPO[kind]);
     o.append('size', tamano(w, h));
-    o.append('quality', Deno.env.get('IA_CALIDAD') || 'medium');
-    o.append('input_fidelity', 'high');
-    const r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: 'Bearer ' + KEY }, body: o });
+    o.append('quality', Deno.env.get('IA_CALIDAD') || 'low');
+    o.append('input_fidelity', Deno.env.get('IA_FIDELIDAD') || 'low');
+    const r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: 'Bearer ' + KEY }, body: o, signal: AbortSignal.timeout(120000) });
     const res = await r.json().catch(() => ({}));
     if (!r.ok || !res.data || !res.data[0] || !res.data[0].b64_json) {
       const m = (res && res.error && res.error.message) || 'Error de OpenAI (' + r.status + ')';
