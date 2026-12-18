@@ -533,8 +533,8 @@ const shortCod=c=>String(c||'').length>9?String(c).split(/[ …·]/)[0]+'…':St
 function viewCuadro(){const c=cuadro();if(!c)return `<div class="empty"><h3>Esta máquina aún no tiene el cuadro abierto</h3><p>Súbelo en «Imágenes de la máquina». Después se marcarán sus aparatos.</p></div>`;
   const vb=(Array.isArray(c.vb)&&c.vb.length===4?c.vb:[0,0,num(c.w,1000),num(c.h,1000)]).map(v=>num(v));const VB=vb.join(' ');
   const {R,cur}=capRelated();const any=R.size>0;const A=c.aparatos;
-  let h=`<div class="dibbar"><div class="seg" role="group" aria-label="Estilo del cuadro"><button type="button" data-a="cmode" data-m="marcas" aria-pressed="${S.cmode==='marcas'}">Marcadores</button><button type="button" data-a="cmode" data-m="limpio" aria-pressed="${S.cmode==='limpio'}">Simplificado</button></div><button class="btn sm" type="button" data-zoomstage="cuadro"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="2.2" fill="none"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Ampliar</button>${any?`<button class="btn sm" type="button" data-a="cclear">Ver todo el cuadro</button>`:''}</div>`;
-  let s=`<svg viewBox="${VB}" style="display:block;width:100%;height:auto;max-height:80vh" role="img" aria-label="Cuadro eléctrico con sus aparatos pulsables">`;
+  let h=`<div class="dibbar"><div class="seg" role="group" aria-label="Estilo del cuadro"><button type="button" data-a="cmode" data-m="marcas" aria-pressed="${S.cmode==='marcas'}">Marcadores</button><button type="button" data-a="cmode" data-m="limpio" aria-pressed="${S.cmode==='limpio'}">Simplificado</button></div><button class="btn sm" type="button" data-zoomstage="cuadro"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="2.2" fill="none"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Ampliar</button>${any?`<button class="btn sm" type="button" data-a="cclear">Ver todo el cuadro</button>`:''}${S.canEdit&&S.cmode==='marcas'&&okImg(c.img)?`<button class="btn sm ${S.cdraw?'primary':''}" type="button" data-a="cdraw">${S.cdraw?'✔ Terminar de marcar':'✏️ Marcar aparatos'}</button>${AI?'<button class="btn sm" type="button" data-a="cai">✨ Detectar con IA</button>':''}`:''}</div>${S.cdraw?`<p class="hint3" style="margin:6px 18px;color:#01405C"><b>${S.cdrawId?'Redibuja el recuadro de este aparato:':'Dibuja un recuadro sobre cada aparato'}</b> arrastrando con el dedo o el ratón. Después le pones el código y el nombre.</p>`:''}`;
+  let s=`<svg id="cuadrosvg" viewBox="${VB}" style="display:block;width:100%;height:auto;max-height:80vh${S.cdraw?';touch-action:none':''}" role="img" aria-label="Cuadro eléctrico con sus aparatos pulsables">`;
   if(S.cmode==='marcas'){const img=okImg(c.img)?esc(c.img):'';
     s+=`<defs><filter id="cglow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter></defs>`;
     if(img)s+=`<image href="${img}" x="0" y="0" width="${num(c.w)}" height="${num(c.h)}"/>`;
@@ -560,6 +560,7 @@ function viewCuadro(){const c=cuadro();if(!c)return `<div class="empty"><h3>Esta
       if(a.tipo==='accionamiento'&&a.sub)g+=`<text x="${x1+w/2}" y="${y1+hh*.5+20}" text-anchor="middle" font-family="Arial" font-size="11" fill="#FFFFFF">${esc(a.sub)}</text>`;
       if(k)g+=`<rect class="cpulse" x="${x1-9}" y="${y1-9}" width="${w+18}" height="${hh+18}" rx="10" fill="none" stroke="#EEB927" stroke-width="4" pointer-events="none"/>`;
       s+=`<g class="cap" data-cap="${esc(a.id)}" tabindex="0" role="button" aria-label="${esc(a.cod+' '+a.nombre)}" opacity="${any&&!on?.35:1}"><title>${esc(a.cod+' · '+a.nombre)}</title>${g}</g>`;});}
+  if(S.cdraw&&S.cmode==='marcas')s+=`<rect class="cdraw" x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" fill="rgba(238,185,39,.08)" stroke="#EEB927" stroke-width="${Math.max(3,vb[2]*.004)}" stroke-dasharray="14 8" style="cursor:crosshair"/>`;
   s+='</svg>';
   const mots=allPts();
   h+=`<div class="dib" id="cuadrostage" style="background:#FFFFFF">${s}</div>`;
@@ -571,7 +572,44 @@ on(document,'click',ev=>{const g=ev.target.closest&&ev.target.closest('[data-cap
   if(g){const a=capById(g.dataset.cap);if(!a)return;S.cap=S.cap===a.id?null:a.id;S.el=null;S.pt=null;S.capEdit=false;renderMain();renderSide();if(innerWidth<=1180)$('#side').scrollIntoView({behavior:'smooth',block:'start'});return;}
   const t=ev.target.closest&&ev.target.closest('[data-a]');if(!t)return;
   if(t.dataset.a==='cmode'){S.cmode=t.dataset.m;try{localStorage.setItem('loto-cmode',S.cmode);}catch(e){}renderMain();return;}
-  if(t.dataset.a==='cclear'){S.cap=null;S.el=null;S.pt=null;renderMain();renderSide();return;}});
+  if(t.dataset.a==='cclear'){S.cap=null;S.el=null;S.pt=null;renderMain();renderSide();return;}
+  if(t.dataset.a==='cdraw'){S.cdraw=!S.cdraw;S.cdrawId=null;if(S.cdraw){S.cap=null;S.capEdit=false;}renderMain();renderSide();return;}
+  if(t.dataset.a==='cai'){capDetect();return;}
+  if(t.dataset.a==='capdel'){capDelete();return;}
+  if(t.dataset.a==='capredraw'){S.cdraw=true;S.cdrawId=S.cap;S.capEdit=false;renderMain();renderSide();return;}});
+/* --- dibujar un recuadro sobre el cuadro --- */
+let CD=null;
+const cpt=(svg,e)=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return [q.x,q.y];};
+on(document,'pointerdown',ev=>{const r=ev.target.closest&&ev.target.closest('rect.cdraw');if(!r||!S.cdraw||(ev.pointerType==='mouse'&&ev.button!==0))return;ev.preventDefault();
+  const svg=r.ownerSVGElement,p0=cpt(svg,ev),box=document.createElementNS('http://www.w3.org/2000/svg','rect');box.setAttribute('fill','rgba(238,185,39,.35)');box.setAttribute('stroke','#EEB927');box.setAttribute('stroke-width','5');box.setAttribute('pointer-events','none');svg.appendChild(box);
+  CD={svg,p0,box,id:ev.pointerId};try{r.setPointerCapture(ev.pointerId);}catch(e){}});
+on(document,'pointermove',ev=>{if(!CD||ev.pointerId!==CD.id)return;const p=cpt(CD.svg,ev),x=Math.min(CD.p0[0],p[0]),y=Math.min(CD.p0[1],p[1]);
+  CD.box.setAttribute('x',x);CD.box.setAttribute('y',y);CD.box.setAttribute('width',Math.abs(p[0]-CD.p0[0]));CD.box.setAttribute('height',Math.abs(p[1]-CD.p0[1]));});
+on(document,'pointerup',ev=>{if(!CD||ev.pointerId!==CD.id)return;const c=CD;CD=null;const p=cpt(c.svg,ev);c.box.remove();
+  const cu=cuadro(),W=num(cu&&cu.w,1000),H=num(cu&&cu.h,1000),cl=(v,m)=>Math.max(0,Math.min(m,Math.round(v)));
+  const b=[cl(Math.min(c.p0[0],p[0]),W),cl(Math.min(c.p0[1],p[1]),H),cl(Math.max(c.p0[0],p[0]),W),cl(Math.max(c.p0[1],p[1]),H)];
+  if(b[2]-b[0]<W*.012||b[3]-b[1]<H*.012){toast('Dibuja un recuadro más grande sobre el aparato.');return;}capAddBox(b);});
+async function capSave(C,msg,extra){try{const me=USER?await USER.id():null;const hist=[...(S.ficha.historial||[]),{u:me,t:new Date().toISOString(),a:msg}].slice(-200);
+  await db.doc('fichas/'+S.fichaId).update({cuadro:C,historial:hist,...(extra||{})});return true;}catch(e){toast('No se pudo guardar. Comprueba tu permiso de edición.');return false;}}
+async function capAddBox(b){const C=JSON.parse(JSON.stringify(S.ficha.cuadro));let id=S.cdrawId;
+  if(id){const a=C.aparatos.find(x=>x.id===id);if(!a)return;a.b=b;S.cdrawId=null;S.cdraw=false;if(!await capSave(C,`Redibujó el recuadro del aparato ${a.cod||''}`))return;S.cap=id;S.capEdit=false;toast('Recuadro actualizado');}
+  else{id='ap'+Math.random().toString(36).slice(2,8);C.aparatos.push({id,cod:'',nombre:'',tipo:'control',b});S.cdraw=false;if(!await capSave(C,'Marcó un aparato nuevo en el cuadro'))return;S.cap=id;S.capEdit=true;S.capNew=id;S.capErr='';}
+  S.el=null;S.pt=null;renderMain();renderSide();if(innerWidth<=1180)$('#side').scrollIntoView({behavior:'smooth',block:'start'});}
+async function capDelete(){const a=capById(S.cap);if(!a)return;if(!confirm(`¿Eliminar el aparato ${a.cod||'sin código'} del cuadro? Los puntos unidos a él quedarán sin unir.`))return;
+  const C=JSON.parse(JSON.stringify(S.ficha.cuadro));C.aparatos=C.aparatos.filter(x=>x.id!==a.id);
+  const V=JSON.parse(JSON.stringify(Array.isArray(S.ficha.vistas)?S.ficha.vistas:[]));V.forEach(v=>(v.puntos||[]).forEach(p=>{if(capOf(p)===a.id)p.cap='';}));
+  if(!await capSave(C,`Eliminó el aparato ${a.cod||''} del cuadro`,{vistas:V}))return;S.cap=null;S.capEdit=false;S.capNew=null;toast('Aparato eliminado');renderMain();renderSide();}
+async function capDetect(){if(!AI||!AI.detect||!S.ficha||!cuadro())return;const c=S.ficha.cuadro;if(!okImg(c.img)){toast('Primero sube la foto del cuadro abierto.');return;}
+  if(!confirm('La IA mirará la foto del cuadro y propondrá los aparatos. Tarda unos segundos y tiene un pequeño coste. Después tendrás que revisar y corregir. ¿Seguir?'))return;
+  toast('✨ Buscando aparatos…');
+  try{const by=await claude.blobBytes(c.img.split('/').pop());const r=await AI.detect(new Blob([by],{type:'image/jpeg'}));const W=num(c.w,1000),H=num(c.h,1000);
+    const C=JSON.parse(JSON.stringify(c));const old=C.aparatos.map(a=>bx(a));const iou=(p,q)=>{const x=Math.max(0,Math.min(p[2],q[2])-Math.max(p[0],q[0])),y=Math.max(0,Math.min(p[3],q[3])-Math.max(p[1],q[1])),i=x*y,u=(p[2]-p[0])*(p[3]-p[1])+(q[2]-q[0])*(q[3]-q[1])-i;return u>0?i/u:0;};
+    let n=0;(r.aparatos||[]).forEach((a,i)=>{const bb=Array.isArray(a.b)&&a.b.length===4?a.b.map(Number):null;if(!bb||bb.some(v=>!isFinite(v)))return;
+      const b=[bb[0]/1000*W,bb[1]/1000*H,bb[2]/1000*W,bb[3]/1000*H].map(Math.round);if(b[2]-b[0]<W*.012||b[3]-b[1]<H*.012)return;if(old.some(o=>iou(o,b)>.5))return;
+      C.aparatos.push({id:'ap'+Math.random().toString(36).slice(2,8),cod:String(a.cod||'').slice(0,30)||('A'+(C.aparatos.length+1)),nombre:String(a.nombre||'Aparato sin nombre').slice(0,80),tipo:CTY[a.tipo]?a.tipo:'control',b,nota:'Propuesto por la IA: revisar.'});n++;});
+    if(!n){toast('La IA no ha encontrado aparatos nuevos.');return;}
+    if(await capSave(C,`La IA propuso ${n} aparatos del cuadro (pendientes de revisar)`)){toast(`✨ ${n} aparatos propuestos${r.demo?' (demo)':''}. Pulsa cada uno para revisar o corregir.`);renderMain();renderSide();}}
+  catch(e){alert('No se pudo detectar: '+(e&&e.message||'error'));}}
 on(document,'keydown',ev=>{const g=ev.target.closest&&ev.target.closest('g.cap');if(g&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();g.dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
 
 /* ================= IMÁGENES DE LA MÁQUINA (subida visible) ================= */
@@ -712,13 +750,13 @@ function capEditHTML(a){const all=allPts();const o=(v,l,cur)=>`<option value="${
     <label for="ca-nota">Descripción<textarea id="ca-nota" rows="3" placeholder="Qué alimenta, qué protege, observaciones">${esc(a.nota||'')}</textarea></label>
     <fieldset class="pick"><legend>Puntos de la máquina que dependen de este aparato</legend>${all.length?all.map(p=>{const k=capOf(p);const other=k&&k!==a.id?capById(k):null;return `<label class="chk2" for="ca-p-${esc(p.id)}"><input type="checkbox" id="ca-p-${esc(p.id)}" data-p="${esc(p.id)}" ${k===a.id?'checked':''}>${ptIco(p)}<span><b>${esc(p.codigo||'')}</b> ${esc(p.nombre||'')}${other?`<em> · ahora en ${esc(other.cod)}</em>`:''}</span></label>`;}).join(''):'<p class="pend" style="margin:0">La máquina aún no tiene puntos marcados.</p>'}</fieldset>
     ${S.capErr?`<p class="err">${esc(S.capErr)}</p>`:''}
-    <div class="row2"><button class="btn primary sm" type="submit">Guardar</button><button class="btn sm" type="button" data-a="capcancel">Cancelar</button></div></form>`;}
+    <div class="row2"><button class="btn primary sm" type="submit">Guardar</button><button class="btn sm" type="button" data-a="capcancel">Cancelar</button></div><div class="row2"><button class="btn sm" type="button" data-a="capredraw">↔ Redibujar el recuadro</button><button class="btn sm" type="button" data-a="capdel" style="color:#B8293A">🗑 Eliminar aparato</button></div></form>`;}
 async function saveCap(){const a0=capById(S.cap);if(!a0)return;const cod=$('#ca-cod').value.trim(),nom=$('#ca-nom').value.trim();if(!cod||!nom){S.capErr='Escribe el código y el nombre.';renderSide();return;}
   const C=JSON.parse(JSON.stringify(S.ficha.cuadro));const a=C.aparatos.find(x=>x.id===a0.id);a.cod=cod;a.nombre=nom;a.tipo=$('#ca-tipo').value;const nota=$('#ca-nota').value.trim();if(nota)a.nota=nota;else delete a.nota;
   const V=JSON.parse(JSON.stringify(Array.isArray(S.ficha.vistas)?S.ficha.vistas:[]));const sel=new Set([...root.querySelectorAll('#capform [data-p]')].filter(x=>x.checked).map(x=>x.dataset.p));
   V.forEach(v=>(v.puntos||[]).forEach(p=>{const k=capOf(p);if(sel.has(p.id))p.cap=a.id;else if(k===a.id)p.cap='';else p.cap=k||'';}));
   try{const me=USER?await USER.id():null;const hist=[...(S.ficha.historial||[]),{u:me,t:new Date().toISOString(),a:`Editó el aparato ${cod} del cuadro y sus uniones`}].slice(-200);
-    await db.doc('fichas/'+S.fichaId).update({cuadro:C,vistas:V,historial:hist});S.capEdit=false;S.capErr='';toast('Aparato guardado');renderMain();renderSide();}
+    await db.doc('fichas/'+S.fichaId).update({cuadro:C,vistas:V,historial:hist});S.capEdit=false;S.capNew=null;S.capErr='';toast('Aparato guardado');renderMain();renderSide();}
   catch(e){S.capErr='No se pudo guardar. Comprueba tu permiso de edición.';renderSide();}}
 function overviewHTML(n){const pts=allPts();const per=pts.filter(p=>p.tipo!=='aislamiento'),iso=pts.filter(p=>p.tipo==='aislamiento');const un=pts.filter(p=>!capOf(p));
   const row=p=>{const k=capOf(p),a=k?capById(k):null;return `<button type="button" data-pt="${esc(p.id)}">${ptIco(p)}<b>${esc(p.codigo||'')}</b><span>${esc(p.nombre||'')}</span><em class="${a?'':'no'}">${a?'→ '+esc(a.cod):'sin unir'}</em></button>`;};
@@ -738,7 +776,7 @@ function renderSideLink(){const sd=$('#side');const n=S.nodes[S.sel];
 on(document,'click',ev=>{const t=ev.target.closest&&ev.target.closest('[data-gocap],[data-gomaq],[data-a="capedit"],[data-a="capcancel"],[data-a="pclear"]');if(!t)return;
   if(t.dataset.gocap){S.view='cuadro';renderMain();renderSide();return;}
   if(t.dataset.gomaq){const p=ptById(t.dataset.gomaq);if(p)goMaq(p);renderMain();renderSide();return;}
-  const a=t.dataset.a;if(a==='capedit'){S.capEdit=true;S.capErr='';renderSide();return;}if(a==='capcancel'){S.capEdit=false;renderSide();return;}if(a==='pclear'){S.pt=null;S.cap=null;renderMain();renderSide();}});
+  const a=t.dataset.a;if(a==='capedit'){S.capEdit=true;S.capErr='';renderSide();return;}if(a==='capcancel'){S.capEdit=false;if(S.capNew&&S.capNew===S.cap){const nu=S.capNew;S.capNew=null;const C=JSON.parse(JSON.stringify(S.ficha.cuadro));C.aparatos=C.aparatos.filter(x=>x.id!==nu);S.cap=null;capSave(C,'Descartó un aparato sin terminar').then(()=>{renderMain();renderSide();});return;}renderMain();renderSide();return;}if(a==='pclear'){S.pt=null;S.cap=null;renderMain();renderSide();}});
 on(document,'submit',ev=>{if(ev.target.id==='capform'){ev.preventDefault();ev.stopImmediatePropagation();saveCap();}},true);
 
 /* ================= CONSIGNACIÓN (Excel FC-SE → matriz por energía) ================= */

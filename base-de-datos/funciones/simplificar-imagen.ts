@@ -17,6 +17,7 @@
 //       IA_LIMITE_GLOBAL    conversiones por día entre todos (100)
 //       IA_MODELO           modelo de imágenes (gpt-image-1)
 //       IA_CALIDAD          low | medium | high (medium)
+//       IA_MODELO_VISION    modelo para «Detectar con IA» los aparatos del cuadro (gpt-4.1)
 //  4) En la cuenta de OpenAI, el modelo de imágenes puede pedir "Verificar organización".
 //
 // SUPABASE_URL, SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY ya las pone Supabase.
@@ -111,11 +112,38 @@ Deno.serve(async (req: Request) => {
     // 4) entrada
     const fd = await req.formData();
     const img = fd.get('image'), kind = String(fd.get('kind') || '');
-    if (!(img instanceof File) || !POR_TIPO[kind]) return json({ error: 'Faltan la imagen o el tipo.' }, 400);
+    if (!(img instanceof File) || (!POR_TIPO[kind] && kind !== 'detectar')) return json({ error: 'Faltan la imagen o el tipo.' }, 400);
     if (img.size > 8 * 1024 * 1024) return json({ error: 'La imagen es demasiado grande (máx. 8 MB).' }, 413);
     const bytes = new Uint8Array(await img.arrayBuffer()), [w, h] = dims(bytes);
 
-    // 5) OpenAI
+    // 5a) detectar los aparatos de un cuadro (visión): propone recuadros que el administrador revisa
+    if (kind === 'detectar') {
+      let bs = ''; for (let i = 0; i < bytes.length; i += 0x8000) bs += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      const b64 = btoa(bs);
+      const rd = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: Deno.env.get('IA_MODELO_VISION') || 'gpt-4.1', response_format: { type: 'json_object' }, temperature: 0, max_tokens: 4000,
+          messages: [{ role: 'user', content: [
+            { type: 'text', text: 'This is a photo of an open electrical control cabinet. List EVERY individual device you can see ' +
+              '(main isolator, circuit breakers, motor protectors, contactors, relays, PLC, drives/inverters, power supplies, ' +
+              'terminal blocks, sockets, etc.). Group consecutive identical poles of one breaker as ONE device. ' +
+              'Answer ONLY JSON: {"aparatos":[{"cod":"short label printed on it or empty","nombre":"what it is, in Spanish","tipo":"seccionador|proteccion|maniobra|control|fuente|accionamiento|bornas","b":[x1,y1,x2,y2]}]} ' +
+              'where b is the bounding box in coordinates from 0 to 1000 relative to the image width and height (x right, y down). ' +
+              'Do not invent devices that are not visible.' },
+            { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + b64, detail: 'high' } },
+          ] }],
+        }),
+      });
+      const rr = await rd.json().catch(() => ({}));
+      if (!rd.ok) return json({ error: 'OpenAI: ' + String((rr.error && rr.error.message) || rd.status).slice(0, 300) }, 502);
+      let ap: unknown[] = [];
+      try { ap = JSON.parse(rr.choices[0].message.content).aparatos || []; } catch (_) { return json({ error: 'La IA no devolvió un formato válido. Inténtalo otra vez.' }, 502); }
+      await fetch(URL_ + '/rest/v1/ia_uso', { method: 'POST', headers: { ...sh, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: uid, kind }) });
+      return json({ aparatos: ap });
+    }
+
+    // 5b) OpenAI: imagen limpia
     const o = new FormData();
     o.append('model', Deno.env.get('IA_MODELO') || 'gpt-image-1');
     o.append('image', new File([bytes], 'foto.' + (bytes[0] === 0x89 ? 'png' : 'jpg'), { type: bytes[0] === 0x89 ? 'image/png' : 'image/jpeg' }));
