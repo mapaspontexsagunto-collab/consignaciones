@@ -16,7 +16,7 @@
 //       IA_LIMITE_DIA       conversiones por usuario y día (30)
 //       IA_LIMITE_GLOBAL    conversiones por día entre todos (100)
 //       IA_MODELO           modelo de imágenes (gpt-image-1)
-//       IA_CALIDAD          low | medium | high (low: más rápida)
+//       IA_CALIDAD          low | medium | high (medium)
 //       IA_FIDELIDAD        low | high (low)
 //       GEMINI_API_KEY      (alternativa a OpenAI) clave de Google AI Studio; con ella se usa Gemini
 //       IA_PROVEEDOR        gemini | openai (por defecto gemini si existe GEMINI_API_KEY)
@@ -47,13 +47,17 @@ const PROMPT_DET =
   'Do not invent devices that are not visible.';
 
 const BASE =
-  'Edit this real industrial photograph into a clean, realistic catalogue-style image. ' +
-  'Place the subject on a pure white background and remove everything around it: floor, walls, ' +
-  'other machines, people, tools, cables hanging outside, shadows on the ground and reflections. ' +
-  'Straighten the perspective so it is seen head-on, evenly lit, sharp and tidy. ' +
-  'It is a safety document, so be FAITHFUL: keep every real component exactly where it is, with its real ' +
-  'shape, colour, size, labels, switches, buttons, indicator lights and warning signs. ' +
-  'Do NOT invent, add, remove, merge or rearrange any device, and do not add text or logos that are not in the photo.';
+  'Turn this real industrial photograph into a professional, high-resolution studio product photo, like a manufacturer catalogue image. ' +
+  'Cut the subject out and place it on a pure white seamless background: remove the floor, floor markings, walls, ceiling, ' +
+  'other machines, people, trolleys, boxes and anything that is not part of the subject. ' +
+  'FRAME IT TIGHT: the subject must fill about 90% of the image width, centred, with only a thin even white margin; do not leave large empty white areas. ' +
+  'Show it straight-on (correct the perspective and lens distortion), evenly lit with soft diffuse studio light, ' +
+  'crisp and sharp, clean brushed-metal and painted surfaces, vivid but natural colours, tidy and well kept. ' +
+  'Add only a very soft, subtle contact shadow and faint reflection directly under the machine so it does not float. ' +
+  'Render fine details sharply and legibly: control panels, buttons, selector switches, emergency stops, indicator lights, ' +
+  'nameplates, brand logos and yellow warning triangles exactly as in the photo, plus hinges, handles, vents, guards, rails, pipes and hoses. ' +
+  'It is a safety document, so be FAITHFUL: keep every real component, door, panel, hose and cable exactly where it is, with its real ' +
+  'shape, proportions, colour and labels. Do NOT invent, add, remove, merge or rearrange any device, and do not add text or logos that are not in the photo.';
 
 const POR_TIPO: Record<string, string> = {
   frontal: ' The subject is the whole machine seen from the front.',
@@ -65,6 +69,12 @@ const POR_TIPO: Record<string, string> = {
     'frame and the interior with all breakers, contactors, PLC, drives, power supplies, terminal blocks and ' +
     'cable ducts in their exact positions. Keep wire colours and routing recognisable but neat.',
 };
+
+function ratioGemini(w: number, h: number): string {
+  if (!w || !h) return '16:9';
+  const r = w / h;
+  return r > 1.9 ? '21:9' : r > 1.55 ? '16:9' : r > 1.25 ? '3:2' : r > 1.05 ? '4:3' : r > 0.95 ? '1:1' : r > 0.78 ? '3:4' : r > 0.6 ? '2:3' : '9:16';
+}
 
 function tamano(w: number, h: number): string {
   if (!w || !h) return 'auto';
@@ -178,7 +188,7 @@ Deno.serve(async (req: Request) => {
       const gr = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gm}:generateContent`, {
         method: 'POST', headers: { 'x-goog-api-key': GKEY!, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(120000),
         body: JSON.stringify({ contents: [{ parts: [{ text: BASE + POR_TIPO[kind] }, { inline_data: { mime_type: bytes[0] === 0x89 ? 'image/png' : 'image/jpeg', data: btoa(bs2) } }] }],
-          generationConfig: { responseModalities: ['IMAGE', 'TEXT'] } }),
+          generationConfig: { responseModalities: ['IMAGE', 'TEXT'], imageConfig: { aspectRatio: ratioGemini(w, h) } } }),
       });
       const gj = await gr.json().catch(() => ({}));
       if (!gr.ok) return json({ error: 'Gemini: ' + String((gj.error && gj.error.message) || gr.status).slice(0, 300) }, 502);
@@ -196,7 +206,7 @@ Deno.serve(async (req: Request) => {
     o.append('image', new File([bytes], 'foto.' + (bytes[0] === 0x89 ? 'png' : 'jpg'), { type: bytes[0] === 0x89 ? 'image/png' : 'image/jpeg' }));
     o.append('prompt', BASE + POR_TIPO[kind]);
     o.append('size', tamano(w, h));
-    o.append('quality', Deno.env.get('IA_CALIDAD') || 'low');
+    o.append('quality', Deno.env.get('IA_CALIDAD') || 'medium');
     o.append('input_fidelity', Deno.env.get('IA_FIDELIDAD') || 'low');
     const r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: 'Bearer ' + KEY }, body: o, signal: AbortSignal.timeout(120000) });
     const res = await r.json().catch(() => ({}));

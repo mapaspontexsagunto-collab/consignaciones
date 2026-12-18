@@ -616,7 +616,7 @@ function guiaDataMake(env) {
   };
   const ai = {   // limpia una foto con IA (función de Supabase 'simplificar-imagen'); solo administradores
     async convert(file, kind) {
-      const blob = await downscale(file, 1280, 0.85);
+      const blob = await downscale(file, 1600, 0.9);
       if (LOCAL) return {blob, demo:true};   // en la demo no hay IA: devuelve la misma foto para probar el flujo
       const fd = new FormData(); fd.append('image', new File([blob], 'foto.jpg', {type:'image/jpeg'})); fd.append('kind', kind);
       try { const pf = new FormData(); pf.append('kind', kind); await callFn(pf, 25000); }   // sondeo: comprueba sesión, rol y límites antes de subir la foto
