@@ -1,0 +1,142 @@
+// =====================================================================
+// SIMPLIFICAR IMAGEN con IA (Supabase Edge Function)
+// Recibe la foto de una máquina o de un cuadro y devuelve una imagen LIMPIA y
+// REALISTA: el mismo equipo sobre fondo blanco, sin entorno, ordenado, de frente.
+// Solo la pueden usar los ADMINISTRADORES. La clave de OpenAI vive aquí (secreto),
+// nunca en la página.
+//
+// Pasos (todo desde la web de Supabase, sin instalar nada):
+//  1) Ejecuta base-de-datos/migraciones/migracion_v10.sql en el SQL Editor.
+//  2) Edge Functions > Deploy a new function > "Via Editor" > nombre: simplificar-imagen
+//     Pega este archivo entero y despliega.
+//     Desactiva "Verify JWT": la función comprueba ella misma la sesión y el rol.
+//  3) Edge Functions > Secrets: crea
+//       OPENAI_API_KEY      tu clave de OpenAI (la escribes SOLO ahí)
+//     y, si quieres cambiar los valores por defecto (opcionales):
+//       IA_LIMITE_DIA       conversiones por usuario y día (30)
+//       IA_LIMITE_GLOBAL    conversiones por día entre todos (100)
+//       IA_MODELO           modelo de imágenes (gpt-image-1)
+//       IA_CALIDAD          low | medium | high (medium)
+//  4) En la cuenta de OpenAI, el modelo de imágenes puede pedir "Verificar organización".
+//
+// SUPABASE_URL, SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY ya las pone Supabase.
+// No he podido probar esta función contra tu Supabase ni tu OpenAI: prueba con una
+// foto real antes de fiarte de ella. Revisa siempre el dibujo antes de usarlo.
+// =====================================================================
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const json = (o: unknown, status = 200) =>
+  new Response(JSON.stringify(o), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+const BASE =
+  'Edit this real industrial photograph into a clean, realistic catalogue-style image. ' +
+  'Place the subject on a pure white background and remove everything around it: floor, walls, ' +
+  'other machines, people, tools, cables hanging outside, shadows on the ground and reflections. ' +
+  'Straighten the perspective so it is seen head-on, evenly lit, sharp and tidy. ' +
+  'It is a safety document, so be FAITHFUL: keep every real component exactly where it is, with its real ' +
+  'shape, colour, size, labels, switches, buttons, indicator lights and warning signs. ' +
+  'Do NOT invent, add, remove, merge or rearrange any device, and do not add text or logos that are not in the photo.';
+
+const POR_TIPO: Record<string, string> = {
+  frontal: ' The subject is the whole machine seen from the front.',
+  trasera: ' The subject is the whole machine seen from the back.',
+  lateral: ' The subject is the whole machine seen from the side.',
+  'cuadro-cerrado': ' The subject is a closed electrical control cabinet (door closed) with its handles, selector switches and labels.',
+  'cuadro-abierto':
+    ' The subject is an electrical control cabinet with the door open, seen from the front: show the enclosure ' +
+    'frame and the interior with all breakers, contactors, PLC, drives, power supplies, terminal blocks and ' +
+    'cable ducts in their exact positions. Keep wire colours and routing recognisable but neat.',
+};
+
+function tamano(w: number, h: number): string {
+  if (!w || !h) return 'auto';
+  const r = w / h;
+  return r > 1.15 ? '1536x1024' : r < 0.87 ? '1024x1536' : '1024x1024';
+}
+
+// dimensiones de un PNG/JPEG leyendo la cabecera (sin librerías)
+function dims(b: Uint8Array): [number, number] {
+  if (b[0] === 0x89 && b[1] === 0x50) {
+    const v = new DataView(b.buffer, b.byteOffset);
+    return [v.getUint32(16), v.getUint32(20)];
+  }
+  let i = 2;
+  while (i < b.length - 9) {
+    if (b[i] !== 0xff) { i++; continue; }
+    const m = b[i + 1];
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+      return [(b[i + 7] << 8) | b[i + 8], (b[i + 5] << 8) | b[i + 6]];
+    }
+    i += 2 + ((b[i + 2] << 8) | b[i + 3]);
+  }
+  return [0, 0];
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405);
+  try {
+    const URL_ = Deno.env.get('SUPABASE_URL')!, SRV = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const ANON = Deno.env.get('SUPABASE_ANON_KEY') || SRV, KEY = Deno.env.get('OPENAI_API_KEY');
+    if (!KEY) return json({ error: 'Falta configurar OPENAI_API_KEY en Supabase (Edge Functions > Secrets).' }, 500);
+
+    // 1) sesión
+    const tk = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    if (!tk) return json({ error: 'Inicia sesión.' }, 401);
+    const ur = await fetch(URL_ + '/auth/v1/user', { headers: { Authorization: 'Bearer ' + tk, apikey: ANON } });
+    if (!ur.ok) return json({ error: 'Sesión no válida. Vuelve a entrar.' }, 401);
+    const uid = (await ur.json()).id as string;
+
+    // 2) rol: solo administradores activos
+    const sh = { apikey: SRV, Authorization: 'Bearer ' + SRV };
+    const pr = await fetch(`${URL_}/rest/v1/profiles?id=eq.${uid}&select=role,active`, { headers: sh });
+    const prof = (await pr.json())[0];
+    if (!prof || !prof.active || prof.role !== 'admin') return json({ error: 'Solo los administradores pueden usar la IA de imágenes.' }, 403);
+
+    // 3) límites diarios
+    const lu = Number(Deno.env.get('IA_LIMITE_DIA') || 30), lg = Number(Deno.env.get('IA_LIMITE_GLOBAL') || 100);
+    const hoy = new Date(); hoy.setUTCHours(0, 0, 0, 0);
+    const cuenta = async (extra: string) => {
+      const r = await fetch(`${URL_}/rest/v1/ia_uso?select=id&created_at=gte.${hoy.toISOString()}${extra}`,
+        { headers: { ...sh, Prefer: 'count=exact', Range: '0-0' } });
+      return Number((r.headers.get('content-range') || '*/0').split('/')[1]) || 0;
+    };
+    if ((await cuenta('&user_id=eq.' + uid)) >= lu) return json({ error: `Has llegado al límite de ${lu} conversiones de hoy.` }, 429);
+    if ((await cuenta('')) >= lg) return json({ error: `Se ha llegado al límite diario de ${lg} conversiones.` }, 429);
+
+    // 4) entrada
+    const fd = await req.formData();
+    const img = fd.get('image'), kind = String(fd.get('kind') || '');
+    if (!(img instanceof File) || !POR_TIPO[kind]) return json({ error: 'Faltan la imagen o el tipo.' }, 400);
+    if (img.size > 8 * 1024 * 1024) return json({ error: 'La imagen es demasiado grande (máx. 8 MB).' }, 413);
+    const bytes = new Uint8Array(await img.arrayBuffer()), [w, h] = dims(bytes);
+
+    // 5) OpenAI
+    const o = new FormData();
+    o.append('model', Deno.env.get('IA_MODELO') || 'gpt-image-1');
+    o.append('image', new File([bytes], 'foto.' + (bytes[0] === 0x89 ? 'png' : 'jpg'), { type: bytes[0] === 0x89 ? 'image/png' : 'image/jpeg' }));
+    o.append('prompt', BASE + POR_TIPO[kind]);
+    o.append('size', tamano(w, h));
+    o.append('quality', Deno.env.get('IA_CALIDAD') || 'medium');
+    o.append('input_fidelity', 'high');
+    const r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: 'Bearer ' + KEY }, body: o });
+    const res = await r.json().catch(() => ({}));
+    if (!r.ok || !res.data || !res.data[0] || !res.data[0].b64_json) {
+      const m = (res && res.error && res.error.message) || 'Error de OpenAI (' + r.status + ')';
+      return json({ error: 'OpenAI: ' + String(m).slice(0, 300) }, 502);
+    }
+
+    // 6) apuntar el uso (solo si ha ido bien)
+    await fetch(URL_ + '/rest/v1/ia_uso', {
+      method: 'POST', headers: { ...sh, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ user_id: uid, kind }),
+    });
+    return json({ b64: res.data[0].b64_json, tipo: 'image/png' });
+  } catch (e) {
+    return json({ error: 'Error interno: ' + String((e as Error).message || e).slice(0, 200) }, 500);
+  }
+});
