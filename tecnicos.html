@@ -616,9 +616,11 @@ function guiaDataMake(env) {
   };
   const ai = {   // limpia una foto con IA (función de Supabase 'simplificar-imagen'); solo administradores
     async convert(file, kind) {
-      const blob = await downscale(file, 1600, 0.88);
+      const blob = await downscale(file, 1280, 0.85);
       if (LOCAL) return {blob, demo:true};   // en la demo no hay IA: devuelve la misma foto para probar el flujo
       const fd = new FormData(); fd.append('image', new File([blob], 'foto.jpg', {type:'image/jpeg'})); fd.append('kind', kind);
+      try { const pf = new FormData(); pf.append('kind', kind); await callFn(pf, 25000); }   // sondeo: comprueba sesión, rol y límites antes de subir la foto
+      catch (e) { if (!/^\[400\]/.test(e.message)) throw new Error('Antes de enviar la foto: ' + e.message); }
       const data = await callFn(fd);
       if (!data || !data.b64) throw new Error((data && data.error) || 'La IA no devolvió ninguna imagen.');
       const bin = atob(data.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
