@@ -608,7 +608,7 @@ function guiaDataMake(env) {
       const blob = await downscale(file, 1600, 0.88);
       if (LOCAL) return {blob, demo:true};   // en la demo no hay IA: devuelve la misma foto para probar el flujo
       const fd = new FormData(); fd.append('image', new File([blob], 'foto.jpg', {type:'image/jpeg'})); fd.append('kind', kind);
-      const {data, error} = await sb.functions.invoke('simplificar-imagen', {body:fd});
+      const {data, error} = await sb.functions.invoke('bright-endpoint', {body:fd});
       if (error) { let m = error.message || 'No se pudo conectar con la función.'; try { const r = error.context, st = r.status; let t = await r.text(), j = null; try { j = JSON.parse(t); } catch (e) {} m = (j && (j.error || j.message || j.msg)) || t || m; m = '[' + st + '] ' + m + (st === 404 ? ' — la función «simplificar-imagen» no está desplegada en Supabase.' : st === 401 ? ' — desactiva «Verify JWT» en la función.' : ''); } catch (e) {} throw new Error(m); }
       if (!data || !data.b64) throw new Error((data && data.error) || 'La IA no devolvió ninguna imagen.');
       const bin = atob(data.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
@@ -619,7 +619,7 @@ function guiaDataMake(env) {
     const blob = await downscale(file, 1600, 0.88);
     if (LOCAL) return {demo:true, aparatos:[{cod:'QM1', nombre:'Magnetotérmico general', tipo:'proteccion', b:[80, 90, 300, 330]}, {cod:'KM1', nombre:'Contactor', tipo:'maniobra', b:[400, 400, 620, 640]}]};
     const fd = new FormData(); fd.append('image', new File([blob], 'cuadro.jpg', {type:'image/jpeg'})); fd.append('kind', 'detectar');
-    const {data, error} = await sb.functions.invoke('simplificar-imagen', {body:fd});
+    const {data, error} = await sb.functions.invoke('bright-endpoint', {body:fd});
     if (error) { let m = error.message || 'No se pudo conectar con la función.'; try { const r = error.context, st = r.status; let t = await r.text(), j = null; try { j = JSON.parse(t); } catch (e) {} m = (j && (j.error || j.message || j.msg)) || t || m; m = '[' + st + '] ' + m + (st === 404 ? ' — la función «simplificar-imagen» no está desplegada en Supabase.' : st === 401 ? ' — desactiva «Verify JWT» en la función.' : ''); } catch (e) {} throw new Error(m); }
     if (!data || !Array.isArray(data.aparatos)) throw new Error((data && data.error) || 'La IA no devolvió aparatos.');
     return data;
