@@ -188,11 +188,7 @@ Deno.serve(async (req: Request) => {
       const gr = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gm}:generateContent`, {
         method: 'POST', headers: { 'x-goog-api-key': GKEY!, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(120000),
         body: JSON.stringify({ contents: [{ parts: [{ text: BASE + POR_TIPO[kind] }, { inline_data: { mime_type: bytes[0] === 0x89 ? 'image/png' : 'image/jpeg', data: btoa(bs2) } }] }],
-<<<<<<< HEAD
           generationConfig: { responseModalities: ['IMAGE', 'TEXT'], imageConfig: { aspectRatio: ratioGemini(w, h) } } }),
-=======
-          generationConfig: { responseModalities: ['IMAGE', 'TEXT'] } }),
->>>>>>> origin/main
       });
       const gj = await gr.json().catch(() => ({}));
       if (!gr.ok) return json({ error: 'Gemini: ' + String((gj.error && gj.error.message) || gr.status).slice(0, 300) }, 502);
