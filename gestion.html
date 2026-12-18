@@ -9,8 +9,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="LockLoto">
-<link rel="icon" type="image/png" href="icon-gestor-192.png?v=70">
-<link rel="apple-touch-icon" href="icon-gestor-192.png?v=70">
+<link rel="icon" type="image/png" href="recursos/icon-gestor-192.png?v=71">
+<link rel="apple-touch-icon" href="recursos/icon-gestor-192.png?v=71">
 <style>
 :root{--bg:#f3f3f2;--card:#fff;--ink:#696158;--mut:#696158;--line:#CCCCCB;--red:#E34154;--amber:#EEB927;--blue:#298FC2;--navy:#01405C;--lblue:#A3D4EC;--green:#16a34a;--gray:#696158;--r:12px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1525,7 +1525,7 @@ function isoPtFor(k){const A=allPts().filter(p=>p.tipo==='aislamiento');return A
 function viewLoto(){const L=S.ficha&&S.ficha.loto;
   if(!L)return `<div class="empty"><h3>Esta máquina aún no tiene procedimiento de consignación</h3><p>${S.canEdit?'Sube el Excel FC-SE de la máquina. La app lo lee y lo convierte en una matriz por energía con sus fotos.':'Todavía no se ha cargado el procedimiento de esta máquina.'}</p>${S.canEdit?`<button class="btn primary" type="button" data-a="xlsup" ${S.xlsBusy?'disabled':''}>${S.xlsBusy?esc(S.xlsBusy):'Subir Excel del procedimiento'}</button>`:''}</div>`;
   const ks=L.E;const en=L.energias||[];
-  let h=`<div class="loto"><div class="lhead" style="display:flex;align-items:center;justify-content:space-between;gap:12px"><div><span class="kind">PROCEDIMIENTO DE CONSIGNACIÓN${L.edicion?' · EDICIÓN '+esc(L.edicion):''}${L.fecha?' · '+esc(L.fecha):''}</span><h3>${esc(L.titulo||'')}</h3></div><img src="logo-lockloto.png" alt="LockLoto" style="height:46px;width:auto;flex:none"></div>`;
+  let h=`<div class="loto"><div class="lhead" style="display:flex;align-items:center;justify-content:space-between;gap:12px"><div><span class="kind">PROCEDIMIENTO DE CONSIGNACIÓN${L.edicion?' · EDICIÓN '+esc(L.edicion):''}${L.fecha?' · '+esc(L.fecha):''}</span><h3>${esc(L.titulo||'')}</h3></div><img src="recursos/logo-lockloto.png" alt="LockLoto" style="height:46px;width:auto;flex:none"></div>`;
   h+=`<div class="lfase"><span class="num" style="background:var(--accent)">1</span><h3>Antes de consignar</h3></div><div class="lband">
     <div class="lcard"><span class="kind">ENERGÍAS</span>${en.map(x=>x.presente?`<span class="lrow">${enIco(x.k)}<b>${esc(x.label)}</b>${x.valor?' · '+esc(x.valor):''}</span>`:`<span class="lrow off">${enIco(x.k,14,22)}${esc(x.label)}: no hay</span>`).join('')}</div>
     <div class="lcard"><span class="kind">AVISAR A</span><ul>${(L.avisar||[]).map(a=>`<li>${esc(a)}</li>`).join('')}</ul>${L.control?`<span class="sub">${esc(L.control)}</span>`:''}</div>
@@ -2251,9 +2251,9 @@ setInterval(poll, 20000);
 
 /* ===================== NAVEGACION ===================== */
 const LK = (k = '#f97316', ink = '#1f2937', cut = '#fff') => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M28 48V34a22 22 0 0 1 44 0v14" fill="none" stroke="${k}" stroke-width="11"/><rect x="14" y="46" width="72" height="48" rx="12" fill="${k}"/><circle cx="50" cy="64" r="6.5" fill="${ink}"/><path d="M46 66l-2 15h12l-2-15z" fill="${ink}"/><g fill="${cut}"><path d="M18 90l9-9h8l-9 9z"/><path d="M38 90l9-9h8l-9 9z"/><path d="M58 90l9-9h8l-9 9z"/></g></svg>`;
-const loginLogo = () => `<div class="lglogin"><img src="logo-lockloto.png" alt="LockLoto"><small>${G() ? 'Gestión' : 'Técnicos'} · Consignaciones LOTO</small></div>`;
+const loginLogo = () => `<div class="lglogin"><img src="recursos/logo-lockloto.png" alt="LockLoto"><small>${G() ? 'Gestión' : 'Técnicos'} · Consignaciones LOTO</small></div>`;
 function renderTop() {
-  const brand = `<span class="lg"><img src="logo-lockloto.png" alt="LockLoto"></span><span class="bt">${G() ? 'Gestión' : 'Técnicos'}</span>`;
+  const brand = `<span class="lg"><img src="recursos/logo-lockloto.png" alt="LockLoto"></span><span class="bt">${G() ? 'Gestión' : 'Técnicos'}</span>`;
   $('#top').innerHTML = `<span class="brand">${brand}${DEMO ? ' <small>(demo)</small>' : ''}</span>` + (ME || MODE === 'demo' ? `<span class="who">${ME ? '<a href="#/" id="bell">🔔<b id="bn" style="display:none"></b></a>' : ''}${MODE === 'demo' ? `<a href="#" data-act="switchView" style="background:#e8ecf1;border-radius:8px;padding:6px 8px;color:var(--ink)">🔁 ${G() ? 'Ver como técnico' : 'Ver como responsable'}</a>` : ''}${ME && G() ? `<span style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2"><b>${esc(ME.full_name)}</b><br><small>${ROLE[ME.role]}</small></span>` : ''}${ME && (G() || !DEMO) ? '<a href="#" data-act="logout">Salir</a>' : ''}</span>` : '');
   const h = location.hash || '#/';
   const on = k => (k === 'home' ? (h === '#/' || h === '' || /^#\/(m|z|e|nuevo)\//.test(h)) : k === 'scan' ? h === '#/scan' : k === 'perm' ? /^#\/(permisos|p\/)/.test(h) : /^#\/(admin|etiquetas)/.test(h)) ? 'on' : '';
@@ -2880,7 +2880,7 @@ function vFichaView(mid, tab) {
   const sec = (t, body) => `<h2>${t}</h2>${body}`;
   const ul = a => a.length ? '<ul>' + a.map(x => `<li>${typeof x === 'string' ? esc(x) : `<b>${esc(x.n)}</b>${x.d ? ' — ' + esc(x.d) : ''}`}</li>`).join('') + '</ul>' : '<p class="mut">—</p>';
   let h = `<div class="noprint btns"><button class="btn" data-act="printDoc">🖨️ Imprimir / guardar PDF</button>${canAdmin() ? `<a href="#" class="btn ghost" id="xbtn" data-act="fExcel" data-m="${mid}">📊 Descargar Excel FC-SE</a>` : ''}<a class="btn ghost" href="#/" data-back data-back>Volver</a></div>${fichaTabs(mid, d, '')}
-  <div class="guide"><div class="rephead"><span style="display:flex;align-items:center;gap:14px"><img src="logo-newell.png" alt="newell BRANDS"><img src="logo-lockloto.png" alt="LockLoto"></span><div class="rt"><b>Ficha de consignación</b>${esc(hdrVal(d, m, 'registro'))} · Ed. ${esc(d.edicion || f.edition || 1)}<br>Planta de Sagunto</div></div>
+  <div class="guide"><div class="rephead"><span style="display:flex;align-items:center;gap:14px"><img src="recursos/logo-newell.png" alt="newell BRANDS"><img src="recursos/logo-lockloto.png" alt="LockLoto"></span><div class="rt"><b>Ficha de consignación</b>${esc(hdrVal(d, m, 'registro'))} · Ed. ${esc(d.edicion || f.edition || 1)}<br>Planta de Sagunto</div></div>
     <h1 style="margin-top:0">${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''} · ${f.status === 'completa' ? 'Ficha completa' : '⚠️ Borrador'}${d.fecha ? ' · ' + esc(d.fecha) : ''}</p>
     <div class="callout"><b>Si no se puede realizar o verificar el bloqueo de las fuentes de energía, NO CONTINÚE.</b> Notifique inmediatamente a su supervisor.</div>`;
   h += sec('Fase 1 · Antes de consignar', `<h3>Etapa 1 · Identificar energías</h3><table><tr><th>Energía</th><th>Valor</th></tr>${pres.map(k => `<tr><td>${ENERGY[k]}</td><td>${esc(d.energias[k].valor || '')}</td></tr>`).join('') || '<tr><td colspan="2">—</td></tr>'}</table>
@@ -3364,7 +3364,7 @@ function relayoutSheet(sh, dx, ops) {
 async function buildExcel(mid) {
   const m = machine(mid), f = S.fichas[mid]; if (!f) throw new Error('La máquina no tiene ficha');
   const d = f.data, E = d.E || [], warn = [];
-  const tpl = await fetch('plantilla-fc-se.xlsx'); if (!tpl.ok) throw new Error('No se encuentra la plantilla del Excel');
+  const tpl = await fetch('recursos/plantilla-fc-se.xlsx'); if (!tpl.ok) throw new Error('No se encuentra la plantilla del Excel');
   const z = await XLS.unzip(await tpl.arrayBuffer()), files = new Map();
   for (const n of z.names) if (!n.endsWith('/')) files.set(n, await z.bytes(n));
   let sh = new TextDecoder().decode(files.get('xl/worksheets/sheet1.xml'));
@@ -3622,7 +3622,7 @@ async function vParte(id) {
   const yes = (list, vals) => list.map(([k, t]) => `${vals && vals[k] ? '☑' : '☐'} ${esc(t)}`).join('<br>');
   render(`<div class="noprint btns"><button class="btn" data-act="printDoc">🖨️ Imprimir / guardar PDF</button><a class="btn ghost" href="#/" data-back data-back>Volver</a></div>
   <div class="guide">
-    <table class="rh"><tr><td class="rh1"><img src="logo-newell.png" alt="newell BRANDS"><br>PLANTA DE SAGUNTO</td><td class="rh2"><b>REGISTRO</b><br>CONSIGNACIÓN DE ENERGÍAS PELIGROSAS</td><td class="rh3">FPSEG-CTR39/1<br>Ed.: 1<br>FECHA: 22/09/2022<br>PAGINA: 1/1<br>Revisión: 27/01/2026</td></tr></table>
+    <table class="rh"><tr><td class="rh1"><img src="recursos/logo-newell.png" alt="newell BRANDS"><br>PLANTA DE SAGUNTO</td><td class="rh2"><b>REGISTRO</b><br>CONSIGNACIÓN DE ENERGÍAS PELIGROSAS</td><td class="rh3">FPSEG-CTR39/1<br>Ed.: 1<br>FECHA: 22/09/2022<br>PAGINA: 1/1<br>Revisión: 27/01/2026</td></tr></table>
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h1 style="margin:0">Parte de consignación ${code(p)}</h1><b style="font-size:18px">${esc(p.machine_name)}</b><br><small>Estado: ${esc(STATUS[p.status][0])}</small></div><div style="text-align:right"><small>Impreso el ${new Date().toLocaleString('es-ES', {dateStyle:'short', timeStyle:'short'})}</small></div></div>
     <h2>Datos del trabajo</h2>
     <table><tr><th style="width:30%">Alcance</th><td>${esc(scopeText(p))}</td></tr>
@@ -3659,7 +3659,7 @@ function vLabels() {
     <div class="noprint"><div class="fld"><input id="lsearch" type="search" placeholder="🔎 Buscar máquina, zona o equipo…"></div><div class="btns" style="margin:0 0 8px"><a href="#" class="btn ghost sm" data-act="lAll" data-v="1">Marcar visibles</a><a href="#" class="btn ghost sm" data-act="lAll" data-v="0">Quitar marcas</a><span id="lcount" class="mut" style="align-self:center"></span></div></div>
     ${bad ? `<div class="banner amber noprint" style="font-size:15px;text-align:left">⚠️ Estás abriendo la app como archivo local: los QR apuntarían a tu ordenador y no funcionarían en otros móviles. Aloja las páginas en una dirección web y escribe la de técnicos en config.js.</div>` : ''}
     <p class="noprint mut">QR de <b>máquina</b>, <b>zona</b> y <b>equipo</b>. El de equipo abre directamente la solicitud de consignación de ese equipo.</p>
-    <div class="grid">${items.map((it, i) => `<div class="lab" data-s="${esc((it.t + ' ' + it.s).toLowerCase())}"><label class="noprint lsel"><input type="checkbox" class="lchk"> imprimir</label><img class="llg" src="logo-lockloto.png" alt="LockLoto"><div class="qr" id="q${i}"></div><div class="ln">${esc(it.t)}<div class="ls">${esc(it.s)}</div></div><div class="li">Instrucciones consignación de energías peligrosas</div></div>`).join('')}</div>`);
+    <div class="grid">${items.map((it, i) => `<div class="lab" data-s="${esc((it.t + ' ' + it.s).toLowerCase())}"><label class="noprint lsel"><input type="checkbox" class="lchk"> imprimir</label><img class="llg" src="recursos/logo-lockloto.png" alt="LockLoto"><div class="qr" id="q${i}"></div><div class="ln">${esc(it.t)}<div class="ls">${esc(it.s)}</div></div><div class="li">Instrucciones consignación de energías peligrosas</div></div>`).join('')}</div>`);
   items.forEach((it, i) => { if (typeof QRCode !== 'undefined') new QRCode($('#q' + i), {text:techBase() + it.u, width:150, height:150}); else $('#q' + i).textContent = techBase() + it.u; });
   const cnt = () => { const n = $$('.lchk:checked').length; $('#lcount').textContent = n ? n + ' marcada(s)' : 'Ninguna marcada'; $$('.lab').forEach(l => l.classList.toggle('sel', l.querySelector('.lchk').checked)); };
   $$('.lchk').forEach(c => c.onchange = cnt); cnt();
