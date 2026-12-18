@@ -95,8 +95,9 @@ Deno.serve(async (req: Request) => {
     const uid = (await ur.json()).id as string;
 
     // 2) rol: solo administradores activos
-    const sh = { apikey: SRV, Authorization: 'Bearer ' + SRV };
-    const pr = await fetch(`${URL_}/rest/v1/profiles?id=eq.${uid}&select=role,active`, { headers: sh });
+    const sh: Record<string, string> = SRV.startsWith('eyJ') ? { apikey: SRV, Authorization: 'Bearer ' + SRV } : { apikey: SRV };   // claves nuevas (sb_secret_…): solo apikey
+    const pr = await fetch(`${URL_}/rest/v1/profiles?id=eq.${uid}&select=role,active`, { headers: { apikey: ANON, Authorization: 'Bearer ' + tk } });   // con la sesión del propio usuario (puede leer su perfil)
+    if (!pr.ok) return json({ error: 'No se pudo leer tu perfil (' + pr.status + ').' }, 500);
     const prof = (await pr.json())[0];
     if (!prof || !prof.active || prof.role !== 'admin') return json({ error: 'Solo los administradores pueden usar la IA de imágenes.' }, 403);
 
