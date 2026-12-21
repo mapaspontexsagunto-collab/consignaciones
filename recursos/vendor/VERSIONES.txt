@@ -1,0 +1,6 @@
+Librerías de terceros copiadas aquí (se sirven desde el propio sitio, sin CDN):
+ supabase.js      @supabase/supabase-js 2.120.1  (jsdelivr)
+ qrcode.min.js    qrcodejs 1.0.0                 (jsdelivr)
+ jsQR.js          jsqr 1.4.0                     (jsdelivr)
+ xlsx.full.min.js SheetJS 0.18.5                 (cdnjs)
+Para actualizar una: descargar la versión nueva a este directorio y subir sw.js.

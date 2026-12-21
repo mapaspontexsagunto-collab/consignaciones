@@ -1,7 +1,8 @@
 // Service worker: la app se abre al instante y, sin cobertura, muestra la última versión guardada.
 // Los datos (Supabase) NUNCA se guardan en caché: siempre van a la red.
-const V = 'consig-v93';
-self.addEventListener('install', e => { self.skipWaiting(); });
+const V = 'consig-v94';
+const VENDOR = ['recursos/vendor/supabase.js', 'recursos/vendor/qrcode.min.js', 'recursos/vendor/jsQR.js'];
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(V).then(c => c.addAll(VENDOR)).catch(() => {})); });
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
