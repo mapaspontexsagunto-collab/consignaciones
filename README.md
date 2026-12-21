@@ -32,7 +32,7 @@ recursos/                                   Lo que carga la aplicación
 
 base-de-datos/                              Supabase (se ejecutan a mano en el SQL Editor)
   schema.sql                                Esquema inicial
-  migraciones/                              migracion_v3 … v12, en orden (ver ORDEN.md)
+  migraciones/                              migracion_v3 … v13, en orden (ver ORDEN.md)
   importaciones/                            Cargas de datos ya realizadas
   mantenimiento/                            Scripts de limpieza
   funciones/notify.ts                       Función de avisos

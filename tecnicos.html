@@ -2012,6 +2012,9 @@ function makeDemo() {
     async login(id) { localStorage.setItem(meKey(), id); },
     async logout() { localStorage.removeItem(meKey()); },
     async list(t) { return clone(db[t] || []); },
+    async verificarPin(firmante, permit, pin) { const f = (db.firmantes || []).find(x => x.id === firmante); if (!f) throw new Error('Firmante no válido'); const obl = (((db.ajustes || []).find(x => x.id === 'pin') || {}).valor || {}).obligatorio; if (!f.pin) { if (obl) throw new Error(f.full_name + ' aún no tiene PIN.'); return null; } if (f.pin !== String(pin || '')) throw new Error('PIN incorrecto.'); return 'demo'; },
+    async setPin(firmante, pin) { const f = (db.firmantes || []).find(x => x.id === firmante); if (f) { f.pin = pin; f.con_pin = true; save(); } },
+    async desbloquear() {},
     async ajuste(id) { return clone((db.ajustes || []).find(x => x.id === id) || null); },
     async setAjuste(id, valor) { db.ajustes = db.ajustes || []; const i = db.ajustes.findIndex(x => x.id === id); if (i < 0) db.ajustes.push({id, valor:clone(valor)}); else db.ajustes[i].valor = clone(valor); save(); return {id, valor}; },
     async invite(r) { await api.save('profiles', {full_name:r.full_name, role:r.role, active:true, company:'Interno', email:r.email.trim().toLowerCase()}); },
@@ -2114,6 +2117,9 @@ function makeSupabase() {
     async login(email, pw) { ok(await sb.auth.signInWithPassword({email, password:pw})); },
     async logout() { await sb.auth.signOut(); },
     async list(t) { return ok(await sb.from(t).select('*')); },
+    async verificarPin(firmante, permit, pin) { const r = ok(await sb.rpc('verificar_pin', {p_firmante:firmante, p_permit:permit, p_pin:pin || ''})); if (!r.ok) throw new Error(r.error || 'PIN no válido'); return r.token || null; },
+    async setPin(firmante, pin) { ok(await sb.rpc('firmante_set_pin', {p_firmante:firmante, p_pin:pin})); },
+    async desbloquear(firmante) { ok(await sb.rpc('firmante_desbloquear', {p_firmante:firmante})); },
     async ajuste(id) { return ok(await sb.from('ajustes').select('*').eq('id', id).maybeSingle()); },
     async setAjuste(id, valor) { return ok(await sb.from('ajustes').upsert({id, valor}).select().single()); },
     async responsables() { return ok(await sb.from('responsables_pub').select('*')); },
@@ -2129,7 +2135,7 @@ function makeSupabase() {
       return ok(await sb.from('permits').insert(row).select().single());
     },
     async patchPermit(id, patch) {
-      const row = {}; for (const k of ['status','points','participants','checks','reject_reason','last_note','shifts','sign_id','sign_path','unlock_sig']) if (patch[k] !== undefined) row[k] = patch[k];
+      const row = {}; for (const k of ['status','points','participants','checks','reject_reason','last_note','shifts','sign_id','sign_path','sign_token','unlock_sig']) if (patch[k] !== undefined) row[k] = patch[k];
       let q = sb.from('permits').update(row).eq('id', id);
       // bloqueo optimista: si otra persona cambió el parte desde que lo leímos, no pisamos sus datos
       const guarded = (row.participants !== undefined || row.points !== undefined) && SEEN[id];
@@ -2704,9 +2710,12 @@ function askSign(title, pid, hint) {
     if (!fs.length) { toast('No hay firmantes dados de alta. Pide al administrador que los añada en Admin → Firmantes', true); return res(null); }
     const m = $('#modal');
     m.innerHTML = `<div class="mback"><form class="mbox"><h3>✍️ ${esc(title)}</h3><p class="mut">${esc(hint || '')}</p>
-      <div class="fld"><label>Quién firma *</label><select id="sg-who">${fs.map(f => `<option value="${f.id}">${esc(f.full_name)} · ${esc(CARGO[f.cargo])}</option>`).join('')}</select></div>
+      <div class="fld"><label>Quién firma *</label><select id="sg-who">${fs.map(f => `<option value="${f.id}" data-pin="${f.con_pin ? 1 : 0}">${esc(f.full_name)} · ${esc(CARGO[f.cargo])}${f.con_pin ? ' 🔒' : ''}</option>`).join('')}</select></div>
+      <div class="fld" id="sg-pinw"><label>PIN personal del firmante (6 dígitos) *</label><input id="sg-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="••••••"></div>
       <label>Firma a mano (con el dedo) *</label><canvas id="sg-cv" class="sigcv" width="600" height="220"></canvas>
       <div class="btns"><button type="button" class="btn ghost" id="sg-clr">Borrar</button><button type="button" class="btn ghost" id="sg-cancel">Cancelar</button><button class="btn green" id="sg-ok">Firmar</button></div></form></div>`;
+    const pinSync = () => { const o = $('#sg-who').selectedOptions[0]; $('#sg-pinw').style.display = o && o.dataset.pin === '1' ? '' : 'none'; };
+    $('#sg-who').onchange = pinSync; pinSync();
     const cv = $('#sg-cv'), cx = cv.getContext('2d'); let drawing = false, dirty = false;
     const blank = () => { cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.lineWidth = 3.5; cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.strokeStyle = '#01405C'; dirty = false; };
     blank();
@@ -2722,9 +2731,12 @@ function askSign(title, pid, hint) {
       if (!dirty) return toast('Firma en el recuadro antes de continuar', true);
       const btn = $('#sg-ok'); btn.disabled = true;
       try {
+        const who = $('#sg-who').value, needPin = $('#sg-who').selectedOptions[0].dataset.pin === '1';
+        if (needPin && !/^\d{6}$/.test($('#sg-pin').value)) { btn.disabled = false; return toast('Escribe el PIN de 6 dígitos del firmante', true); }
+        const sign_token = await API.verificarPin(who, pid, needPin ? $('#sg-pin').value : '');
         const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
         const sign_path = await API.uploadSig(blob, pid);
-        close({sign_id:$('#sg-who').value, sign_path});
+        close({sign_id:who, sign_path, sign_token});
       } catch (e) { btn.disabled = false; toast(e.message, true); }
     };
   });
@@ -3902,9 +3914,10 @@ async function vAdmin(tab, id, step) {
   if (tab === 'maquinas') h += `<a class="btn big" href="#" data-act="newMachine">+ Nueva máquina</a>` + `<input id="msearch" type="search" placeholder="🔎 Buscar máquina, código o zona…" style="margin-bottom:10px">` + `<div id="madm">${groupedMachines(S.machines, m => { const n = equipsOfMachine(m.id).length, nz = zonesOf(m.id).length, f = S.fichas[m.id], gk = guiaTxt(m); return `<a class="mc ${f && f.status === 'completa' ? 'green' : 'amber'} mrow" data-s="${esc((m.name + ' ' + (m.code || '') + ' ' + (m.area || '')).toLowerCase())}" href="#/admin/maquina/${m.id}">${m.photo ? plainImg(m.photo, 'th') : ''}<div class="in"><b>${esc(m.name)}</b><small>${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''}${nz ? ' · ' + nz + ' zona(s)' : ''}${n ? ' · ' + n + ' equipo(s)' : ''} · ${fichaTxt(f)}${gk}</small></div>›</a>`; })}</div>`;
   if (tab === 'personas') h += `<p class="mut">Lista de técnicos para elegir al consignar. Quien no esté en la lista se puede escribir en el momento (“Otro”).</p><a class="btn big" href="#" data-act="editPerson">+ Añadir persona</a>` + S.people.slice().sort((a, b) => (a.kind || '').localeCompare(b.kind) || byFull(a, b)).map(p => `<div class="mc ${p.kind === 'externo' ? 'amber' : 'green'}"><div class="in"><b>${esc(p.full_name)}</b><small>${p.kind === 'externo' ? 'Externo · ' + esc(p.company || '') : 'Interno'}${p.active === false ? ' · (baja)' : ''}</small></div><div style="display:flex;gap:6px"><a class="btn sm ghost" href="#" data-act="editPerson" data-id="${p.id}">Editar</a><a class="btn sm red" href="#" data-act="delPerson" data-id="${p.id}">✕</a></div></div>`).join('');
   if (tab === 'firmantes') {
-    const fs = await API.list('firmantes');
+    const fs = await API.list('firmantes'), pinAj = (await API.ajuste('pin').catch(() => null)), pinObl = !!(pinAj && pinAj.valor && pinAj.valor.obligatorio);
+    h += `<div class="mc ${pinObl ? 'green' : 'amber'}"><div class="in"><b>PIN obligatorio: ${pinObl ? 'ACTIVADO' : 'apagado'}</b><small>${pinObl ? 'Nadie firma sin PIN personal.' : 'Mientras esté apagado, quien aún no tenga PIN puede firmar sin él. Asigna PIN a todos y actívalo.'}</small></div><a class="btn sm ${pinObl ? 'ghost' : ''}" href="#" data-act="pinObl" data-v="${pinObl ? '0' : '1'}">${pinObl ? 'Desactivar' : 'Activar'}</a></div>`;
     h += `<p class="mut">Personas que pueden firmar a mano la autorización, el V.B. de la desconsignación y el cambio de turno (responsables, jefe de Producción y encargados de turno). No necesitan cuenta. Su nombre y cargo quedan registrados en cada firma.</p><a class="btn big" href="#" data-act="editFirmante">+ Añadir firmante</a>`
-      + fs.sort(byFull).map(f => `<div class="mc ${f.active !== false ? 'green' : 'amber'}"><div class="in"><b>${esc(f.full_name)}</b><small>${esc(CARGO[f.cargo])}${f.active !== false ? '' : ' · (baja)'}</small></div><div style="display:flex;gap:6px"><a class="btn sm ghost" href="#" data-act="editFirmante" data-id="${f.id}">Editar</a><a class="btn sm red" href="#" data-act="delFirmante" data-id="${f.id}">✕</a></div></div>`).join('');
+      + fs.sort(byFull).map(f => `<div class="mc ${f.active !== false ? 'green' : 'amber'}"><div class="in"><b>${esc(f.full_name)}</b><small>${esc(CARGO[f.cargo])}${f.active !== false ? '' : ' · (baja)'} · ${f.con_pin ? '🔒 con PIN' : '⚠ sin PIN'}${f.bloqueado_hasta && new Date(f.bloqueado_hasta) > new Date() ? ' · BLOQUEADO' : ''}</small></div><div style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn sm" href="#" data-act="setPin" data-id="${f.id}">PIN</a>${f.bloqueado_hasta && new Date(f.bloqueado_hasta) > new Date() ? `<a class="btn sm amber" href="#" data-act="unlockPin" data-id="${f.id}">Desbloquear</a>` : ''}<a class="btn sm ghost" href="#" data-act="editFirmante" data-id="${f.id}">Editar</a><a class="btn sm red" href="#" data-act="delFirmante" data-id="${f.id}">✕</a></div></div>`).join('');
   }
   if (tab === 'partes') {
     const ps = await API.permits();
@@ -4075,6 +4088,21 @@ ACTIONS.editFirmante = async d => {
   const r = await formModal({title:d.id ? 'Editar firmante' : 'Nuevo firmante', fields:[{k:'full_name', label:'Nombre y apellidos', req:true}, {k:'cargo', label:'Cargo', type:'select', options:Object.keys(CARGO).map(k => ({v:k, l:CARGO[k]}))}, {k:'active', label:'Estado', type:'select', options:[{v:'true', l:'Activo'}, {v:'false', l:'Baja'}]}], values:{...cur, active:String(cur.active !== false)}});
   if (!r) return; r.active = r.active === 'true';
   await API.save('firmantes', cur.id ? {id:cur.id, ...r} : r); route();
+};
+ACTIONS.setPin = async d => {
+  const f = (await API.list('firmantes')).find(x => x.id === d.id); if (!f) return;
+  const r = await formModal({title:'PIN de ' + f.full_name, fields:[{k:'pin', label:'PIN de 6 dígitos (déjalo vacío para generar uno al azar)', type:'text', ph:'------'}], ok:'Guardar PIN'}); if (!r) return;
+  let pin = (r.pin || '').trim(); if (!pin) pin = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+  if (!/^\d{6}$/.test(pin)) throw new Error('El PIN debe tener exactamente 6 dígitos');
+  await API.setPin(d.id, pin);
+  alert('PIN de ' + f.full_name + ': ' + pin + '\n\nEntrégaselo en persona. Es personal e intransferible. Esta es la única vez que se muestra.'); route();
+};
+ACTIONS.unlockPin = async d => { await API.desbloquear(d.id); toast('Desbloqueado ✔'); route(); };
+ACTIONS.pinObl = async d => {
+  const on = d.v === '1';
+  const fs = await API.list('firmantes'), sin = fs.filter(f => f.active !== false && !f.con_pin);
+  if (on && sin.length && !confirm('Estos firmantes aún no tienen PIN y NO podrán firmar:\n\n' + sin.map(f => '· ' + f.full_name).join('\n') + '\n\n¿Activar de todos modos?')) return;
+  await API.setAjuste('pin', {obligatorio:on}); toast(on ? 'PIN obligatorio activado' : 'PIN obligatorio apagado'); route();
 };
 ACTIONS.delFirmante = async d => { if (confirm('¿Quitar este firmante? Las firmas ya hechas conservan su nombre y cargo.')) { await API.del('firmantes', d.id); route(); } };
 ACTIONS.delInvite = async d => { if (confirm('¿Quitar esta alta pendiente?')) { await API.delInvite(d.id); route(); } };
