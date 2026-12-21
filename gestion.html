@@ -80,24 +80,24 @@ label.chk{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-siz
 .pt:not(#guia *):first-child{border-top:0}.pt .in{flex:1}
 .grid:not(#guia *){display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .lab:not(#guia *){border:2px solid #d4141c;outline:1px solid #d4141c;outline-offset:-7px;padding:16px 14px 14px;text-align:center;background:#fff;break-inside:avoid;color:#000;aspect-ratio:3/4.4;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
-body.nologo .lab .llg{display:none}
-@media print{
-  .grid:has(> .lab){display:block!important}
-  .lab:not(#guia *){width:120mm;height:150mm;aspect-ratio:auto;box-sizing:border-box;margin:0;padding:8mm 8mm;break-after:page;break-inside:avoid;outline-offset:-9px;overflow:hidden}
-  .lab:not(#guia *):last-child{break-after:auto}
-  .lab:not(#guia *) .llg{width:40%;margin:0 auto 1mm;flex:none}
-  .lab:not(#guia *) .qr{width:58mm;height:58mm;flex:none}
-  .lab:not(#guia *) .qr img,.lab:not(#guia *) .qr canvas{width:58mm!important;height:58mm!important}
-  .lab:not(#guia *) .ln{font-size:28px;padding:3mm 3mm;width:92%;flex:none}
-  .lab:not(#guia *) .ls{font-size:13px;margin-top:1mm}
-  .lab:not(#guia *) .li{font-size:27px;line-height:1.12;padding:5mm 4mm;border-width:3px;flex:none}
-}
 }
 .lab:not(#guia *){position:relative}.lsel{position:absolute;top:6px;left:8px;font-size:13px;display:flex;gap:6px;align-items:center;background:#fff;padding:2px 6px;border-radius:8px;border:1px solid #cfd5dd}.lsel input{width:20px;height:20px;padding:0}
 .lab:not(#guia *) .qr{display:flex;justify-content:center;margin:4px 0}
 .lab:not(#guia *) .ln{width:88%;border:2px solid #d4141c;padding:8px 4px;font-size:20px;font-weight:700;line-height:1.1;word-break:break-word}
 .lab:not(#guia *) .ls{font-size:10px;color:#444;margin-top:3px;font-weight:400;letter-spacing:.3px}
 .lab:not(#guia *) .li{width:100%;background:#d4141c;border:2px solid #000;color:#fff;font-weight:800;font-size:15px;line-height:1.15;padding:10px 6px;text-transform:uppercase}
+body.nologo .lab .llg{display:none}
+@media print{
+  .grid:has(> .lab){display:block!important}
+  .lab:not(#guia *){width:120mm;height:150mm;aspect-ratio:auto;box-sizing:border-box;margin:0;padding:8mm 8mm;break-after:page;break-inside:avoid;outline-offset:-9px;overflow:hidden}
+  .lab:not(#guia *):last-child{break-after:auto}
+  .lab:not(#guia *) .llg{width:36%;margin:0 auto 1mm;flex:none}
+  .lab:not(#guia *) .qr{width:52mm;height:52mm;flex:none}
+  .lab:not(#guia *) .qr img,.lab:not(#guia *) .qr canvas{width:52mm!important;height:52mm!important}
+  .lab:not(#guia *) .ln{font-size:26px;padding:2.5mm 3mm;width:92%;flex:none}
+  .lab:not(#guia *) .ls{font-size:13px;margin-top:1mm}
+  .lab:not(#guia *) .li{font-size:29px;line-height:1.1;padding:4mm 3mm;border-width:3px;flex:none;margin-top:2mm;display:flex;align-items:center;justify-content:center;letter-spacing:0}
+}
 .shots{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
 .ev{font-size:14px;padding:4px 0 4px 10px;border-left:3px solid var(--line);margin-left:4px}
 .th{width:56px;height:56px;object-fit:cover;border-radius:10px;flex:none;background:#e8ecf1}
