@@ -579,6 +579,7 @@ async function regPageCss(rh) {   // cabecera del registro en cada hoja + «Pág
 }
 let PRINT_SEL = false;
 ACTIONS.printDoc = async () => {
+  await QRP;
   const src = $('#wmain') || $('#app'), c = src.cloneNode(true);
   c.querySelectorAll('.noprint, script, #xin').forEach(x => x.remove());
   if (document.body.classList.contains('nologo')) c.querySelectorAll('.lab .llg').forEach(x => x.remove());
@@ -2183,6 +2184,7 @@ async function vParte(id) {
 }
 
 /* ===================== ETIQUETAS QR ===================== */
+let QRP = Promise.resolve();
 function vLabels() {
   if (!canAdmin()) return render('<h1>Solo administradores</h1>');
   const items = [];
@@ -2193,7 +2195,8 @@ function vLabels() {
     ${bad ? `<div class="banner amber noprint" style="font-size:15px;text-align:left">⚠️ Estás abriendo la app como archivo local: los QR apuntarían a tu ordenador y no funcionarían en otros móviles. Aloja las páginas en una dirección web y escribe la de técnicos en config.js.</div>` : ''}
     <p class="noprint mut">QR de <b>máquina</b>, <b>zona</b> y <b>equipo</b>. El de equipo abre directamente la solicitud de consignación de ese equipo.</p>
     <div class="grid">${items.map((it, i) => `<div class="lab" data-s="${esc((it.t + ' ' + it.s).toLowerCase())}"><label class="noprint lsel"><input type="checkbox" class="lchk"> imprimir</label><img class="llg" src="recursos/logo-lockloto.png" alt="LockLoto"><div class="qr" id="q${i}"></div><div class="ln">${esc(it.t)}<div class="ls">${esc(it.s)}</div></div><div class="li">Instrucciones consignación de energías peligrosas</div></div>`).join('')}</div>`);
-  items.forEach((it, i) => { if (typeof QRCode !== 'undefined') new QRCode($('#q' + i), {text:techBase() + it.u, width:150, height:150}); else $('#q' + i).textContent = techBase() + it.u; });
+  // los QR se generan por lotes de 15 para no congelar el móvil; imprimir espera a que acaben
+  QRP = (async () => { const tb = techBase(); for (let i = 0; i < items.length; i++) { const el = $('#q' + i); if (!el) return; if (typeof QRCode !== 'undefined') new QRCode(el, {text:tb + items[i].u, width:150, height:150}); else el.textContent = tb + items[i].u; if (i % 15 === 14) await new Promise(r => requestAnimationFrame(r)); } })();
   const nl = $('#lnologo'); nl.checked = localStorage.getItem('lab_nologo') === '1'; document.body.classList.toggle('nologo', nl.checked);
   const u2 = $('#l2up'); u2.checked = localStorage.getItem('lab_2up') === '1'; u2.onchange = () => localStorage.setItem('lab_2up', u2.checked ? '1' : '0');
   nl.onchange = () => { localStorage.setItem('lab_nologo', nl.checked ? '1' : '0'); document.body.classList.toggle('nologo', nl.checked); };
@@ -2344,9 +2347,17 @@ async function syncGuiaNode(m, oldCode) {
     else { const id = uniq(san(code)); await db.doc('nodos/' + id).set({codigo:code, nombre:m.name, tipo:'maquina', padre:par, orden:nextOrd(par), maquinaId:m.id}); }
   } catch (e) { toast('La máquina se guardó, pero no se pudo colocar en el árbol de Fichas: ' + (e.message || e), true); }
 }
+// el código identifica la máquina en la guía y en los partes: no puede repetirse
+async function checkCode(code, selfId) {
+  const c = String(code || '').trim().toLowerCase();
+  if (!c) return confirm('La máquina no tiene código. Sin código no se podrá publicar su ficha en la guía ni identificarla en los registros. ¿Guardar así?');
+  const dup = S.machines.find(m => m.id !== selfId && String(m.code || '').trim().toLowerCase() === c);
+  if (dup) throw new Error('El código «' + code.trim() + '» ya lo tiene la máquina «' + dup.name + '». Usa un código distinto.');
+  return true;
+}
 ACTIONS.newMachine = async () => {
   const af = areaFields({}); let r = await formModal({title:'Nueva máquina', fields:[{k:'name', label:'Nombre (ej. Línea 2)', req:true}, {k:'code', label:'Código'}, ...af.fields, {k:'photo', label:'Foto de la máquina', type:'photo'}], values:af.values});
-  if (r) { r = areaOut(r); const s = await API.save('machines', r); await loadCatalog(); await syncGuiaNode(machine(s.id) || s); location.hash = '#/admin/maquina/' + s.id; }
+  if (r) { r = areaOut(r); if (!(await checkCode(r.code))) return; const s = await API.save('machines', r); await loadCatalog(); await syncGuiaNode(machine(s.id) || s); location.hash = '#/admin/maquina/' + s.id; }
 };
 async function vAdminMachine(id) {
   const m = machine(id); if (!m) return render('<h1>Máquina no encontrada</h1>');
@@ -2355,7 +2366,7 @@ async function vAdminMachine(id) {
 }
 ACTIONS.editMachine = async d => {
   const cur = machine(d.id), af = areaFields(cur); let r = await formModal({title:'Editar máquina', fields:[{k:'name', label:'Nombre', req:true}, {k:'code', label:'Código'}, ...af.fields, {k:'photo', label:'Foto de la máquina', type:'photo'}], values:{...cur, ...af.values}});
-  if (r) { r = areaOut(r); await API.save('machines', {id:cur.id, ...r}); await loadCatalog(); await syncGuiaNode(machine(cur.id), cur.code); route(); }
+  if (r) { r = areaOut(r); if (!(await checkCode(r.code, cur.id))) return; await API.save('machines', {id:cur.id, ...r}); await loadCatalog(); await syncGuiaNode(machine(cur.id), cur.code); route(); }
 };
 async function guiaNodeOf(m) { const db = await guiaData().use('db'), snap = await db.collection('nodos').get(); const N = {}; snap.docs.forEach(x => { N[x.id] = x.data(); }); const ks = Object.keys(N).filter(k => N[k].tipo === 'maquina'); return {db, N, id:ks.find(k => N[k].maquinaId === m.id) || ks.find(k => m.code && N[k].codigo === m.code)}; }
 // cambios hechos en el árbol de Fichas -> se reflejan en la lista de máquinas
