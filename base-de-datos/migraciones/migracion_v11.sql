@@ -2,6 +2,16 @@
 -- migracion_v11.sql · Ajustes de la aplicación (encabezado editable del registro)
 -- Ejecutar una vez en Supabase > SQL Editor. Se puede repetir sin problema.
 -- ============================================================================
+-- funciones de ayuda (si ya existen, se dejan igual)
+create or replace function public.my_role() returns text
+language sql stable security definer set search_path = public as $$
+  select role from profiles where id = auth.uid() and active
+$$;
+create or replace function public.is_active() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles where id = auth.uid() and active)
+$$;
+
 create table if not exists public.ajustes(
   id text primary key,
   valor jsonb not null default '{}'::jsonb,
