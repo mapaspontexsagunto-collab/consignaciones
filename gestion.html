@@ -1320,7 +1320,7 @@ on(document,'keydown',ev=>{const g=ev.target.closest&&ev.target.closest('g.cap')
 
 /* ================= IMÁGENES DE LA MÁQUINA (subida visible) ================= */
 const SLOTS=[['frontal','Máquina · vista frontal',true],['trasera','Máquina · vista trasera',true],['lateral','Máquina · vista lateral',false],['cuadro-cerrado','Cuadro cerrado',true],['cuadro-abierto','Cuadro abierto',true]];
-const SLOTNAME={frontal:'Vista frontal',trasera:'Vista trasera',lateral:'Vista lateral','cuadro-cerrado':'Cuadro cerrado'};
+const SLOTNAME={'cuadro-abierto':'Cuadro abierto',frontal:'Vista frontal',trasera:'Vista trasera',lateral:'Vista lateral','cuadro-cerrado':'Cuadro cerrado'};
 S.imgOpen=null;S.upSlot=null;S.upBusy=null;
 function slotOf(v){if(v.tipo)return v.tipo;const t=String(v.titulo||'').toLowerCase();if(t.includes('tras'))return 'trasera';if(t.includes('lateral'))return 'lateral';if(t.includes('cerrado'))return 'cuadro-cerrado';if(t.includes('frontal'))return 'frontal';return null;}
 function slotImg(k){if(!S.ficha)return null;if(k==='cuadro-abierto'){const c=S.ficha.cuadro;return c&&c.img?c.img:null;}const v=(Array.isArray(S.ficha.vistas)?S.ficha.vistas:[]).find(x=>slotOf(x)===k);return v&&v.img?v.img:null;}
@@ -1329,9 +1329,23 @@ function imagesHTMLBase(){if(!S.canEdit||S.draft||S.ptEdit)return '';
   const open=S.imgOpen!==null?S.imgOpen:reqDone<req;
   let h=`<div class="imgs"><button class="imgs-h" type="button" data-a="imgtog" aria-expanded="${open}"><b>Imágenes y documentos</b><span class="pill ${reqDone<req?'warn':'ok'}">${done} de ${SLOTS.length}${reqDone<req?' · faltan '+(req-reqDone)+' obligatorias':''}</span><span aria-hidden="true">${open?'▴':'▾'}</span></button>`;
   if(open){h+=`<p class="hint3" style="margin:0">Sube los dibujos ya convertidos. Después podrás marcar encima los puntos de peligro y el candado.</p><ul class="slots">`+SLOTS.map(([k,l,r])=>{const img=slotImg(k);const busy=S.upBusy===k;
-      return `<li><span class="st ${img?'ok':''}" aria-hidden="true">${img?'✓':''}</span>${img&&okImg(img)?`<img src="${esc(img)}" alt="">`:'<span class="ph" aria-hidden="true"></span>'}<span class="lb"><b>${esc(l)}</b><span>${img?'Subida':(r?'Pendiente':'Opcional')}</span></span><button class="btn sm ${img?'':'primary'}" type="button" data-a="upslot" data-k="${k}" ${busy||!ASSETS?'disabled':''}>${busy?'Subiendo…':img?'Cambiar':'Subir'}</button>${AI?`<button class="btn sm" type="button" data-a="upai" data-k="${k}" ${busy||!ASSETS?'disabled':''} title="Haz o elige una foto y la IA la deja limpia sobre fondo blanco">✨ Con IA</button>`:''}</li>`;}).join('')+'</ul>'+(AI?'<p class="hint3" style="margin:6px 0 0">✨ <b>Con IA</b>: haz la foto (o elígela de la galería) y se convierte en una imagen limpia y realista sobre fondo blanco. Revisa siempre que no falte ni sobre ningún aparato.</p>':'');
+      return `<li><span class="st ${img?'ok':''}" aria-hidden="true">${img?'✓':''}</span>${img&&okImg(img)?`<img src="${esc(img)}" alt="">`:'<span class="ph" aria-hidden="true"></span>'}<span class="lb"><b>${esc(l)}</b><span>${img?'Subida':(r?'Pendiente':'Opcional')}</span></span><button class="btn sm ${img?'':'primary'}" type="button" data-a="upslot" data-k="${k}" ${busy||!ASSETS?'disabled':''}>${busy?'Subiendo…':img?'Cambiar':'Subir'}</button>${AI?`<button class="btn sm" type="button" data-a="upai" data-k="${k}" ${busy||!ASSETS?'disabled':''} title="Haz o elige una foto y la IA la deja limpia sobre fondo blanco">✨ Con IA</button>`:''}${img?`<button class="btn sm" type="button" data-a="delslot" data-k="${k}" ${busy||!ASSETS?'disabled':''} title="Dejar la máquina sin esta imagen">🗑 Quitar</button>`:''}</li>`;}).join('')+'</ul>'+(AI?'<p class="hint3" style="margin:6px 0 0">✨ <b>Con IA</b>: haz la foto (o elígela de la galería) y se convierte en una imagen limpia y realista sobre fondo blanco. Revisa siempre que no falte ni sobre ningún aparato.</p>':'');
     if(!ASSETS)h+='<p class="err" style="margin:0">Subir imágenes no está disponible en esta vista. Abre la app desde claude.ai con tu cuenta.</p>';}
   return h+'</div>';}
+async function delSlot(k){const id=S.sel;if(!id||!S.ficha)return;const nm=SLOTNAME[k]||k;
+  const V0=Array.isArray(S.ficha.vistas)?S.ficha.vistas:[];const v0=V0.find(x=>slotOf(x)===k);
+  const nPts=k==='cuadro-abierto'?((S.ficha.cuadro&&S.ficha.cuadro.aparatos)||[]).length:((v0&&v0.puntos)||[]).length;
+  const warn=nPts?` Se perderán también los ${nPts} ${k==='cuadro-abierto'?'aparatos marcados':'puntos marcados'} sobre ella.`:'';
+  if(!confirm(`¿Quitar la imagen «${nm}» de esta máquina?${warn}`))return;
+  S.upBusy=k;renderMain();
+  try{const me=USER?await USER.id():null;const F=S.ficha;const hist=[...(F.historial||[]),{u:me,t:new Date().toISOString(),a:'Quitó la imagen: '+nm}].slice(-200);
+    let upd;
+    if(k==='cuadro-abierto'){const V=JSON.parse(JSON.stringify(V0));V.forEach(v=>(v.puntos||[]).forEach(p=>{if(p.cap)p.cap='';}));upd={cuadro:null,vistas:V};}
+    else{upd={vistas:JSON.parse(JSON.stringify(V0)).filter(x=>slotOf(x)!==k)};}
+    await db.doc('fichas/'+id).update({...upd,estado:'borrador',aprobadaPor:null,aprobadaEn:null,historial:hist});
+    S.view='dibujo';S.vi=0;S.cdraw=false;toast('Imagen quitada.');}
+  catch(e){toast('No se pudo quitar la imagen. Comprueba tu permiso de edición.');}
+  S.upBusy=null;renderMain();renderSide();}
 async function ensureFicha(id){if(S.ficha&&S.fichaId===id)return true;const n=S.nodes[id];const me=USER?await USER.id():null;
   const doc={maquina:id,titulo:n.nombre,estado:'borrador',elementos:[],vistas:[],historial:[{u:me,t:new Date().toISOString(),a:'Creó la ficha al subir la primera imagen'}]};
   await db.doc('fichas/'+id).set(doc);await db.doc('nodos/'+id).update({ficha:true});S.nodes[id].ficha=true;S.ficha=doc;S.fichaId=id;
@@ -1353,6 +1367,7 @@ async function uploadSlot(k,f){const id=S.sel;if(!f||!ASSETS||!id)return;if(f.si
   S.upBusy=null;renderMain();renderSide();}
 on(document,'click',ev=>{const t=ev.target.closest&&ev.target.closest('[data-a]');if(!t)return;
   if(t.dataset.a==='imgtog'){const cur=t.getAttribute('aria-expanded')==='true';S.imgOpen=!cur;renderMain();return;}
+  if(t.dataset.a==='delslot'){delSlot(t.dataset.k);return;}
   if(t.dataset.a==='upslot'){S.upSlot=t.dataset.k;$('#slotimg').click();return;}
   if(t.dataset.a==='upai'){const k=t.dataset.k,i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>{const f=i.files[0];if(f)aiFlow(k,f);};i.click();}});
 async function aiFlow(k,f){if(!AI||!ASSETS)return;if(f.size>25*1024*1024){toast('La foto pesa demasiado.');return;}
