@@ -10,5 +10,5 @@ window.CONFIG = {
 
   // Cuenta COMPARTIDA de técnicos (debe existir en Supabase > Authentication > Users).
   // Los técnicos solo escriben su contraseña (el "código de acceso").
-  EMAIL_TECNICOS: 'mantenimientosagunto@gmail.com'
+  EMAIL_TECNICOS: 'mapaspontexsagunto@gmail.com'
 };
