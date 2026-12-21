@@ -994,6 +994,7 @@ const IDX=['000000','FFFFFF','FF0000','00FF00','0000FF','FFFF00','FF00FF','00FFF
 function tintHex(hex,t){if(!t)return hex;const c=[0,2,4].map(i=>parseInt(hex.substr(i,2),16));const o=c.map(v=>t<0?v*(1+t):v+(255-v)*t);return o.map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join('').toUpperCase();}
 function xColor(el,theme){if(!el)return null;const rgb=el.getAttribute('rgb'),ix=el.getAttribute('indexed'),th=el.getAttribute('theme'),t=+(el.getAttribute('tint')||0);let h=null;
   if(rgb)h=rgb.slice(-6);else if(ix!=null){const i=+ix;if(i>=64)return null;h=IDX[i];}else if(th!=null){h=theme[+th];}
+  if(h&&!/^[0-9A-Fa-f]{6}$/.test(h))return null;
   return h?'#'+tintHex(h,t):null;}
 async function readXlsxFull(buf){const X=await readXlsx(buf);const z=X.z;
   const th=await z.text('xl/theme/theme1.xml');let theme=['FFFFFF','000000','EEECE1','1F497D','4F81BD','C0504D','9BBB59','8064A2','4BACC6','F79646'];
