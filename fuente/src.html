@@ -2034,7 +2034,8 @@ ACTIONS.fPublish = async d => {
     pubOv('Preparando la guía…'); await loadSheetJS();
     host = document.createElement('div'); host.style.display = 'none'; document.body.appendChild(host);
     g = guiaMount(host, {data:guiaData()}); await g.ready;
-    if (!g.select(m.code)) throw new Error('No encuentro la máquina «' + m.code + '» en la guía. ¿Se ejecutó importar_guia.sql?');
+    const nid = g.select(m.code, m.id); if (!nid) throw new Error('No encuentro la máquina «' + m.code + '» en la guía. ¿Se ejecutó importar_guia.sql?');
+    try { const gdb = await guiaData().use('db'), nd = (await gdb.doc('nodos/' + nid).get()).data(); if (nd && nd.tipo === 'maquina' && nd.maquinaId !== m.id) await gdb.doc('nodos/' + nid).update({maquinaId:m.id}); } catch (e) {}
     iv = setInterval(() => { if (g.busy()) pubOv(g.busy()); }, 300);
     await g.importXlsx(bytes, 'FC-SE_' + m.code + '_generado.xlsx');
     const dd = clone(S.fichas[d.m].data); dd.pubHash = pubHashOf(dd); dd.pubAt = new Date().toISOString();
