@@ -132,17 +132,28 @@ Deno.serve(async (req: Request) => {
     const cuenta = async (extra: string) => {
       const r = await fetch(`${URL_}/rest/v1/ia_uso?select=id&created_at=gte.${hoy.toISOString()}${extra}`,
         { headers: { ...sh, Prefer: 'count=exact', Range: '0-0' } });
-      return Number((r.headers.get('content-range') || '*/0').split('/')[1]) || 0;
+      if (!r.ok) throw new Error('contador ia_uso ' + r.status);   // falla cerrado: sin contador no hay IA
+      const n = Number((r.headers.get('content-range') || '').split('/')[1]);
+      if (!Number.isFinite(n)) throw new Error('contador ia_uso inválido');
+      return n;
     };
     if ((await cuenta('&user_id=eq.' + uid)) >= lu) return json({ error: `Has llegado al límite de ${lu} conversiones de hoy.` }, 429);
     if ((await cuenta('')) >= lg) return json({ error: `Se ha llegado al límite diario de ${lg} conversiones.` }, 429);
 
     // 4) entrada
+    if (Number(req.headers.get('content-length') || 0) > 9 * 1024 * 1024) return json({ error: 'La imagen es demasiado grande (máx. 8 MB).' }, 413);
     const fd = await req.formData();
     const img = fd.get('image'), kind = String(fd.get('kind') || '');
     if (!(img instanceof File) || (!POR_TIPO[kind] && kind !== 'detectar')) return json({ error: 'Faltan la imagen o el tipo.' }, 400);
     if (img.size > 8 * 1024 * 1024) return json({ error: 'La imagen es demasiado grande (máx. 8 MB).' }, 413);
     const bytes = new Uint8Array(await img.arrayBuffer()), [w, h] = dims(bytes);
+    if (!((bytes[0] === 0x89 && bytes[1] === 0x50) || (bytes[0] === 0xff && bytes[1] === 0xd8))) return json({ error: 'Formato no válido: usa PNG o JPEG.' }, 415);
+
+    // 4b) reservar el uso ANTES de llamar a la IA (evita saltarse el límite con peticiones paralelas)
+    const ins = await fetch(URL_ + '/rest/v1/ia_uso', { method: 'POST', headers: { ...sh, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: uid, kind }) });
+    if (!ins.ok) throw new Error('no se pudo registrar el uso ' + ins.status);
+    if ((await cuenta('&user_id=eq.' + uid)) > lu) return json({ error: `Has llegado al límite de ${lu} conversiones de hoy.` }, 429);
+    if ((await cuenta('')) > lg) return json({ error: `Se ha llegado al límite diario de ${lg} conversiones.` }, 429);
 
     // 5a) detectar los aparatos de un cuadro (visión): propone recuadros que el administrador revisa
     if (kind === 'detectar') {
@@ -156,11 +167,10 @@ Deno.serve(async (req: Request) => {
             generationConfig: { responseMimeType: 'application/json', temperature: 0 } }),
         });
         const gj = await gr.json().catch(() => ({}));
-        if (!gr.ok) return json({ error: 'Gemini: ' + String((gj.error && gj.error.message) || gr.status).slice(0, 300) }, 502);
+        if (!gr.ok) return json({ error: 'Gemini no pudo procesar la petición (' + gr.status + ').' }, 502);
         let ga: unknown[] = [];
         try { const t = (gj.candidates[0].content.parts || []).map((p: { text?: string }) => p.text || '').join(''); const o2 = JSON.parse(t); ga = Array.isArray(o2) ? o2 : (o2.aparatos || []); }
         catch (_) { return json({ error: 'La IA no devolvió un formato válido. Inténtalo otra vez.' }, 502); }
-        await fetch(URL_ + '/rest/v1/ia_uso', { method: 'POST', headers: { ...sh, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: uid, kind }) });
         return json({ aparatos: ga });
       }
       const rd = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -174,10 +184,9 @@ Deno.serve(async (req: Request) => {
         }),
       });
       const rr = await rd.json().catch(() => ({}));
-      if (!rd.ok) return json({ error: 'OpenAI: ' + String((rr.error && rr.error.message) || rd.status).slice(0, 300) }, 502);
+      if (!rd.ok) return json({ error: 'OpenAI no pudo procesar la petición (' + rd.status + ').' }, 502);
       let ap: unknown[] = [];
       try { ap = JSON.parse(rr.choices[0].message.content).aparatos || []; } catch (_) { return json({ error: 'La IA no devolvió un formato válido. Inténtalo otra vez.' }, 502); }
-      await fetch(URL_ + '/rest/v1/ia_uso', { method: 'POST', headers: { ...sh, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: uid, kind }) });
       return json({ aparatos: ap });
     }
 
@@ -191,12 +200,11 @@ Deno.serve(async (req: Request) => {
           generationConfig: { responseModalities: ['IMAGE', 'TEXT'], imageConfig: { aspectRatio: ratioGemini(w, h) } } }),
       });
       const gj = await gr.json().catch(() => ({}));
-      if (!gr.ok) return json({ error: 'Gemini: ' + String((gj.error && gj.error.message) || gr.status).slice(0, 300) }, 502);
+      if (!gr.ok) return json({ error: 'Gemini no pudo procesar la petición (' + gr.status + ').' }, 502);
       const parts: { inlineData?: { data: string; mimeType?: string }; inline_data?: { data: string; mime_type?: string }; text?: string }[] = (gj.candidates && gj.candidates[0] && gj.candidates[0].content && gj.candidates[0].content.parts) || [];
       const ip = parts.find((p) => p.inlineData || p.inline_data);
       const idata = ip && ((ip.inlineData && ip.inlineData.data) || (ip.inline_data && ip.inline_data.data));
       if (!idata) return json({ error: 'Gemini no devolvió ninguna imagen' + (parts.find((p) => p.text) ? ': ' + String(parts.find((p) => p.text)!.text).slice(0, 200) : '.') }, 502);
-      await fetch(URL_ + '/rest/v1/ia_uso', { method: 'POST', headers: { ...sh, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: uid, kind }) });
       return json({ b64: idata, tipo: (ip!.inlineData && ip!.inlineData.mimeType) || (ip!.inline_data && ip!.inline_data.mime_type) || 'image/png' });
     }
 
@@ -212,16 +220,13 @@ Deno.serve(async (req: Request) => {
     const res = await r.json().catch(() => ({}));
     if (!r.ok || !res.data || !res.data[0] || !res.data[0].b64_json) {
       const m = (res && res.error && res.error.message) || 'Error de OpenAI (' + r.status + ')';
-      return json({ error: 'OpenAI: ' + String(m).slice(0, 300) }, 502);
+      console.error('OpenAI', m); return json({ error: 'OpenAI no pudo procesar la petición (' + r.status + ').' }, 502);
     }
 
-    // 6) apuntar el uso (solo si ha ido bien)
-    await fetch(URL_ + '/rest/v1/ia_uso', {
-      method: 'POST', headers: { ...sh, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify({ user_id: uid, kind }),
-    });
+    // 6) el uso ya se apuntó en 4b
     return json({ b64: res.data[0].b64_json, tipo: 'image/png' });
   } catch (e) {
-    return json({ error: 'Error interno: ' + String((e as Error).message || e).slice(0, 200) }, 500);
+    console.error('Error interno', e);
+    return json({ error: 'Error interno. Inténtalo de nuevo o avisa al administrador.' }, 500);
   }
 });

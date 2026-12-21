@@ -170,6 +170,7 @@ table.rh .rh3{width:26%;font-size:11px;line-height:1.35}
   body{background:#fff;padding:0} main{max-width:none;padding:0}
   .guide{padding:0}
 }
+.busy{opacity:.55;pointer-events:none}
 </style>
 <style id="guia-css">
 __GUIA_CSS__
@@ -440,6 +441,7 @@ function makeDemo() {
 }
 
 /* ---------- MODO REAL (Supabase) ---------- */
+const SEEN = {};
 function makeSupabase() {
   // cada página guarda su propia sesión: responsables y técnicos no se pisan
   const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {auth:{storageKey:'sb-consig-' + VIEW, persistSession:true}});
@@ -472,7 +474,14 @@ function makeSupabase() {
     },
     async patchPermit(id, patch) {
       const row = {}; for (const k of ['status','points','participants','checks','reject_reason','last_note','shifts','sign_id','sign_path','unlock_sig']) if (patch[k] !== undefined) row[k] = patch[k];
-      return ok(await sb.from('permits').update(row).eq('id', id).select().single());
+      let q = sb.from('permits').update(row).eq('id', id);
+      // bloqueo optimista: si otra persona cambió el parte desde que lo leímos, no pisamos sus datos
+      const guarded = (row.participants !== undefined || row.points !== undefined) && SEEN[id];
+      if (guarded) q = q.eq('updated_at', SEEN[id]);
+      const { data, error } = await q.select();
+      if (error) throw new Error(error.message);
+      if (!data || !data.length) throw new Error(guarded ? 'El parte ha cambiado mientras lo editabas. Se recarga: repite la acción.' : 'No se pudo guardar el parte');
+      SEEN[id] = data[0].updated_at; return data[0];
     },
     async addPhoto(pid, kind, pointId, blob) {
       const path = `${pid}/${kind}-${pointId || 'general'}-${Date.now()}.jpg`;
@@ -543,7 +552,7 @@ async function ensureUrls(list) {
 }
 const imgTag = (ph, cls) => ph ? `<img class="${cls} zoomable" src="${esc(urlOf(ph))}" data-act="zoom" data-src="${esc(urlOf(ph))}" alt="">` : '';
 const plainImg = (ph, cls) => ph ? `<img class="${cls}" src="${esc(urlOf(ph))}" alt="">` : '';
-const cssStr = v => String(v == null ? '' : v).replace(/[\\"\n\r]/g, ' ');
+const cssStr = v => String(v == null ? '' : v).replace(/[\\"\n\r<>&]/g, ' ');
 async function regPageCss(rh) {   // cabecera del registro en cada hoja + «Página X de N» (solo Chrome/Edge 131 o superior)
   const b = (navigator.userAgentData && navigator.userAgentData.brands || []).find(x => /Chromium/.test(x.brand));
   if (!rh || !b || +b.version < 131) return '';
@@ -628,7 +637,9 @@ async function run(fn) { try { await fn(); } catch (e) { console.warn(e); toast(
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   e.preventDefault();
-  const f = ACTIONS[b.dataset.act]; if (f) run(() => f(b.dataset, b));
+  const f = ACTIONS[b.dataset.act]; if (!f || b._busy) return;
+  b._busy = true; b.classList.add('busy');
+  run(() => f(b.dataset, b)).finally(() => { b._busy = false; b.classList.remove('busy'); });
 });
 
 function formModal({title, fields, values = {}, ok = 'Guardar', del: canDel}) {
@@ -850,7 +861,7 @@ const permCard = (p, hl) => `<a class="mc ${hl ? 'amber' : STATUS[p.status][1]}"
 /* ===================== GUÍA LOTO (módulo integrado) ===================== */
 let GD = null, GI = null;
 const guiaData = () => GD || (GD = guiaDataMake({sb:DEMO ? null : API.sbc, uid:ME && ME.id, role:ME && ME.role, local:DEMO, machines:S.machines}));
-const loadSheetJS = () => window.XLSX ? Promise.resolve() : new Promise(r => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = r; sc.onerror = r; document.head.appendChild(sc); });
+const loadSheetJS = () => window.XLSX ? Promise.resolve() : new Promise((r, j) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = r; sc.onerror = () => j(new Error('No se pudo cargar el lector de Excel (sin conexión). Reintenta con cobertura.')); document.head.appendChild(sc); });
 async function guiaShow(code, onSelect, view, maqId) {
   await loadSheetJS();
   GI = guiaMount($('#guia'), {data:guiaData(), code, maqId, onSelect, view, solo:!onSelect, onTree:onSelect ? guiaTreeHook : null});
@@ -1012,7 +1023,8 @@ async function vNew(mid, eqStr) {
     $$('.ctype').forEach(c => { if (ts.has(c.value)) c.checked = true; });
   };
   drawEn();
-  $('#go').onclick = () => run(async () => {
+  let sending = false, sent = false;
+  $('#go').onclick = () => { if (sending) return; sending = true; $('#go').disabled = true; run(async () => {
     const points = buildFichaPoints(mid, [...en]); if (!points.length) throw new Error('Marca al menos una energía con puntos de consignación');
     const desc = $('#desc').value.trim(); if (!desc) throw new Error('Describe el tipo de trabajo');
     const person = readPerson('rq');
@@ -1024,8 +1036,8 @@ async function vNew(mid, eqStr) {
       participants:[{id:uid(), name:person.name, kind:person.kind, company:person.company, lock_ref:'', joined_at:null, left_at:null}],
       authorizer_id:au || null, types, long_term:$('#longterm').checked, requested_name:person.name, requested_kind:person.kind, requested_company:person.company, last_note:`Solicitud de ${person.name}`});
     try { if (au) localStorage.setItem('consig_last_auth', au); } catch (e) { /* ignorar */ }
-    toast('Solicitud enviada'); location.hash = '#/p/' + p.id;
-  });
+    toast('Solicitud enviada'); location.hash = '#/p/' + p.id; sent = true;
+  }).finally(() => { if (!sent) { sending = false; const g = $('#go'); if (g) g.disabled = false; } }); };
 }
 
 /* ===================== FIRMA MANUSCRITA ===================== */
@@ -1170,8 +1182,8 @@ async function vPermit(id) {
   render(h);
   if ($('.lkw[data-pid="jp"]')) wirePerson('jp');
 }
-const getPermit = async id => (await API.permits()).find(p => p.id === id);
-const setStatus = async (id, patch) => { await API.patchPermit(id, patch); route(); };
+const getPermit = async id => { const p = (await API.permits()).find(p => p.id === id); if (!p) throw new Error('No encuentro el parte (puede haberse archivado). Recarga.'); SEEN[id] = p.updated_at; return p; };
+const setStatus = async (id, patch) => { try { await API.patchPermit(id, patch); } finally { route(); } };
 ACTIONS.authorize = async d => { await setStatus(d.id, {status:'autorizada', last_note:'Consignación autorizada'}); toast('Autorizado ✔'); };
 ACTIONS.reject = async d => { const r = await formModal({title:'Rechazar solicitud', fields:[{k:'reason', label:'Motivo', type:'textarea', req:true}], ok:'Rechazar'}); if (r) await setStatus(d.id, {status:'rechazada', reject_reason:r.reason, last_note:'Solicitud rechazada'}); };
 ACTIONS.authSign = d => signedPatch(d, 'Autorizar consignación', 'Firma quien autoriza: responsable, jefe de Producción o encargado de turno.', {status:'autorizada', last_note:'Consignación autorizada con firma manuscrita'}, 'Autorizado ✔');
@@ -2419,6 +2431,10 @@ ACTIONS.editUser = async d => {
 };
 
 /* ===================== ARRANQUE ===================== */
+if (!DEMO && typeof supabase === 'undefined') {
+  document.body.innerHTML = '<div style="padding:24px;font:16px Arial;max-width:480px;margin:auto"><h2>Sin conexión</h2><p>No se han podido cargar los componentes de la aplicación. Comprueba la cobertura y vuelve a intentarlo.</p><button onclick="location.reload()" style="font-size:18px;padding:12px 20px">Reintentar</button></div>';
+  throw new Error('supabase-js no cargó');
+}
 API = DEMO ? makeDemo() : makeSupabase();
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 route();
