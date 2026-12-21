@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; media-src 'self' blob: data:; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>LockLoto · Gestión</title>
 <link rel="manifest" href="manifest-gestor.json">
@@ -525,9 +526,9 @@ html.zvopen,html.zvopen body{overflow:hidden}
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="recursos/vendor/supabase.js"></script>
+<script src="recursos/vendor/qrcode.min.js"></script>
+<script src="recursos/vendor/jsQR.js"></script>
 <script>
 /* =====================================================================
    Capa de datos de la GUÍA sobre Supabase: tabla guia_docs (col, id, data)
@@ -2034,6 +2035,8 @@ function makeDemo() {
       save();
     },
     async permits() { return clone(db.permits).sort((a, b) => b.seq - a.seq); },
+    async permitsActive() { return (await this.permits()).filter(p => ACTIVE.includes(p.status)); },
+    async permit(id) { return (await this.permits()).find(p => p.id === id) || null; },
     async createPermit(r) {
       const me = cur();
       if (!r.points.length) throw new Error('No hay puntos de aislamiento definidos');
@@ -2130,6 +2133,8 @@ function makeSupabase() {
     },
     async del(t, id) { ok(await sb.from(t).delete().eq('id', id)); },
     async permits() { return ok(await sb.from('permits').select('*').order('seq', {ascending:false}).limit(1000)); },
+    async permitsActive() { return ok(await sb.from('permits').select('*').in('status', ACTIVE).order('seq', {ascending:false}).limit(500)); },
+    async permit(id) { return ok(await sb.from('permits').select('*').eq('id', id).maybeSingle()); },
     async createPermit(r) {
       const row = {}; for (const k of ['machine_id','machine_name','scope','description','points','participants','authorizer_id','requested_name','requested_kind','requested_company','last_note','types','long_term','req_sig']) row[k] = r[k];
       return ok(await sb.from('permits').insert(row).select().single());
@@ -2249,7 +2254,9 @@ ACTIONS.printDoc = async () => {
 };
 ACTIONS.zoom = d => { $('#modal').innerHTML = `<div class="mback" style="align-items:center" onclick="this.parentNode.innerHTML=''"><img src="${esc(d.src)}" style="max-width:100%;max-height:92vh;border-radius:12px" alt=""></div>`; };
 
-async function loadCatalog() {
+let catT = 0;
+async function loadCatalog(force) {
+  if (!force && S.machines && Date.now() - catT < 20000) return;   // evita volver a bajar todo en cada pantalla
   const names = ['machines','zones','equipments','isolation_points','people'];
   const res = await Promise.all(names.map(t => API.list(t)));
   names.forEach((n, i) => S[n] = res[i]);
@@ -2262,6 +2269,7 @@ async function loadCatalog() {
     else { const r = await API.sbc.from('guia_docs').select('id,data').eq('col', 'fichas'); (r.data || []).forEach(x => { if (x.data && x.data.loto) S.guiaOk.add(x.id); }); }
   } catch (e) {}
   await ensureUrls([...[...S.machines, ...S.zones, ...S.equipments, ...S.isolation_points].map(x => x.photo), ...Object.values(S.fichas).flatMap(f => fichaPaths(f.data))]);
+  catT = Date.now();
 }
 const machine = id => S.machines.find(m => m.id === id);
 const zonesOf = mid => S.zones.filter(z => z.machine_id === mid).sort(byName);
@@ -2399,9 +2407,9 @@ function todoFor(permits) {
 let lastTodo = -1; const sigs = {};
 function setBell(n) { const b = $('#bell'); if (!b) return; b.style.display = 'inline-block'; $('#bn').textContent = n; $('#bn').style.display = n ? 'block' : 'none'; }
 async function poll() {
-  if (!ME || !ME.active) return;
+  if (!ME || !ME.active || document.hidden) return;
   try {
-    const permits = await API.permits(), t = todoFor(permits); setBell(t.length);
+    const permits = await API.permitsActive(), t = todoFor(permits); setBell(t.length);
     let news = t.length > lastTodo && lastTodo >= 0;
     if (G() && canAuth()) permits.filter(p => p.authorizer_id === ME.id && ['consignada'].includes(p.status)).forEach(p => {
       const s = p.updated_at; if (sigs[p.id] && sigs[p.id] !== s && p.last_note) { toast('🔔 ' + code(p) + ': ' + p.last_note); if (navigator.vibrate) navigator.vibrate(150); }
@@ -2524,7 +2532,7 @@ const permCard = (p, hl) => `<a class="mc ${hl ? 'amber' : STATUS[p.status][1]}"
 /* ===================== GUÍA LOTO (módulo integrado) ===================== */
 let GD = null, GI = null;
 const guiaData = () => GD || (GD = guiaDataMake({sb:DEMO ? null : API.sbc, uid:ME && ME.id, role:ME && ME.role, local:DEMO, machines:S.machines}));
-const loadSheetJS = () => window.XLSX ? Promise.resolve() : new Promise((r, j) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = r; sc.onerror = () => j(new Error('No se pudo cargar el lector de Excel (sin conexión). Reintenta con cobertura.')); document.head.appendChild(sc); });
+const loadSheetJS = () => window.XLSX ? Promise.resolve() : new Promise((r, j) => { const sc = document.createElement('script'); sc.src = 'recursos/vendor/xlsx.full.min.js'; sc.onload = r; sc.onerror = () => j(new Error('No se pudo cargar el lector de Excel (sin conexión). Reintenta con cobertura.')); document.head.appendChild(sc); });
 async function guiaShow(code, onSelect, view, maqId) {
   await loadSheetJS();
   GI = guiaMount($('#guia'), {data:guiaData(), code, maqId, onSelect, view, solo:!onSelect, onTree:onSelect ? guiaTreeHook : null});
@@ -2638,7 +2646,7 @@ async function vScan() {
 const eChips = eq => energiesOf(eq).map(en => `<span class="chip">${ENERGY[en].split(' ')[0]} ${pointsOfEquip(eq.id).filter(p => p.energy === en).length}</span>`).join('');
 async function vMachine(id) {
   const m = machine(id); if (!m) return render('<h1>Máquina no encontrada</h1>');
-  const permits = await API.permits(), act = mActive(permits, id), lk = act.some(p => LOCKED.includes(p.status));
+  const permits = await API.permitsActive(), act = mActive(permits, id), lk = act.some(p => LOCKED.includes(p.status));
   const f = S.fichas[id], E = (f && f.data && f.data.E) || [], pres = FE_ORDER.filter(k => E.some(e => e.k === k));
   let h = `<h1>${esc(m.name)}</h1><p class="mut" style="margin-top:-8px">${esc(m.code || '')}${m.area ? ' · ' + esc(m.area) : ''}</p>${imgTag(m.photo, 'hphoto')}`;
   h += lk ? `<div class="banner red">🔴 HAY CONSIGNACIÓN ACTIVA — NO ENERGIZAR</div>` : act.length ? `<div class="banner amber">🟠 Hay un permiso en curso</div>` : `<div class="banner green">🟢 Sin consignaciones activas</div>`;
@@ -2789,7 +2797,7 @@ const shotsOf = (photos, kind, pt) => photos.filter(f => f.kind === kind && (f.p
 const shotsHtml = (photos, kind, pt) => { const l = shotsOf(photos, kind, pt); return l.length ? `<div class="shots">${l.map(f => imgTag(f.url, 'th')).join('')}</div><small>✔ ${l.length} foto(s)</small>` : '<small style="color:var(--red)">Falta la foto</small>'; };
 
 async function vPermit(id) {
-  const permits = await API.permits(); const p = permits.find(x => x.id === id);
+  const p = await API.permit(id);
   if (!p) return render('<h1>Permiso no encontrado</h1>');
   await ensureUrls([...(p.points || []).map(x => x.photo), p.auth_sig, p.close_sig, p.req_sig, p.unlock_sig, ...(p.participants || []).flatMap(x => [x.in_sig, x.out_sig]), ...(p.shifts || []).map(x => x.vb_sig)]);
   const [photos, events] = await Promise.all([API.photos(id), API.events(id)]);
@@ -2851,7 +2859,7 @@ async function vPermit(id) {
   render(h);
   if ($('.lkw[data-pid="jp"]')) wirePerson('jp');
 }
-const getPermit = async id => { const p = (await API.permits()).find(p => p.id === id); if (!p) throw new Error('No encuentro el parte (puede haberse archivado). Recarga.'); SEEN[id] = p.updated_at; return p; };
+const getPermit = async id => { const p = await API.permit(id); if (!p) throw new Error('No encuentro el parte (puede haberse archivado). Recarga.'); SEEN[id] = p.updated_at; return p; };
 const setStatus = async (id, patch) => { try { await API.patchPermit(id, patch); } finally { route(); } };
 ACTIONS.authorize = async d => { await setStatus(d.id, {status:'autorizada', last_note:'Consignación autorizada'}); toast('Autorizado ✔'); };
 ACTIONS.reject = async d => { const r = await formModal({title:'Rechazar solicitud', fields:[{k:'reason', label:'Motivo', type:'textarea', req:true}], ok:'Rechazar'}); if (r) await setStatus(d.id, {status:'rechazada', reject_reason:r.reason, last_note:'Solicitud rechazada'}); };
@@ -2896,7 +2904,7 @@ ACTIONS.moreLock = async d => {
   await setStatus(d.id, {participants:p.participants.map(y => y.id === d.pid ? {...y, lock_ref:[y.lock_ref, n].filter(Boolean).join(', ')} : y), last_note:`${x.name} pone otro candado (${n})`}); toast('Candado añadido');
 };
 ACTIONS.delPermit = async d => {
-  const p = (await API.permits()).find(x => x.id === d.id); if (!p) throw new Error('El parte ya no existe');
+  const p = await API.permit(d.id); if (!p) throw new Error('El parte ya no existe');
   const aviso = LOCKED.includes(p.status) ? ' ATENCIÓN: esta consignación está en curso y puede haber personas con el candado puesto.' : '';
   const r = await formModal({title:'Borrar el parte ' + code(p), values:{}, ok:'Borrar definitivamente', fields:[{k:'pw', type:'password', req:true, label:`${p.machine_name || ''} · ${STATUS[p.status][0]}. Se borrará con sus fotos y su historial y no se podrá recuperar.${aviso} Escribe tu contraseña para confirmar`}]});
   if (!r) return;
@@ -3699,6 +3707,7 @@ ACTIONS.fExcel = async d => {
   } finally { if (btn) btn.textContent = '📊 Descargar Excel FC-SE'; }
 };
 ACTIONS.fPublish = async d => {
+  catT = 0;
   const m = machine(d.m); if (!m || !m.code) throw new Error('La máquina necesita código para publicarla en la guía');
   pubOv('Generando el Excel…');
   { const f0 = getF(d.m), dt = f0.data, first = !dt.pubHash;
@@ -3973,6 +3982,7 @@ const areaFields = cur => { const p = String((cur && cur.area) || '').split('›
 const areaOut = r => { const root = r.root === '__new' ? (r.newroot || '').trim() : r.root, out = {...r}; out.area = root ? root + (r.sub ? ' › ' + r.sub : '') : ''; delete out.root; delete out.newroot; delete out.sub; return out; };
 // mantiene el árbol de la guía (Fichas) al día con las máquinas: crea raíz, subgrupo y máquina si faltan
 async function syncGuiaNode(m, oldCode) {
+  catT = 0;
   if (!ME || ME.role !== 'admin') return;
   try {
     const db = await guiaData().use('db'), snap = await db.collection('nodos').get(), N = {}; snap.docs.forEach(d => { N[d.id] = d.data(); });
@@ -4121,6 +4131,8 @@ if (!DEMO && typeof supabase === 'undefined') {
   throw new Error('supabase-js no cargó');
 }
 API = DEMO ? makeDemo() : makeSupabase();
+// cualquier escritura invalida la caché del catálogo
+Object.keys(API).forEach(k => { if (typeof API[k] === 'function' && !/^(list|me|ajuste|responsables|permits|permitsActive|permit|borrados|verificarPin|demoUsers|login|logout)/.test(k)) { const f = API[k]; API[k] = async function () { catT = 0; try { return await f.apply(API, arguments); } finally { catT = 0; } }; } });
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 route();
 </script>
