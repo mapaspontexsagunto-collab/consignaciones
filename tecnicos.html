@@ -80,6 +80,17 @@ label.chk{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-siz
 .pt:not(#guia *):first-child{border-top:0}.pt .in{flex:1}
 .grid:not(#guia *){display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .lab:not(#guia *){border:2px solid #d4141c;outline:1px solid #d4141c;outline-offset:-7px;padding:16px 14px 14px;text-align:center;background:#fff;break-inside:avoid;color:#000;aspect-ratio:3/4.4;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+body.nologo .lab .llg{display:none}
+@media print{
+  .grid:has(> .lab){display:block!important}
+  .lab:not(#guia *){width:120mm;height:150mm;aspect-ratio:auto;box-sizing:border-box;margin:0;padding:9mm 8mm;break-after:page;break-inside:avoid;outline-offset:-9px}
+  .lab:not(#guia *):last-child{break-after:auto}
+  .lab:not(#guia *) .llg{width:52%;margin:0 auto 4mm}
+  .lab:not(#guia *) .qr img,.lab:not(#guia *) .qr canvas{width:74mm!important;height:74mm!important}
+  .lab:not(#guia *) .ln{font-size:32px;padding:5mm 3mm;width:92%}
+  .lab:not(#guia *) .ls{font-size:15px;margin-top:2mm}
+  .lab:not(#guia *) .li{font-size:21px;padding:5mm 4mm;border-width:3px}
+}
 .lab:not(#guia *){position:relative}.lsel{position:absolute;top:6px;left:8px;font-size:13px;display:flex;gap:6px;align-items:center;background:#fff;padding:2px 6px;border-radius:8px;border:1px solid #cfd5dd}.lsel input{width:20px;height:20px;padding:0}
 .lab:not(#guia *) .qr{display:flex;justify-content:center;margin:4px 0}
 .lab:not(#guia *) .ln{width:88%;border:2px solid #d4141c;padding:8px 4px;font-size:20px;font-weight:700;line-height:1.1;word-break:break-word}
@@ -2188,7 +2199,9 @@ async function regPageCss(rh) {   // cabecera del registro en cada hoja + «Pág
 ACTIONS.printDoc = async () => {
   const src = $('#wmain') || $('#app'), c = src.cloneNode(true);
   c.querySelectorAll('.noprint, script, #xin').forEach(x => x.remove());
-  const pcss = await regPageCss(c.querySelector('table.rh'));
+  if (document.body.classList.contains('nologo')) c.querySelectorAll('.lab .llg').forEach(x => x.remove());
+  c.querySelectorAll('.lab .lsel').forEach(x => x.remove());
+  const pcss = c.querySelector('.lab') ? '@page{size:120mm 150mm;margin:0}' : await regPageCss(c.querySelector('table.rh'));
   const css = [...document.querySelectorAll('style')].map(x => x.textContent).join('\n') + '\n' + pcss;
   const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${esc(location.href.split('#')[0])}"><title>${esc(document.title)}</title><style>${css}\nbody{background:#fff;padding:12px}main{max-width:none;padding:0}.ws{display:block;zoom:1}</style></head><body><main>${c.innerHTML}</main><div class="noprint" style="text-align:center;margin:16px"><button onclick="window.print()" style="font:inherit;font-size:18px;padding:12px 22px;border-radius:12px;border:0;background:#298FC2;color:#fff">🖨️ Imprimir / guardar PDF</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},600)})<\/script></body></html>`;
   const url = URL.createObjectURL(new Blob([html], {type:'text/html;charset=utf-8'}));
@@ -3760,7 +3773,7 @@ async function vParte(id) {
     <table><tr><th>Energía / punto</th><th>Referencia</th><th>Consignado</th><th>Desconsignado</th></tr>${(blank ? Array.from({length:4}, () => ({energy:'', name:'', blank:1})) : (p.points || [])).map(pt => pt.blank ? '<tr class="bl"><td></td><td></td><td></td><td></td></tr>' : `<tr style="break-inside:avoid"><td>${ENERGY[pt.energy]}<br><b>${esc(pt.name)}</b><br><small>${esc(ptWhere(pt))}${pt.verify ? '<br>Verificado con: ' + esc(pt.verify) : ''}</small></td><td>${pt.photo ? `<img src="${esc(urlOf(pt.photo))}" style="width:130px;height:98px;object-fit:cover;border-radius:6px" alt="">` : '—'}</td><td>${img(first('consignacion', pt.id), 130)}</td><td>${img(first('desconsignacion', pt.id), 130)}</td></tr>`).join('')}</table>
     ${(p.shifts || []).length ? `<h2>Cambio de turno durante la consignación</h2><table><tr><th>Opción</th><th>Retira candado</th><th>Coloca candado</th><th>Motivo</th><th>V.B. encargado</th></tr>${p.shifts.map(x => `<tr><td>${x.option === 2 ? '2 · técnico de turno → jefe de sección' : '1 · técnico de turno → técnico de turno'}</td><td>${esc(x.out_name)}</td><td>${esc(x.in_name)} (${esc(x.in_lock || '')})</td><td>${esc(x.reason || '')}</td><td>${esc(x.vb_name || '')}<br><small>${esc(CARGO[x.vb_cargo] || '')} · ${fmt(x.at)}</small><br>${sigImg(x.vb_sig)}</td></tr>`).join('')}</table>` : ''}
     <h2>Comprobaciones</h2><table><tr><td>${yes(LOCK_CHECKS, ck.lock)}</td><td>${yes(UNLOCK_CHECKS, ck.unlock)}</td></tr></table>
-    <h2>Desconsignación</h2><table><tr><td>${uw.same === false ? '☐' : '☑'} Desconsigna el mismo técnico que consignó<br>${uw.same === false ? '☑' : '☐'} Desconsigna un técnico distinto${uw.same === false ? ' · Motivo: ' + esc(uw.reason || '') : ''}</td></tr></table>
+    <h2>Desconsignación</h2><table><tr><td>${blank || uw.same === false ? '☐' : '☑'} Desconsigna el mismo técnico que consignó<br>${!blank && uw.same === false ? '☑' : '☐'} Desconsigna un técnico distinto${uw.same === false ? ' · Motivo: ' + esc(uw.reason || '') : ''}</td></tr></table>
     ${p.reject_reason ? `<p><b>Motivo (rechazo/no validación):</b> ${esc(p.reject_reason)}</p>` : ''}
     <h2>Historial</h2><table>${events.map(e => `<tr><td style="width:22%">${fmt(e.at)}</td><td>${esc(e.by_name || '')}</td><td>${e.to_status ? '<b>' + esc(STATUS[e.to_status][0]) + '</b> ' : ''}${esc(e.note || '')}</td></tr>`).join('')}</table>
     <div class="repfoot">Newell Brands · Planta de Sagunto · Registro de consignación ${code(p)}. Documento generado desde la aplicación; el histórico es inalterable.</div>
@@ -3773,12 +3786,14 @@ function vLabels() {
   const items = [];
   S.machines.forEach(m => { items.push({u:'#/m/' + m.id, t:m.name, s:'MÁQUINA'}); zonesOf(m.id).forEach(z => { items.push({u:'#/z/' + z.id, t:z.name, s:'ZONA · ' + m.name}); equipsOf(z.id).forEach(e => items.push({u:'#/e/' + e.id, t:e.name, s:'EQUIPO · ' + z.name + ' · ' + m.name})); }); });
   const bad = !CFG.URL_TECNICOS && !/^https?:$/.test(location.protocol);
-  render(`<div class="noprint btns"><button class="btn" data-act="printLabels">🖨️ Imprimir marcadas</button><button class="btn ghost" data-act="printDoc">🖨️ Imprimir todas</button><a class="btn ghost" href="#/admin/maquinas" data-back>Volver</a></div>
+  render(`<div class="noprint btns"><button class="btn" data-act="printLabels">🖨️ Imprimir marcadas</button><button class="btn ghost" data-act="printDoc">🖨️ Imprimir todas</button><a class="btn ghost" href="#/admin/maquinas" data-back>Volver</a><label class="btn ghost" style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="lnologo" style="width:20px;height:20px;padding:0"> Sin logo en la etiqueta</label></div>
     <div class="noprint"><div class="fld"><input id="lsearch" type="search" placeholder="🔎 Buscar máquina, zona o equipo…"></div><div class="btns" style="margin:0 0 8px"><a href="#" class="btn ghost sm" data-act="lAll" data-v="1">Marcar visibles</a><a href="#" class="btn ghost sm" data-act="lAll" data-v="0">Quitar marcas</a><span id="lcount" class="mut" style="align-self:center"></span></div></div>
     ${bad ? `<div class="banner amber noprint" style="font-size:15px;text-align:left">⚠️ Estás abriendo la app como archivo local: los QR apuntarían a tu ordenador y no funcionarían en otros móviles. Aloja las páginas en una dirección web y escribe la de técnicos en config.js.</div>` : ''}
     <p class="noprint mut">QR de <b>máquina</b>, <b>zona</b> y <b>equipo</b>. El de equipo abre directamente la solicitud de consignación de ese equipo.</p>
     <div class="grid">${items.map((it, i) => `<div class="lab" data-s="${esc((it.t + ' ' + it.s).toLowerCase())}"><label class="noprint lsel"><input type="checkbox" class="lchk"> imprimir</label><img class="llg" src="recursos/logo-lockloto.png" alt="LockLoto"><div class="qr" id="q${i}"></div><div class="ln">${esc(it.t)}<div class="ls">${esc(it.s)}</div></div><div class="li">Instrucciones consignación de energías peligrosas</div></div>`).join('')}</div>`);
   items.forEach((it, i) => { if (typeof QRCode !== 'undefined') new QRCode($('#q' + i), {text:techBase() + it.u, width:150, height:150}); else $('#q' + i).textContent = techBase() + it.u; });
+  const nl = $('#lnologo'); nl.checked = localStorage.getItem('lab_nologo') === '1'; document.body.classList.toggle('nologo', nl.checked);
+  nl.onchange = () => { localStorage.setItem('lab_nologo', nl.checked ? '1' : '0'); document.body.classList.toggle('nologo', nl.checked); };
   const cnt = () => { const n = $$('.lchk:checked').length; $('#lcount').textContent = n ? n + ' marcada(s)' : 'Ninguna marcada'; $$('.lab').forEach(l => l.classList.toggle('sel', l.querySelector('.lchk').checked)); };
   $$('.lchk').forEach(c => c.onchange = cnt); cnt();
   $('#lsearch').oninput = () => { const q = $('#lsearch').value.toLowerCase().trim(); $$('.lab').forEach(l => l.style.display = !q || l.dataset.s.includes(q) ? '' : 'none'); };
@@ -3786,7 +3801,8 @@ function vLabels() {
 ACTIONS.lAll = d => { $$('.lab').forEach(l => { if (l.style.display !== 'none') l.querySelector('.lchk').checked = d.v === '1'; if (d.v === '0') l.querySelector('.lchk').checked = false; }); $$('.lchk')[0] && $$('.lchk')[0].dispatchEvent(new Event('change')); };
 ACTIONS.printLabels = () => {
   if (!$$('.lchk:checked').length) throw new Error('Marca al menos una etiqueta');
-  document.body.classList.add('lonly'); const off = () => { document.body.classList.remove('lonly'); window.removeEventListener('afterprint', off); }; window.addEventListener('afterprint', off); window.print();
+  document.body.classList.add('lonly'); const pg = document.createElement('style'); pg.textContent = '@page{size:120mm 150mm;margin:0}'; document.head.appendChild(pg);
+  const off = () => { document.body.classList.remove('lonly'); pg.remove(); window.removeEventListener('afterprint', off); }; window.addEventListener('afterprint', off); window.print();
 };
 
 /* ===================== ADMIN ===================== */
