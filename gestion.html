@@ -88,7 +88,7 @@ label.chk{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-siz
 .lab:not(#guia *) .li{width:100%;background:#d4141c;border:2px solid #000;color:#fff;font-weight:800;font-size:15px;line-height:1.15;padding:10px 6px;text-transform:uppercase}
 body.nologo .lab .llg{display:none}
 @media print{
-  .grid:has(> .lab){display:block!important}
+  .grid:has(> .lab),.grid:has(> .pair){display:block!important}
   .lab:not(#guia *){width:120mm;height:150mm;aspect-ratio:auto;box-sizing:border-box;margin:0;padding:8mm 8mm;break-after:page;break-inside:avoid;outline-offset:-9px;overflow:hidden}
   .lab:not(#guia *):last-child{break-after:auto}
   .lab:not(#guia *) .llg{width:36%;margin:0 auto 1mm;flex:none}
@@ -2198,12 +2198,19 @@ async function regPageCss(rh) {   // cabecera del registro en cada hoja + «Pág
  @top-right{content:"${cssStr(d.cod)}\\A Ed.: ${cssStr(d.ed)}\\A FECHA: ${cssStr(d.fecha)}\\A PAGINA: " counter(page) "/" counter(pages) "\\A Revisión: ${cssStr(d.rev)}";white-space:pre;width:26%;margin-bottom:7mm;height:30mm;box-sizing:border-box;border:${bd};border-left:${ln};font:11px/1.35 Arial;color:#000;text-align:left;vertical-align:middle;padding:1mm 2mm}
  @bottom-center{content:"Página " counter(page) " de " counter(pages);font:10px Arial;color:#444}}`;
 }
+let PRINT_SEL = false;
 ACTIONS.printDoc = async () => {
   const src = $('#wmain') || $('#app'), c = src.cloneNode(true);
   c.querySelectorAll('.noprint, script, #xin').forEach(x => x.remove());
   if (document.body.classList.contains('nologo')) c.querySelectorAll('.lab .llg').forEach(x => x.remove());
   c.querySelectorAll('.lab .lsel').forEach(x => x.remove());
-  const pcss = c.querySelector('.lab') ? '@page{size:120mm 150mm;margin:0}' : await regPageCss(c.querySelector('table.rh'));
+  let two = false;
+  if (c.querySelector('.lab')) {
+    if (PRINT_SEL) c.querySelectorAll('.lab:not(.sel)').forEach(x => x.remove());
+    two = localStorage.getItem('lab_2up') === '1';
+    if (two) { const labs = [...c.querySelectorAll('.lab')], host = labs[0] && labs[0].parentNode; if (host) for (let i = 0; i < labs.length; i += 2) { const pr = document.createElement('div'); pr.className = 'pair'; host.insertBefore(pr, labs[i]); pr.appendChild(labs[i]); if (labs[i + 1]) pr.appendChild(labs[i + 1]); } }
+  }
+  const pcss = c.querySelector('.lab') ? (two ? '@page{size:A4 landscape;margin:0}.pair{display:flex;justify-content:center;align-items:center;gap:14mm;width:296mm;height:208mm;break-after:page;overflow:hidden;margin:0 auto}.pair:last-child{break-after:auto}.pair .lab:not(#guia *){break-after:auto!important}' : '@page{size:120mm 150mm;margin:0}') : await regPageCss(c.querySelector('table.rh'));
   const css = [...document.querySelectorAll('style')].map(x => x.textContent).join('\n') + '\n' + pcss;
   const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${esc(location.href.split('#')[0])}"><title>${esc(document.title)}</title><style>${css}\nbody{background:#fff;padding:12px}main{max-width:none;padding:0}.ws{display:block;zoom:1}</style></head><body><main>${c.innerHTML}</main><div class="noprint" style="text-align:center;margin:16px"><button onclick="window.print()" style="font:inherit;font-size:18px;padding:12px 22px;border-radius:12px;border:0;background:#298FC2;color:#fff">🖨️ Imprimir / guardar PDF</button></div><script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},600)})<\/script></body></html>`;
   const url = URL.createObjectURL(new Blob([html], {type:'text/html;charset=utf-8'}));
@@ -3789,23 +3796,23 @@ function vLabels() {
   const items = [];
   S.machines.forEach(m => { items.push({u:'#/m/' + m.id, t:m.name, s:'MÁQUINA'}); zonesOf(m.id).forEach(z => { items.push({u:'#/z/' + z.id, t:z.name, s:'ZONA · ' + m.name}); equipsOf(z.id).forEach(e => items.push({u:'#/e/' + e.id, t:e.name, s:'EQUIPO · ' + z.name + ' · ' + m.name})); }); });
   const bad = !CFG.URL_TECNICOS && !/^https?:$/.test(location.protocol);
-  render(`<div class="noprint btns"><button class="btn" data-act="printLabels">🖨️ Imprimir marcadas</button><button class="btn ghost" data-act="printDoc">🖨️ Imprimir todas</button><a class="btn ghost" href="#/admin/maquinas" data-back>Volver</a><label class="btn ghost" style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="lnologo" style="width:20px;height:20px;padding:0"> Sin logo en la etiqueta</label></div>
+  render(`<div class="noprint btns"><button class="btn" data-act="printLabels">🖨️ Imprimir marcadas</button><button class="btn ghost" data-act="printDoc">🖨️ Imprimir todas</button><a class="btn ghost" href="#/admin/maquinas" data-back>Volver</a><label class="btn ghost" style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="lnologo" style="width:20px;height:20px;padding:0"> Sin logo en la etiqueta</label><label class="btn ghost" style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="l2up" style="width:20px;height:20px;padding:0"> 2 por hoja A4 (horizontal)</label></div>
     <div class="noprint"><div class="fld"><input id="lsearch" type="search" placeholder="🔎 Buscar máquina, zona o equipo…"></div><div class="btns" style="margin:0 0 8px"><a href="#" class="btn ghost sm" data-act="lAll" data-v="1">Marcar visibles</a><a href="#" class="btn ghost sm" data-act="lAll" data-v="0">Quitar marcas</a><span id="lcount" class="mut" style="align-self:center"></span></div></div>
     ${bad ? `<div class="banner amber noprint" style="font-size:15px;text-align:left">⚠️ Estás abriendo la app como archivo local: los QR apuntarían a tu ordenador y no funcionarían en otros móviles. Aloja las páginas en una dirección web y escribe la de técnicos en config.js.</div>` : ''}
     <p class="noprint mut">QR de <b>máquina</b>, <b>zona</b> y <b>equipo</b>. El de equipo abre directamente la solicitud de consignación de ese equipo.</p>
     <div class="grid">${items.map((it, i) => `<div class="lab" data-s="${esc((it.t + ' ' + it.s).toLowerCase())}"><label class="noprint lsel"><input type="checkbox" class="lchk"> imprimir</label><img class="llg" src="recursos/logo-lockloto.png" alt="LockLoto"><div class="qr" id="q${i}"></div><div class="ln">${esc(it.t)}<div class="ls">${esc(it.s)}</div></div><div class="li">Instrucciones consignación de energías peligrosas</div></div>`).join('')}</div>`);
   items.forEach((it, i) => { if (typeof QRCode !== 'undefined') new QRCode($('#q' + i), {text:techBase() + it.u, width:150, height:150}); else $('#q' + i).textContent = techBase() + it.u; });
   const nl = $('#lnologo'); nl.checked = localStorage.getItem('lab_nologo') === '1'; document.body.classList.toggle('nologo', nl.checked);
+  const u2 = $('#l2up'); u2.checked = localStorage.getItem('lab_2up') === '1'; u2.onchange = () => localStorage.setItem('lab_2up', u2.checked ? '1' : '0');
   nl.onchange = () => { localStorage.setItem('lab_nologo', nl.checked ? '1' : '0'); document.body.classList.toggle('nologo', nl.checked); };
   const cnt = () => { const n = $$('.lchk:checked').length; $('#lcount').textContent = n ? n + ' marcada(s)' : 'Ninguna marcada'; $$('.lab').forEach(l => l.classList.toggle('sel', l.querySelector('.lchk').checked)); };
   $$('.lchk').forEach(c => c.onchange = cnt); cnt();
   $('#lsearch').oninput = () => { const q = $('#lsearch').value.toLowerCase().trim(); $$('.lab').forEach(l => l.style.display = !q || l.dataset.s.includes(q) ? '' : 'none'); };
 }
 ACTIONS.lAll = d => { $$('.lab').forEach(l => { if (l.style.display !== 'none') l.querySelector('.lchk').checked = d.v === '1'; if (d.v === '0') l.querySelector('.lchk').checked = false; }); $$('.lchk')[0] && $$('.lchk')[0].dispatchEvent(new Event('change')); };
-ACTIONS.printLabels = () => {
+ACTIONS.printLabels = async () => {
   if (!$$('.lchk:checked').length) throw new Error('Marca al menos una etiqueta');
-  document.body.classList.add('lonly'); const pg = document.createElement('style'); pg.textContent = '@page{size:120mm 150mm;margin:0}'; document.head.appendChild(pg);
-  const off = () => { document.body.classList.remove('lonly'); pg.remove(); window.removeEventListener('afterprint', off); }; window.addEventListener('afterprint', off); window.print();
+  PRINT_SEL = true; try { await ACTIONS.printDoc(); } finally { PRINT_SEL = false; }
 };
 
 /* ===================== ADMIN ===================== */
