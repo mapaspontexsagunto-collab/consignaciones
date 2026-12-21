@@ -1133,7 +1133,7 @@ renderTreeTools();
   return {
     ready: readyP,
     busy: () => S.xlsBusy || '',
-    select(code) { const k = Object.keys(S.nodes).find(i => i === code || String(S.nodes[i].codigo) === code); if (k) { let p = S.nodes[k].padre; while (p && S.nodes[p]) { S.open.add(p); p = S.nodes[p].padre; } selectNode(k); } return !!k; },
+    select(code, maqId) { const ks = Object.keys(S.nodes), k = (maqId && ks.find(i => S.nodes[i].maquinaId === maqId)) || ks.find(i => S.nodes[i].tipo === 'maquina' && String(S.nodes[i].codigo) === code) || ks.find(i => i === code || String(S.nodes[i].codigo) === code); if (k) { let p = S.nodes[k].padre; while (p && S.nodes[p]) { S.open.add(p); p = S.nodes[p].padre; } selectNode(k); } return k||false; },
     async importXlsx(bytes, name) { S.xlsErr = ''; await uploadXlsx(new File([bytes], name || 'FC-SE.xlsx', {type:XLSX_MIME}), true); if (S.xlsErr) throw new Error(S.xlsErr); },
     destroy() { L.forEach(f => f()); try { RO.disconnect(); MO.disconnect(); } catch (e) {} document.documentElement.classList.remove('zvopen'); root.innerHTML = ''; }
   };
