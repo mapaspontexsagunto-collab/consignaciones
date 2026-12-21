@@ -797,7 +797,8 @@ on(document,'submit',ev=>{if(ev.target.id==='capform'){ev.preventDefault();ev.st
 /* ================= CONSIGNACIÓN (Excel FC-SE → matriz por energía) ================= */
 S.xlsBusy=false;S.lbox=null;
 /* ---- lector mínimo de .xlsx (zip + XML), sin librerías ---- */
-async function unzip(buf){const u8=new Uint8Array(buf),dv=new DataView(buf);let e=-1;
+const MAXUNZ=60*1024*1024;
+async function unzip(buf){if(buf.byteLength>40*1024*1024)throw new Error('El archivo Excel es demasiado grande (máx. 40 MB)');const u8=new Uint8Array(buf),dv=new DataView(buf);let e=-1;
   for(let i=u8.length-22;i>=Math.max(0,u8.length-66000);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break;}}
   if(e<0)throw new Error('No es un archivo .xlsx válido');
   const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const files={};const td=new TextDecoder();
@@ -806,7 +807,9 @@ async function unzip(buf){const u8=new Uint8Array(buf),dv=new DataView(buf);let 
     const name=td.decode(u8.subarray(p+46,p+46+nl));files[name]={meth,csz,off};p+=46+nl+xl+cl;}
   return {names:Object.keys(files),async bytes(name){const f=files[name];if(!f)return null;const o=f.off;const nl=dv.getUint16(o+26,true),xl=dv.getUint16(o+28,true);const raw=u8.slice(o+30+nl+xl,o+30+nl+xl+f.csz);
       if(f.meth===0)return raw;if(f.meth!==8)throw new Error('Compresión no soportada');
-      const ds=new DecompressionStream('deflate-raw');const out=new Response(new Blob([raw]).stream().pipeThrough(ds));return new Uint8Array(await out.arrayBuffer());},
+      const ds=new DecompressionStream('deflate-raw');const rd=new Blob([raw]).stream().pipeThrough(ds).getReader();const parts=[];let tot=0;
+        for(;;){const {done,value}=await rd.read();if(done)break;tot+=value.length;if(tot>MAXUNZ){try{await rd.cancel();}catch(e){}throw new Error('El Excel descomprimido es demasiado grande (posible archivo dañado)');}parts.push(value);}
+        const o2=new Uint8Array(tot);let q=0;parts.forEach(x=>{o2.set(x,q);q+=x.length;});return o2;},
     async text(name){const b=await this.bytes(name);return b?new TextDecoder().decode(b):null;}};}
 const xdoc=s=>new DOMParser().parseFromString(s,'application/xml');
 const tags=(el,t)=>[...el.getElementsByTagNameNS('*',t)];
