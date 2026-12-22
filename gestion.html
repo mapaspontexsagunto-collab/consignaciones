@@ -2038,8 +2038,8 @@ function makeDemo() {
       save();
     },
     async permits() { return clone(db.permits).sort((a, b) => b.seq - a.seq); },
-    async permitsActive() { return (await this.permits()).filter(p => ACTIVE.includes(p.status)); },
-    async permit(id) { return (await this.permits()).find(p => p.id === id) || null; },
+    async permitsActive() { return (await api.permits()).filter(p => ACTIVE.includes(p.status)); },
+    async permit(id) { return (await api.permits()).find(p => p.id === id) || null; },
     async createPermit(r) {
       const me = cur();
       if (!r.points.length) throw new Error('No hay puntos de aislamiento definidos');
@@ -2246,6 +2246,7 @@ ACTIONS.printDoc = async () => {
   let two = false;
   if (c.querySelector('.lab')) {
     if (PRINT_SEL) c.querySelectorAll('.lab:not(.sel)').forEach(x => x.remove());
+    c.querySelectorAll('.lab').forEach(x => { x.style.display = ''; });   // el buscador no debe ocultar etiquetas al imprimir
     two = localStorage.getItem('lab_2up') === '1';
     if (two) { const labs = [...c.querySelectorAll('.lab')], host = labs[0] && labs[0].parentNode; if (host) for (let i = 0; i < labs.length; i += 2) { const pr = document.createElement('div'); pr.className = 'pair'; host.insertBefore(pr, labs[i]); pr.appendChild(labs[i]); if (labs[i + 1]) pr.appendChild(labs[i + 1]); } }
   }
@@ -2423,6 +2424,7 @@ async function poll() {
   } catch (e) { /* sin conexion: se ignora */ }
 }
 setInterval(poll, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 
 /* ===================== NAVEGACION ===================== */
 const LK = (k = '#f97316', ink = '#1f2937', cut = '#fff') => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M28 48V34a22 22 0 0 1 44 0v14" fill="none" stroke="${k}" stroke-width="11"/><rect x="14" y="46" width="72" height="48" rx="12" fill="${k}"/><circle cx="50" cy="64" r="6.5" fill="${ink}"/><path d="M46 66l-2 15h12l-2-15z" fill="${ink}"/><g fill="${cut}"><path d="M18 90l9-9h8l-9 9z"/><path d="M38 90l9-9h8l-9 9z"/><path d="M58 90l9-9h8l-9 9z"/></g></svg>`;
@@ -2538,7 +2540,7 @@ let GD = null, GI = null;
 const guiaData = () => GD || (GD = guiaDataMake({sb:DEMO ? null : API.sbc, uid:ME && ME.id, role:ME && ME.role, local:DEMO, machines:S.machines}));
 const loadSheetJS = () => window.XLSX ? Promise.resolve() : new Promise((r, j) => { const sc = document.createElement('script'); sc.src = 'recursos/vendor/xlsx.full.min.js'; sc.onload = r; sc.onerror = () => j(new Error('No se pudo cargar el lector de Excel (sin conexión). Reintenta con cobertura.')); document.head.appendChild(sc); });
 async function guiaShow(code, onSelect, view, maqId) {
-  await loadSheetJS();
+  await loadSheetJS().catch(() => {});   // sin el lector de Excel la guía abre igualmente
   GI = guiaMount($('#guia'), {data:guiaData(), code, maqId, onSelect, view, solo:!onSelect, onTree:onSelect ? guiaTreeHook : null});
   return GI;
 }
@@ -2719,12 +2721,13 @@ async function vNew(mid, eqStr) {
 function askSign(title, pid, hint) {
   return new Promise(async res => {
     let fs;
-    try { fs = (await API.list('firmantes')).filter(f => f.active !== false).sort(byFull); } catch (e) { toast(e.message, true); return res(null); }
+    let pinObl = false;
+    try { fs = (await API.list('firmantes')).filter(f => f.active !== false).sort(byFull); const aj = await API.ajuste('pin').catch(() => null); pinObl = !!(aj && aj.valor && aj.valor.obligatorio); } catch (e) { toast(e.message, true); return res(null); }
     if (!fs.length) { toast('No hay firmantes dados de alta. Pide al administrador que los añada en Admin → Firmantes', true); return res(null); }
     const m = $('#modal');
     m.innerHTML = `<div class="mback"><form class="mbox"><h3>✍️ ${esc(title)}</h3><p class="mut">${esc(hint || '')}</p>
-      <div class="fld"><label>Quién firma *</label><select id="sg-who">${fs.map(f => `<option value="${f.id}" data-pin="${f.con_pin ? 1 : 0}">${esc(f.full_name)} · ${esc(CARGO[f.cargo])}${f.con_pin ? ' 🔒' : ''}</option>`).join('')}</select></div>
-      <div class="fld" id="sg-pinw"><label>PIN personal del firmante (6 dígitos) *</label><input id="sg-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="••••••"></div>
+      <div class="fld"><label>Quién firma *</label><select id="sg-who">${fs.map(f => `<option value="${f.id}" data-pin="${f.con_pin ? 1 : 0}">${esc(f.full_name)} · ${esc(CARGO[f.cargo])}${f.con_pin ? ' 🔒' : (pinObl ? ' ⚠ sin PIN' : '')}</option>`).join('')}</select></div>
+      <div class="fld" id="sg-pinw"><label>PIN personal del firmante (6 dígitos) *</label><input id="sg-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••"></div>
       <label>Firma a mano (con el dedo) *</label><canvas id="sg-cv" class="sigcv" width="600" height="220"></canvas>
       <div class="btns"><button type="button" class="btn ghost" id="sg-clr">Borrar</button><button type="button" class="btn ghost" id="sg-cancel">Cancelar</button><button class="btn green" id="sg-ok">Firmar</button></div></form></div>`;
     const pinSync = () => { const o = $('#sg-who').selectedOptions[0]; $('#sg-pinw').style.display = o && o.dataset.pin === '1' ? '' : 'none'; };
@@ -2745,12 +2748,12 @@ function askSign(title, pid, hint) {
       const btn = $('#sg-ok'); btn.disabled = true;
       try {
         const who = $('#sg-who').value, needPin = $('#sg-who').selectedOptions[0].dataset.pin === '1';
-        if (needPin && !/^\d{6}$/.test($('#sg-pin').value)) { btn.disabled = false; return toast('Escribe el PIN de 6 dígitos del firmante', true); }
+        if (needPin && !/^\d{6}$/.test($('#sg-pin').value)) { btn.disabled = false; $('#sg-pin').focus(); return toast('Escribe el PIN de 6 dígitos del firmante', true); }
         const sign_token = await API.verificarPin(who, pid, needPin ? $('#sg-pin').value : '');
         const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
         const sign_path = await API.uploadSig(blob, pid);
         close({sign_id:who, sign_path, sign_token});
-      } catch (e) { btn.disabled = false; toast(e.message, true); }
+      } catch (e) { btn.disabled = false; const pi = $('#sg-pin'); if (pi) { pi.value = ''; pi.focus(); } toast(e.message, true); }
     };
   });
 }
@@ -2864,7 +2867,7 @@ async function vPermit(id) {
   if ($('.lkw[data-pid="jp"]')) wirePerson('jp');
 }
 const getPermit = async id => { const p = await API.permit(id); if (!p) throw new Error('No encuentro el parte (puede haberse archivado). Recarga.'); SEEN[id] = p.updated_at; return p; };
-const setStatus = async (id, patch) => { try { await API.patchPermit(id, patch); } finally { route(); } };
+const setStatus = async (id, patch) => { try { await API.patchPermit(id, patch); } catch (e) { if (/^El parte ha cambiado/.test(e.message)) route(); throw e; } route(); };
 ACTIONS.authorize = async d => { await setStatus(d.id, {status:'autorizada', last_note:'Consignación autorizada'}); toast('Autorizado ✔'); };
 ACTIONS.reject = async d => { const r = await formModal({title:'Rechazar solicitud', fields:[{k:'reason', label:'Motivo', type:'textarea', req:true}], ok:'Rechazar'}); if (r) await setStatus(d.id, {status:'rechazada', reject_reason:r.reason, last_note:'Solicitud rechazada'}); };
 ACTIONS.authSign = d => signedPatch(d, 'Autorizar consignación', 'Firma quien autoriza: responsable, jefe de Producción o encargado de turno.', {status:'autorizada', last_note:'Consignación autorizada con firma manuscrita'}, 'Autorizado ✔');
@@ -3735,7 +3738,7 @@ ACTIONS.fPublish = async d => {
     S.fichas[d.m] = await API.saveFicha(d.m, {data:dd});
     if (S.guiaOk) S.guiaOk.add(m.code);
     clearInterval(iv); g.destroy(); host.remove(); const o = $('#pubov'); if (o) o.remove();
-    toast('Guía actualizada ✔'); route();
+    catT = 0; toast('Guía actualizada ✔'); route();
   } catch (e) { if (iv) clearInterval(iv); try { if (g) g.destroy(); } catch (x) {} if (host) host.remove(); pubOv(e.message || 'Error desconocido', true); }
 };
 const keepAvisos = x => { if ($('#fa')) { x.avisar = lines($('#fa').value); x.riesgos = lines($('#fr').value).map(nd); x.equipo = lines($('#fq').value).map(nd); } };
@@ -4015,9 +4018,22 @@ async function checkCode(code, selfId) {
   if (dup) throw new Error('El código «' + code.trim() + '» ya lo tiene la máquina «' + dup.name + '». Usa un código distinto.');
   return true;
 }
+// formulario de máquina: si el código no vale, vuelve a abrirse con lo ya escrito
+async function machineForm(title, fields, values, selfId, oldCode) {
+  let vals = values;
+  for (;;) {
+    const raw = await formModal({title, fields, values:vals}); if (!raw) return null;
+    const r = areaOut({...raw});
+    try {
+      if (oldCode !== undefined && String(r.code || '').trim().toLowerCase() === String(oldCode || '').trim().toLowerCase()) return r;   // código sin cambios: no se revalida
+      if (await checkCode(r.code, selfId)) return r;
+    } catch (e) { toast(e.message, true); }
+    vals = raw;
+  }
+}
 ACTIONS.newMachine = async () => {
-  const af = areaFields({}); let r = await formModal({title:'Nueva máquina', fields:[{k:'name', label:'Nombre (ej. Línea 2)', req:true}, {k:'code', label:'Código'}, ...af.fields, {k:'photo', label:'Foto de la máquina', type:'photo'}], values:af.values});
-  if (r) { r = areaOut(r); if (!(await checkCode(r.code))) return; const s = await API.save('machines', r); await loadCatalog(); await syncGuiaNode(machine(s.id) || s); location.hash = '#/admin/maquina/' + s.id; }
+  const af = areaFields({}); const r = await machineForm('Nueva máquina', [{k:'name', label:'Nombre (ej. Línea 2)', req:true}, {k:'code', label:'Código'}, ...af.fields, {k:'photo', label:'Foto de la máquina', type:'photo'}], af.values);
+  if (r) { const s = await API.save('machines', r); await loadCatalog(); await syncGuiaNode(machine(s.id) || s); location.hash = '#/admin/maquina/' + s.id; }
 };
 async function vAdminMachine(id) {
   const m = machine(id); if (!m) return render('<h1>Máquina no encontrada</h1>');
@@ -4025,8 +4041,8 @@ async function vAdminMachine(id) {
     <div class="btns"><a class="btn" href="#/admin/ficha/${id}">📋 Ficha de consignación</a><a class="btn ghost" href="#" data-act="editMachine" data-id="${id}">✏️ Nombre y foto</a><a class="btn red" href="#" data-act="delMachine" data-id="${id}">🗑️ Eliminar</a></div>`);
 }
 ACTIONS.editMachine = async d => {
-  const cur = machine(d.id), af = areaFields(cur); let r = await formModal({title:'Editar máquina', fields:[{k:'name', label:'Nombre', req:true}, {k:'code', label:'Código'}, ...af.fields, {k:'photo', label:'Foto de la máquina', type:'photo'}], values:{...cur, ...af.values}});
-  if (r) { r = areaOut(r); if (!(await checkCode(r.code, cur.id))) return; await API.save('machines', {id:cur.id, ...r}); await loadCatalog(); await syncGuiaNode(machine(cur.id), cur.code); route(); }
+  const cur = machine(d.id), af = areaFields(cur); const r = await machineForm('Editar máquina', [{k:'name', label:'Nombre', req:true}, {k:'code', label:'Código'}, ...af.fields, {k:'photo', label:'Foto de la máquina', type:'photo'}], {...cur, ...af.values}, cur.id, cur.code);
+  if (r) { await API.save('machines', {id:cur.id, ...r}); await loadCatalog(); await syncGuiaNode(machine(cur.id), cur.code); route(); }
 };
 async function guiaNodeOf(m) { const db = await guiaData().use('db'), snap = await db.collection('nodos').get(); const N = {}; snap.docs.forEach(x => { N[x.id] = x.data(); }); const ks = Object.keys(N).filter(k => N[k].tipo === 'maquina'); return {db, N, id:ks.find(k => N[k].maquinaId === m.id) || ks.find(k => m.code && N[k].codigo === m.code)}; }
 // cambios hechos en el árbol de Fichas -> se reflejan en la lista de máquinas
@@ -4116,9 +4132,13 @@ ACTIONS.editFirmante = async d => {
 };
 ACTIONS.setPin = async d => {
   const f = (await API.list('firmantes')).find(x => x.id === d.id); if (!f) return;
-  const r = await formModal({title:'PIN de ' + f.full_name, fields:[{k:'pin', label:'PIN de 6 dígitos (déjalo vacío para generar uno al azar)', type:'text', ph:'------'}], ok:'Guardar PIN'}); if (!r) return;
-  let pin = (r.pin || '').trim(); if (!pin) pin = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
-  if (!/^\d{6}$/.test(pin)) throw new Error('El PIN debe tener exactamente 6 dígitos');
+  let pin = '', vals = {};
+  for (;;) {
+    const r = await formModal({title:'PIN de ' + f.full_name, fields:[{k:'pin', label:'PIN de 6 dígitos (déjalo vacío para generar uno al azar)', type:'text', ph:'------'}], values:vals, ok:'Guardar PIN'}); if (!r) return;
+    pin = (r.pin || '').trim(); if (!pin) pin = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+    if (/^\d{6}$/.test(pin)) break;
+    toast('El PIN debe tener exactamente 6 dígitos', true); vals = r;
+  }
   await API.setPin(d.id, pin);
   alert('PIN de ' + f.full_name + ': ' + pin + '\n\nEntrégaselo en persona. Es personal e intransferible. Esta es la única vez que se muestra.'); route();
 };
@@ -4146,7 +4166,7 @@ if (!DEMO && typeof supabase === 'undefined') {
 }
 API = DEMO ? makeDemo() : makeSupabase();
 // cualquier escritura invalida la caché del catálogo
-Object.keys(API).forEach(k => { if (typeof API[k] === 'function' && !/^(list|me|ajuste|responsables|permits|permitsActive|permit|borrados|verificarPin|demoUsers|login|logout)/.test(k)) { const f = API[k]; API[k] = async function () { catT = 0; try { return await f.apply(API, arguments); } finally { catT = 0; } }; } });
+Object.keys(API).forEach(k => { if (typeof API[k] === 'function' && /^(save|del|saveFicha|setAjuste|invite|delInvite|uploadCatalogPhoto|uploadDoc|setPin|desbloquear|resetDemo|importExcel|setRole|setActive|upsert)/.test(k)) { const f = API[k]; API[k] = async function () { catT = 0; try { return await f.apply(API, arguments); } finally { catT = 0; } }; } });
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 route();
 </script>
