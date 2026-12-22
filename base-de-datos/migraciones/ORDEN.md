@@ -1,6 +1,6 @@
 # Orden de ejecución (solo en el proyecto Supabase de LockLoto)
 
-schema.sql → v3 → v4 → v5 → v6 → v7 → v8 → v9 → v10 → v11 → v12 → v13
+schema.sql → v3 → v4 → v5 → v6 → v7 → v8 → v9 → v10 → v11 → v12 → v13 → v14
 
 - Cada migración es idempotente: se puede repetir.
 - NO vuelvas a ejecutar `schema.sql` entero en una base con datos (tiene `drop … cascade`).
