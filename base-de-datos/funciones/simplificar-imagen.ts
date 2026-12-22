@@ -104,6 +104,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: { ...CORS, 'Access-Control-Allow-Headers': req.headers.get('access-control-request-headers') || CORS['Access-Control-Allow-Headers'], 'Access-Control-Max-Age': '86400' } });
   console.log('IA petición', req.method, req.headers.get('content-length'));
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405);
+  let devolver = async () => {};   // devuelve la conversión reservada si la IA no llegó a dar resultado
   try {
     const URL_ = Deno.env.get('SUPABASE_URL')!, SRV = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const ANON = Deno.env.get('SUPABASE_ANON_KEY') || SRV, KEY = Deno.env.get('OPENAI_API_KEY');
@@ -153,13 +154,10 @@ Deno.serve(async (req: Request) => {
     const ins = await fetch(URL_ + '/rest/v1/ia_uso', { method: 'POST', headers: { ...sh, 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify({ user_id: uid, kind }) });
     if (!ins.ok) throw new Error('no se pudo registrar el uso ' + ins.status);
     const usoId = ((await ins.json().catch(() => [])) as { id?: string }[])[0]?.id;
-    // si la IA falla, se devuelve la conversión reservada (el fallo no gasta cuota)
-    const fail = async (body: unknown, status: number) => {
-      if (usoId) await fetch(`${URL_}/rest/v1/ia_uso?id=eq.${usoId}`, { method: 'DELETE', headers: sh }).catch(() => {});
-      return json(body, status);
-    };
-    if ((await cuenta('&user_id=eq.' + uid)) > lu) return json({ error: `Has llegado al límite de ${lu} conversiones de hoy.` }, 429);
-    if ((await cuenta('')) > lg) return json({ error: `Se ha llegado al límite diario de ${lg} conversiones.` }, 429);
+    devolver = async () => { if (usoId) await fetch(`${URL_}/rest/v1/ia_uso?id=eq.${usoId}`, { method: 'DELETE', headers: sh }).catch(() => {}); };
+    const fail = async (body: unknown, status: number) => { await devolver(); return json(body, status); };
+    if ((await cuenta('&user_id=eq.' + uid)) > lu) return await fail({ error: `Has llegado al límite de ${lu} conversiones de hoy.` }, 429);
+    if ((await cuenta('')) > lg) return await fail({ error: `Se ha llegado al límite diario de ${lg} conversiones.` }, 429);
 
     // 5a) detectar los aparatos de un cuadro (visión): propone recuadros que el administrador revisa
     if (kind === 'detectar') {
@@ -232,6 +230,7 @@ Deno.serve(async (req: Request) => {
     // 6) el uso ya se apuntó en 4b
     return json({ b64: res.data[0].b64_json, tipo: 'image/png' });
   } catch (e) {
+    await devolver();
     console.error('Error interno', e);
     return json({ error: 'Error interno. Inténtalo de nuevo o avisa al administrador.' }, 500);
   }
