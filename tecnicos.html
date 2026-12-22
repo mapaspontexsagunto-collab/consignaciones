@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; media-src 'self' blob: data:; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co; media-src 'self' blob: data:; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>LockLoto · Técnicos</title>
 <link rel="manifest" href="manifest-tecnico.json">
@@ -2259,8 +2259,9 @@ ACTIONS.printDoc = async () => {
 };
 ACTIONS.zoom = d => { $('#modal').innerHTML = `<div class="mback" style="align-items:center" onclick="this.parentNode.innerHTML=''"><img src="${esc(d.src)}" style="max-width:100%;max-height:92vh;border-radius:12px" alt=""></div>`; };
 
-let catT = 0;
+let catT = 0, catGen = 0;
 async function loadCatalog(force) {
+  const gen = catGen;
   if (!force && S.machines && Date.now() - catT < 20000) return;   // evita volver a bajar todo en cada pantalla
   const names = ['machines','zones','equipments','isolation_points','people'];
   const res = await Promise.all(names.map(t => API.list(t)));
@@ -2274,7 +2275,7 @@ async function loadCatalog(force) {
     else { const r = await API.sbc.from('guia_docs').select('id,data').eq('col', 'fichas'); (r.data || []).forEach(x => { if (x.data && x.data.loto) S.guiaOk.add(x.id); }); }
   } catch (e) {}
   await ensureUrls([...[...S.machines, ...S.zones, ...S.equipments, ...S.isolation_points].map(x => x.photo), ...Object.values(S.fichas).flatMap(f => fichaPaths(f.data))]);
-  catT = Date.now();
+  if (gen === catGen) catT = Date.now();   // si hubo una escritura mientras cargaba, esta copia ya está vieja
 }
 const machine = id => S.machines.find(m => m.id === id);
 const zonesOf = mid => S.zones.filter(z => z.machine_id === mid).sort(byName);
@@ -2866,7 +2867,7 @@ async function vPermit(id) {
   if ($('.lkw[data-pid="jp"]')) wirePerson('jp');
 }
 const getPermit = async id => { const p = await API.permit(id); if (!p) throw new Error('No encuentro el parte (puede haberse archivado). Recarga.'); SEEN[id] = p.updated_at; return p; };
-const setStatus = async (id, patch) => { try { await API.patchPermit(id, patch); } catch (e) { if (/^El parte ha cambiado/.test(e.message)) route(); throw e; } route(); };
+const setStatus = async (id, patch) => { try { await API.patchPermit(id, patch); } catch (e) { if (/^El parte ha cambiado|No se pudo guardar el parte/.test(e.message)) route(); throw e; } route(); };
 ACTIONS.authorize = async d => { await setStatus(d.id, {status:'autorizada', last_note:'Consignación autorizada'}); toast('Autorizado ✔'); };
 ACTIONS.reject = async d => { const r = await formModal({title:'Rechazar solicitud', fields:[{k:'reason', label:'Motivo', type:'textarea', req:true}], ok:'Rechazar'}); if (r) await setStatus(d.id, {status:'rechazada', reject_reason:r.reason, last_note:'Solicitud rechazada'}); };
 ACTIONS.authSign = d => signedPatch(d, 'Autorizar consignación', 'Firma quien autoriza: responsable, jefe de Producción o encargado de turno.', {status:'autorizada', last_note:'Consignación autorizada con firma manuscrita'}, 'Autorizado ✔');
@@ -4165,7 +4166,7 @@ if (!DEMO && typeof supabase === 'undefined') {
 }
 API = DEMO ? makeDemo() : makeSupabase();
 // cualquier escritura invalida la caché del catálogo
-Object.keys(API).forEach(k => { if (typeof API[k] === 'function' && /^(save|del|saveFicha|setAjuste|invite|delInvite|uploadCatalogPhoto|uploadDoc|setPin|desbloquear|resetDemo|importExcel|setRole|setActive|upsert)/.test(k)) { const f = API[k]; API[k] = async function () { catT = 0; try { return await f.apply(API, arguments); } finally { catT = 0; } }; } });
+Object.keys(API).forEach(k => { if (typeof API[k] === 'function' && /^(save|del|saveFicha|setAjuste|invite|delInvite|uploadCatalogPhoto|uploadDoc|setPin|desbloquear|resetDemo|importExcel|setRole|setActive|upsert)/.test(k)) { const f = API[k]; API[k] = async function () { catT = 0; catGen++; try { return await f.apply(API, arguments); } finally { catT = 0; catGen++; } }; } });
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 route();
 </script>
